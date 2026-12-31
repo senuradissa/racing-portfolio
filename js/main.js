@@ -160,7 +160,8 @@ const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 function tick() {
   clock += DT; if (query.has("demo")) autopilot();
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, input, DT);
-  if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); sparks.emit(s.x - Math.sin(s.h) * 1.2, s.y, s.z - Math.cos(s.h) * 1.2, s.vx, s.vz, 80 + 520 * s.scrape, DT); }   // floor on the road
+  if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
+    sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   sparks.update(DT);
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass

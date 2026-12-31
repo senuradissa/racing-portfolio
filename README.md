@@ -15,7 +15,7 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | W A S D or arrows | Drive |
 | Space | Handbrake drift |
 | E | Look at a project |
-| V | Change car: AE86 or F1 car |
+| V | Change car: AE86 or F1 car (2025 style) |
 | R | Race start with lights |
 | C | Camera |
 | G | Graphics: low, medium, high |
@@ -62,4 +62,4 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - Built with [Claude Code](https://claude.com/claude-code), which wrote most of the code.
 - [Three.js](https://github.com/mrdoob/three.js) is in `vendor/` under its MIT license.
 - The track's shape is traced from ["Spa-Francorchamps of Belgium"](https://commons.wikimedia.org/wiki/File:Spa-Francorchamps_of_Belgium.svg) by Will Pittenger, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0). I turned it into a list of points, resized it and added estimated heights. That list, in `js/track.js`, is shared under the same license.
-- The AE86 is a tribute to *Initial D*. This is a fan-made project with no connection to Initial D, Toyota, Formula 1, Sony or the Spa circuit.
+- The AE86 is a tribute to *Initial D*. This is a fan-made project with no connection to Initial D, Toyota, Ferrari, Formula 1, Sony or the Spa circuit.
