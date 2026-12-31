@@ -1,0 +1,60 @@
+# Drive my portfolio
+
+My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track. Park in the glowing ring in front of one to read about it.
+
+![A white AE86 drifting through a corner at night](docs/drift.png)
+
+Prefer to just read? Here's the [simple version](https://senuradissa.github.io/).
+
+## Controls
+
+| Key | What it does |
+| --- | --- |
+| W A S D or arrows | Drive |
+| Space | Handbrake drift |
+| E | Look at a project |
+| V | Change car: AE86 or F1 car |
+| R | Race start with lights |
+| C | Camera |
+| G | Graphics: low, medium, high |
+| F | Back to track |
+
+## Run it on your computer
+
+You need Python 3 and a modern browser. There's nothing to install or build.
+
+```
+git clone https://github.com/senuradissa/racing-portfolio.git
+cd racing-portfolio
+python -m http.server 8124
+```
+
+Then open http://localhost:8124. On Windows you can double-click `start.bat` instead.
+
+## How it works
+
+It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine or physics library.
+
+- **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
+- **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts.
+- **Weight shift:** braking tips the car forwards and takes grip off the rear, so you can brake into a slide.
+- **Suspension:** the body sits on springs. Hit Eau Rouge fast enough and the floor scrapes the road and throws sparks.
+- **Lights:** there are lots of street lamps but only a few real lights, which move to whichever lamps are nearest.
+
+![An F1 car throwing sparks up Eau Rouge](docs/sparks.png)
+
+| File | What's in it |
+| --- | --- |
+| `js/car.js` | Both cars and how they drive |
+| `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
+| `js/world.js`, `js/lamps.js`, `js/sparks.js` | Landmarks, trees, street lamps and sparks |
+| `js/look.js` | Sky, lighting, surfaces and glow |
+| `js/projects.js` | The projects and their text |
+| `js/pspi.js` | The 3D model of my PSPi 6 |
+| `js/main.js` | Game loop, camera, controls and lap timing |
+
+## Credits
+
+- Built with [Claude Code](https://claude.com/claude-code), which wrote most of the code.
+- [Three.js](https://github.com/mrdoob/three.js) is in `vendor/` under its MIT license.
+- The AE86 is a tribute to *Initial D*. This is a fan-made project with no connection to Initial D, Toyota, Formula 1, Sony or the Spa circuit.
