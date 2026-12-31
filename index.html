@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Senura Dissanayake — Drive my portfolio</title>
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
 </head>
 <body>
   <canvas id="scene" aria-label="A 3D version of the Spa-Francorchamps race track. Drive to each landmark to see a project."></canvas>
+
+  <div id="vignette"></div>
 
   <header id="top">
     <div class="name">Senura Dissanayake</div>
@@ -37,6 +39,7 @@
     <span><kbd>R</kbd> race start</span>
     <span><kbd>V</kbd> change car</span>
     <span><kbd>C</kbd> camera</span>
+    <span><kbd>G</kbd> graphics</span>
     <span><kbd>F</kbd> back to track</span>
   </div>
 

@@ -5,12 +5,13 @@
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 *{ box-sizing: border-box; margin: 0; }
-html, body{ height: 100%; overflow: hidden; background: #f0a06a; color: var(--paper); touch-action: none; }
+html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--paper); touch-action: none; }
 #scene{ position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#vignette{ position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(3,6,18,.5)); }   /* darker corners, like a camera lens */
 [hidden]{ display: none !important; }
 
 #top{ position: fixed; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
-#top .name{ font-weight: 800; font-size: 20px; color: var(--ink); }
+#top .name{ font-weight: 800; font-size: 20px; }
 #top a{ pointer-events: auto; background: var(--glass); color: var(--paper); text-decoration: none; padding: 9px 14px; border-radius: 6px; font-size: 14px; }
 #top a:hover{ background: var(--ink); }
 :focus-visible{ outline: 3px solid var(--teal); outline-offset: 2px; }
@@ -61,4 +62,4 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #p-links a{ background: var(--red); color: #fff; text-decoration: none; font-weight: 700; padding: 10px 16px; border-radius: 6px; }
 #p-links a + a{ background: #343843; }
 #close{ position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 17px; cursor: pointer; }
-.fallback{ position: fixed; inset: 40% 20px auto; text-align: center; color: var(--ink); font-size: 18px; }
+.fallback{ position: fixed; inset: 40% 20px auto; text-align: center; color: var(--paper); font-size: 18px; }

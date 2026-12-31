@@ -1,13 +1,14 @@
 // Sparks: a fixed set of thin glowing streaks. Each has a position, a speed and a life, and falls with gravity.
 import * as THREE from "three";
 import { groundHeight } from "./height.js";
+import { bright } from "./look.js";
 
 const MAX = 420;
 export function buildSparks(scene) {
   const list = Array.from({ length: MAX }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, floor: 0 }));
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), MAX);
   mesh.frustumCulled = false; scene.add(mesh);
-  const o = new THREE.Object3D(), c = new THREE.Color(), hot = new THREE.Color("#ffd873"), cool = new THREE.Color("#ff5a14"), ahead = new THREE.Vector3();
+  const o = new THREE.Object3D(), c = new THREE.Color(), hot = bright("#ffd873", 4), cool = bright("#ff5a14", 2), ahead = new THREE.Vector3();
   for (let i = 0; i < MAX; i++) mesh.setColorAt(i, hot);
   let next = 0, owed = 0; const r = n => (Math.random() - 0.5) * n;
 

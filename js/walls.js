@@ -1,5 +1,6 @@
 // The barriers. They keep you on the circuit: tight on the straights, further back where you might run wide or want to park.
 import * as THREE from "three";
+import { SURFACE } from "./look.js";
 import { pts, corner, HALF, N } from "./track.js";
 import { PLACES } from "./projects.js";
 
@@ -40,5 +41,5 @@ export function buildWalls(scene) {
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, SURFACE.barrier); m.castShadow = m.receiveShadow = true; scene.add(m);
 }

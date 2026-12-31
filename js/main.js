@@ -6,23 +6,29 @@ import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
+import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
 
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
 
 // ---------- scene ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $("scene"), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.fog = new THREE.Fog("#f0a987", 130, 430);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
-scene.add(new THREE.HemisphereLight("#ffd9c2", "#5a6a58", 1.7));
-const sun = new THREE.DirectionalLight("#ffd0a0", 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
-const world = buildWorld(scene); let carId = query.get("car") || "ae86", model;
+const renderer = new THREE.WebGLRenderer({ canvas: $("scene"), powerPreference: "high-performance" });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+const world = buildWorld(scene), light = buildLight(renderer, scene, world.sky), picture = buildPicture(renderer, scene, camera, light, world.streetLamps);
+
+// lights that ride on the car: headlights in front, a red glow behind, and a soft dark patch underneath so it sits on the road
+const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headlights, 95, 0.44, 0.8, 0.25), rear = new THREE.PointLight("#ff2a1f", 0, 11, 1.8);
+beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.position.set(0, 0.7, -3); rig.add(beams, beams.target, rear);
+const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
+const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
+let carId = query.get("car") || "ae86", model;
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
-function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); scene.add(model.car); try { localStorage.setItem("car", id); } catch {} }
+function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car); try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
+function resize() { picture.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
+let autoQuality = true;
+{ let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q !== null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
 addEventListener("resize", resize); resize();
 
 const sparks = buildSparks(scene);
@@ -44,8 +50,8 @@ loadBest();
 // ---------- messages, lights ----------
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
 const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`;
-let race = null;
-function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.set(i < n ? "#ff2a1f" : "#34221f")); }
+const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
+function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
   placeOnTrack(s, START); Object.assign(lap, { next: 0, seg: CHECKS - 1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
@@ -93,6 +99,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyR") raceStart();
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyC") overhead = !overhead;
+  if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
 addEventListener("keyup", e => { if (KEYS[e.code]) input[KEYS[e.code]] = 0; });
@@ -147,18 +154,23 @@ function draw(dt) {
   body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
-  tail.material.color.set(input.brake ? "#ff2a1f" : "#5a1016");
+  tail.material.color.copy(input.brake ? RED : DIM); rear.intensity += ((input.brake ? 26 : 5) - rear.intensity) * 0.3; under.visible = !s.air;
   if (!s.air && (Math.abs(s.slide) > 4 || (input.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
-  world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; world.houseLight.intensity += ((home ? 80 : 0) - world.houseLight.intensity) * k; for (const w of world.windows) w.material.color.set(home ? "#ffd77a" : "#39404f");
+  world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows) w.material.color.copy(home ? WARM : UNLIT);
   world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
   world.halo.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
-  sun.position.set(s.x - 70, s.y + 62, s.z + 48); sun.target.position.set(s.x, s.y, s.z); moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
+  const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
+  const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
+  spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
+  beams.intensity = LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
+  for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
+  moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
-  renderer.render(scene, camera);
+  picture.draw();
 }
 function updateUi() {
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : Math.min(8, 1 + Math.floor(kmh / 40));
@@ -170,15 +182,22 @@ function updateUi() {
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
   [["Now", lap.running ? clock - lap.start : null], ["Last", lap.last], ["Best", lap.best], ["S1", lap.bestS[0]], ["S2", lap.bestS[1]], ["S3", lap.bestS[2]]].forEach(([n, t], i) => { const y = 158 + i * 106; g.fillStyle = "#b9b4ab"; g.font = "600 32px 'Segoe UI', sans-serif"; g.fillText(n, 22, y); g.fillStyle = i === 2 ? "#b26bff" : "#f4efe6"; g.font = "700 46px 'Segoe UI', sans-serif"; g.fillText(t == null ? "–" : i < 3 ? fmt(t) : t.toFixed(3), 22, y + 46, 216); }); world.tower.texture.needsUpdate = true;
 }
+// if the picture stays under 48 frames a second, turn the graphics down a step
+let from = 0, frames = 0, slow = 0;
+function watchSpeed(now) {
+  if (document.hidden || now - from > 4000) { from = now; frames = 0; return; } frames++; if (now - from < 2000) return;
+  slow = frames / (now - from) * 1000 < 48 ? slow + 1 : 0; from = now; frames = 0;
+  if (slow >= 2 && picture.level > 0) { slow = 0; picture.resize(picture.level - 1); say("Graphics turned down to run smoother"); }
+}
 let prev = performance.now(), left = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
   if (!$("panel").open) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel is open
-  draw($("panel").open ? 0 : dt);
+  draw($("panel").open ? 0 : dt); if (autoQuality) watchSpeed(now);
   requestAnimationFrame(frame);
 }
 
-// ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel
+// ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel, ?q=0 to 2 sets the graphics
 if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); }
 if (query.has("slice")) placeOnTrack(s, +query.get("slice") || 0);
 if (query.has("top")) overhead = true;

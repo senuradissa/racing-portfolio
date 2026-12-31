@@ -1,5 +1,6 @@
 // The circuit: a closed curve, plus "where am I on it?" lookups used for grip, lap timing and the maps.
 import * as THREE from "three";
+import { SURFACE, worldPattern } from "./look.js";
 
 // Spa-Francorchamps, traced from a map that is 1600 pixels wide. Each one is [across, down, height]: pixels in that picture,
 // then metres above the lowest part of the lap (estimated). They are listed
@@ -58,7 +59,7 @@ export function nearest(x, z) {
 export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[(i + k + N) % N].bend; return s / 21; };
 
 /** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece. */
-export function ribbon(from, to, y, colour) {
+export function ribbon(from, to, y, colour, material = SURFACE.paint) {
   if (from > to) [from, to] = [to, from];      // keep the faces pointing up
   const pos = [], col = [], nor = [], c = new THREE.Color();
   // sideways = (tz, -tx), which points left when looking along the track. Inside a tight corner, stop before the middle of the bend
@@ -75,7 +76,7 @@ export function ribbon(from, to, y, colour) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const m = new THREE.Mesh(worldPattern(g), material);
   m.receiveShadow = true;
   return m;
 }
