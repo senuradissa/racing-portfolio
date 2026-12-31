@@ -1,0 +1,66 @@
+// All the sound, made from scratch with the browser's own audio tools. There are no sound files.
+// An engine is just a note: how fast the engine spins sets the pitch, and the mix of harmonics gives each engine its voice.
+
+const VOICES = {
+  // harmonics = loudness of each multiple of the engine's cycle. A 4-cylinder fires 4 times a cycle, a V10 fires 10 times
+  ae86: { harmonics: { 1: 0.12, 2: 0.45, 3: 0.12, 4: 1, 6: 0.55, 8: 0.6, 10: 0.2, 12: 0.32, 16: 0.18, 20: 0.1 }, open: 3200, growl: 2.2, level: 0.3 },
+  f1: { harmonics: { 2: 0.1, 5: 0.75, 10: 1, 15: 0.42, 20: 0.5, 25: 0.18, 30: 0.25, 40: 0.12 }, open: 6500, growl: 1.5, level: 0.2 },
+};
+const VOLUME = 0.55;
+
+/** Builds every sound on an audio context. set() is called once a frame with what the car is doing. */
+export function makeSounds(ctx) {
+  const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+  const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -14; limiter.ratio.value = 8; limiter.connect(ctx.destination);      // stops loud moments from crackling
+  const out = gain(VOLUME, limiter);
+  const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  /** Noise through a filter: a high narrow one squeals, a low one rumbles, a wide one is wind. */
+  const noise = (type, hz, q) => { const n = ctx.createBufferSource(); n.buffer = hiss; n.loop = true; n.start(0, Math.random()); const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; n.connect(f); const g = gain(0, out); f.connect(g); return { f, g }; };
+  const wind = noise("bandpass", 500, 0.5), squeal = noise("bandpass", 1050, 14), squeal2 = noise("bandpass", 1620, 18), rumble = noise("lowpass", 130, 1), scrape = noise("bandpass", 3400, 1.2);
+
+  // the engine: two slightly different copies of the note, roughened up, then muffled when you lift off
+  const engines = {};
+  for (const [id, v] of Object.entries(VOICES)) {
+    const size = 48, real = new Float32Array(size), imag = new Float32Array(size); for (const [n, a] of Object.entries(v.harmonics)) imag[n] = a;
+    const wave = ctx.createPeriodicWave(real, imag), rough = ctx.createWaveShaper(), curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i / 511.5 - 1) * v.growl * 1.5); rough.curve = curve;
+    const muffler = ctx.createBiquadFilter(); muffler.type = "lowpass"; muffler.Q.value = 0.8; const level = gain(0, out); rough.connect(muffler); muffler.connect(level);
+    const notes = [0, 9].map(cents => { const o = ctx.createOscillator(); o.setPeriodicWave(wave); o.detune.value = cents; o.connect(gain(0.5, rough)); o.start(); return o; });
+    engines[id] = { ...v, notes, muffler, level };
+  }
+  const to = (param, value, time = 0.04) => param.setTargetAtTime(value, ctx.currentTime, time);
+  const tone = (hz, length, loud, type = "square", end = hz) => { const o = ctx.createOscillator(), g = gain(0, out), t = ctx.currentTime; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(end, t + length); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(g); o.start(t); o.stop(t + length); };
+  let bumped = false;
+
+  return {
+    /** c: car id, rpm, gas 0-1, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting */
+    set(c) {
+      for (const [id, e] of Object.entries(engines)) {
+        if (id !== c.car) { to(e.level.gain, 0); continue; }
+        for (const n of e.notes) to(n.frequency, c.rpm / 120, 0.02);                          // one engine cycle takes two turns
+        to(e.muffler.frequency, 350 + c.rpm * 0.1 + c.gas * e.open, 0.05); to(e.level.gain, (c.shifting ? 0.25 : 1) * (0.32 + 0.68 * c.gas) * VOICES[id].level, 0.03);
+      }
+      const v = Math.min(1, c.speed / 44); to(wind.g.gain, v * v * 0.28); to(wind.f.frequency, 350 + v * 900);
+      const s = c.grass ? 0 : c.slide; to(squeal.g.gain, s * 1.5, 0.06); to(squeal2.g.gain, s * 0.9, 0.06); to(squeal.f.frequency, 900 + v * 320 + Math.random() * 60); to(squeal2.f.frequency, 1450 + v * 420 + Math.random() * 80);
+      to(rumble.g.gain, c.grass ? Math.min(1, c.speed / 12) * 1.1 : 0); to(scrape.g.gain, Math.max(c.scrape * 0.7, c.wall > 0.2 ? c.wall * 0.5 : 0), 0.02);
+      if (c.wall > 0.3 && !bumped) tone(120, 0.22, Math.min(0.9, c.wall * 1.2), "sine", 38); bumped = c.wall > 0.12;       // a thump, once per hit
+    },
+    light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
+    chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
+    volume(v) { to(out.gain, v * VOLUME, 0.05); },
+  };
+}
+
+/** The switch: browsers only allow sound after a key press or a tap, so nothing is built until then. */
+export function buildSound(changed) {
+  let ctx = null, sounds = null, on = true; try { on = localStorage.getItem("sound") !== "off"; } catch {}
+  const wake = () => { if (!on) return; if (!ctx) { try { ctx = new AudioContext(); sounds = makeSounds(ctx); } catch { on = false; changed(on); return; } } if (ctx.state === "suspended") ctx.resume(); };
+  for (const n of ["keydown", "pointerdown"]) addEventListener(n, wake);
+  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : on && ctx.resume(); });
+  changed(on);
+  return {
+    toggle() { on = !on; try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} if (on) wake(); else ctx?.suspend(); changed(on); },
+    set(c, quiet) { if (!sounds || !on) return; sounds.volume(quiet ? 0 : 1); if (!quiet) sounds.set(c); },
+    play(name, ...more) { if (sounds && on) sounds[name](...more); },
+    get state() { return ctx ? ctx.state : "none"; },
+  };
+}

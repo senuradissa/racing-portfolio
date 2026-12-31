@@ -9,7 +9,7 @@ import { bright } from "./look.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
 export const CARS = {
-  ae86: { name: "AE86 Trueno", build: buildHachiroku, feel: {
+  ae86: { name: "AE86 Trueno", build: buildHachiroku, gears: [55, 95, 138, 185, 250], idle: 1000, redline: 7800, feel: {   // gears = top speed of each one in km/h
     topSpeed: 33, accel: 8.5, brake: 19, reverse: 9, coast: 2.6,
     pedal: 5,                                // how quickly gas and brake build up. Lower = softer
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
@@ -23,7 +23,7 @@ export const CARS = {
     grip: 6.5, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19,   // how fast a slide is caught
     gravity: 24, hills: 0.55,                // hills = how much slopes slow you down or speed you up
   } },
-  f1: { name: "F1 car", build: buildF1, feel: {
+  f1: { name: "F1 car", build: buildF1, gears: [85, 125, 162, 198, 232, 262, 290, 330], idle: 4500, redline: 17500, feel: {
     topSpeed: 44, accel: 14, brake: 27, reverse: 12, coast: 4,
     pedal: 6, turn: 2.7, calm: 25,
     cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,
@@ -125,6 +125,14 @@ function buildF1() {
   }
   car.scale.setScalar(1.15);
   return { car, body, wheels, tail };
+}
+
+/** Picks a gear and works out how fast the engine is spinning. It's only for the sound and the gear number. */
+export function gearbox(g, car, kmh, spin, dt) {
+  const { gears, idle, redline } = CARS[car]; g.gear = Math.min(g.gear, gears.length - 1); g.wait = Math.max(0, g.wait - dt);
+  if (kmh > gears[g.gear] * 0.97 && g.gear < gears.length - 1) { g.gear++; g.wait = 0.11; }
+  else if (g.gear > 0 && kmh < gears[g.gear - 1] * 0.8) g.gear--;
+  const want = idle + (redline - idle) * Math.min(1.03, kmh / gears[g.gear] * 0.93 + spin * 0.18); g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 14)); return g;
 }
 
 export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false });

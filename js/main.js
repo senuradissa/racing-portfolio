@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
-import { CARS, FEEL, chooseCar, newState, placeOnTrack, step } from "./car.js";
+import { CARS, FEEL, chooseCar, gearbox, newState, placeOnTrack, step } from "./car.js";
 import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
+import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
@@ -33,7 +34,8 @@ let autoQuality = true;
 { let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q !== null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
 addEventListener("resize", resize); resize();
 
-const sparks = buildSparks(scene);
+const sparks = buildSparks(scene), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0 };
+$("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
 const SKIDS = 500, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.42, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#1b1d24", transparent: true, opacity: 0.45, depthWrite: false }), SKIDS);
@@ -57,11 +59,11 @@ function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.
 function raceStart() {
   placeOnTrack(s, START); Object.assign(lap, { next: 0, seg: CHECKS - 1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
-  locked = true; race = { from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
+  locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
 function updateRace() {
   if (!race) return; const t = clock - race.from;
-  if (locked) { if (t >= race.out) { locked = false; setLights(0); say("Go!", 900); } else setLights(Math.min(5, Math.floor(t))); }
+  if (locked) { if (t >= race.out) { locked = false; setLights(0); say("Go!", 900); sound.play("go"); } else { const lit = Math.min(5, Math.floor(t)); if (lit > race.lit) sound.play("light"); race.lit = lit; setLights(lit); } }
   else if (t > race.out + 1) { $("lights").hidden = true; race = null; }
 }
 
@@ -72,7 +74,7 @@ function updateLap() {
   const seg = Math.min(CHECKS - 1, s.near.t * CHECKS | 0); if (seg === lap.seg) return;
   const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
   if (crossed) {
-    if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
+    if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
     Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
@@ -120,6 +122,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
+  if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyC") overhead = !overhead;
   if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
@@ -192,11 +195,15 @@ function draw(dt) {
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
+  const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? input.gas * 3.2 : s.loose * s.gas;
+  gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
+  sound.set({ car: carId, rpm: engine.rpm, gas: locked ? input.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
+
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
 }
 function updateUi() {
-  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : Math.min(8, 1 + Math.floor(kmh / 40));
+  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
   $("prompt").hidden = !place || paused(); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press E: ${place.title}`;
