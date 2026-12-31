@@ -10,6 +10,14 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #vignette{ position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(3,6,18,.5)); }   /* darker corners, like a camera lens */
 [hidden]{ display: none !important; }
 
+#loading{ position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: #0b1122; transition: opacity .6s; }
+#loading.done{ opacity: 0; pointer-events: none; }
+#loading p{ font-size: clamp(24px, 5vw, 40px); font-weight: 800; }
+#loading div{ display: flex; gap: 14px; background: var(--ink); padding: 14px 18px; border-radius: 10px; }
+#loading i{ width: 34px; height: 34px; border-radius: 50%; background: #34221f; }
+#loading i.on{ background: #ff2a1f; box-shadow: 0 0 22px #ff2a1f; }
+#loading span{ color: var(--dim); }
+
 #top{ position: fixed; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
 #top .name{ font-weight: 800; font-size: 20px; }
 #top nav{ display: flex; gap: 8px; }
@@ -42,13 +50,21 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #help{ position: fixed; left: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 62%; background: var(--glass); padding: 9px 14px; border-radius: 8px; font-size: 13px; color: var(--dim); }
 kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); border-radius: 3px; padding: 1px 6px; margin-right: 2px; }
 
-#touch{ display: none; position: fixed; left: 16px; right: 16px; bottom: 20px; justify-content: space-between; pointer-events: none; }
-#touch div{ display: flex; gap: 10px; }
+#touch{ display: none; position: fixed; left: calc(16px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; align-items: flex-end; gap: 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch .pedals{ display: grid; grid-template-columns: auto auto; gap: 10px; }
+#touch [data-key=drift]{ grid-column: 2; }
+#steer{ pointer-events: auto; touch-action: none; position: relative; width: 168px; height: 84px; border-radius: 42px; background: var(--glass); display: flex; justify-content: space-between; align-items: center; padding: 0 16px; color: var(--dim); }
+#steer b{ position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: var(--paper); opacity: .85; }
 #touch button{ pointer-events: auto; width: 74px; height: 74px; border-radius: 50%; border: 0; background: var(--glass); color: var(--paper); font: 700 17px inherit; font-family: inherit; user-select: none; -webkit-user-select: none; touch-action: none; }
 #touch [data-key=gas]{ background: var(--red); }
 @media (pointer: coarse){
   #touch{ display: flex; } #help{ display: none; }
-  #speed{ bottom: 112px; } #map{ width: 126px; height: 80px; } #prompt{ bottom: 190px; }
+  #speed{ right: auto; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 12px; } #speed b{ font-size: 28px; } #speed em{ font-size: 20px; }
+  #map{ width: 126px; height: 80px; } #prompt{ bottom: 40%; } #top a, #top button{ min-height: 44px; display: inline-flex; align-items: center; } #timing{ top: 70px; } #map{ top: 74px; }
+}
+@media (pointer: coarse) and (max-width: 560px){                /* a phone held upright: the buttons get their own row */
+  #top{ flex-direction: column; align-items: stretch; gap: 8px; top: 10px; left: 12px; right: 12px; } #top .name{ font-size: 17px; } #top nav{ gap: 6px; } #top a, #top button{ flex: 1; justify-content: center; padding: 8px 6px; white-space: nowrap; }
+  #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 200px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
 }
 @media (max-width: 700px){ #help{ display: none; } #timing{ width: 158px; font-size: 13px; } }
 
@@ -71,5 +87,7 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #places .go{ flex: 1; text-align: left; border-left: 5px solid var(--c); }
 #places .go b{ display: block; }
 #places .go span{ font-size: 13px; color: var(--dim); }
+#extras{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#extras button{ flex: 1; white-space: nowrap; border: 0; border-radius: 6px; background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; padding: 10px 14px; min-height: 44px; }
 .close{ position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 17px; cursor: pointer; }
 .fallback{ position: fixed; inset: 40% 20px auto; text-align: center; color: var(--paper); font-size: 18px; }

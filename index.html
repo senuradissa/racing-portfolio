@@ -10,6 +10,12 @@
 <body>
   <canvas id="scene" aria-label="A 3D version of the Spa-Francorchamps race track. Drive to each landmark to see a project."></canvas>
 
+  <div id="loading" role="status">
+    <p>Senura Dissanayake</p>
+    <div><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <span>Building Spa…</span>
+  </div>
+
   <div id="vignette"></div>
 
   <header id="top">
@@ -50,14 +56,15 @@
   </div>
 
   <div id="touch">
-    <div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div>
-    <div><button data-key="brake" aria-label="Brake">Brake</button><button data-key="gas" aria-label="Accelerate">Go</button></div>
+    <div id="steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span>◀</span><b></b><span>▶</span></div>
+    <div class="pedals"><button data-key="drift">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
   </div>
 
   <dialog id="menu" aria-labelledby="menu-title">
     <button class="close" aria-label="Close">✕</button>
     <h2 id="menu-title">Jump to a project</h2>
     <ul id="places"></ul>
+    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyG">Graphics</button><button data-press="KeyF">Back to track</button></div>
   </dialog>
 
   <dialog id="panel">
@@ -74,7 +81,13 @@
   <noscript><p class="fallback">This page needs JavaScript. <a href="https://senuradissa.github.io/">Open the simple version</a>.</p></noscript>
   <p class="fallback" id="failed" hidden>The 3D version couldn't start here. <a href="https://senuradissa.github.io/">Open the simple version</a>.</p>
   <script type="module">
-    import("./js/main.js").catch(e => { console.error(e); document.getElementById("failed").hidden = false; });
+    // one red light for each real step, then lights out. Each pause lets the browser show the new light
+    const lights = document.querySelectorAll("#loading i"), pause = () => new Promise(r => setTimeout(r, 40));
+    const load = async () => {
+      let n = 1; for (const file of ["../vendor/three.module.min.js", "track.js", "world.js", "main.js"]) { await import("./js/" + file); lights[n++].className = "on"; await pause(); }
+      document.getElementById("loading").classList.add("done"); setTimeout(() => document.getElementById("loading").remove(), 700);
+    };
+    load().catch(e => { document.getElementById("loading").remove(); console.error(e); document.getElementById("failed").hidden = false; });
   </script>
 </body>
 </html>

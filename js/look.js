@@ -103,7 +103,8 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
     resize(level = this.level) {
       this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; light.moon.castShadow = level > 0; lamps.use([2, 3, 6][level]);
       const smooth = [0, 2, 4][level]; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }      // smoother edges cost more
-      const ratio = level === 2 ? Math.min(devicePixelRatio, 2) : level === 1 ? 0.85 : 0.7;
+      const fine = matchMedia("(pointer: coarse)").matches ? Math.min(devicePixelRatio, 2) * 0.65 : 1;      // phone screens pack in far more dots
+      const ratio = level === 2 ? Math.min(devicePixelRatio, 2) : fine * (level === 1 ? 0.85 : 0.7);
       renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight);
       if (level < 2) glow.setSize(innerWidth * ratio / 2, innerHeight * ratio / 2);              // it's blurry anyway, so a smaller glow looks the same
     },

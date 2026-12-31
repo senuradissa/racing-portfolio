@@ -31,8 +31,8 @@ function useCar(id) { if (model) scene.remove(model.car); carId = id; model = ch
   if (parked) scene.remove(parked); parked = CARS[Object.keys(CARS).find(k => k !== id)].build().car; parked.position.copy(world.pits.bay.position); parked.rotation.y = world.pits.bay.rotation.y; parked.translateZ(-4.2); parked.position.y += 0.09; scene.add(parked); try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
 function resize() { picture.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
-let autoQuality = true;
-{ let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q !== null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
+let autoQuality = true; if (matchMedia("(pointer: coarse)").matches) picture.level = 0;       // phones start on Low
+{ let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q != null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
 addEventListener("resize", resize); resize();
 
 const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0 };
@@ -128,8 +128,15 @@ addEventListener("keydown", e => {
   if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
+// the row of buttons in the menu presses the same keys, so phones can use them too
+for (const b of document.querySelectorAll("#extras button")) b.onclick = () => { $("menu").close(); dispatchEvent(new KeyboardEvent("keydown", { code: b.dataset.press })); };
 addEventListener("keyup", e => { if (KEYS[e.code]) input[KEYS[e.code]] = 0; });
 addEventListener("blur", () => { for (const k in input) input[k] = 0; });
+// steering pad: how far your thumb is from the middle is how far the wheels turn
+{ const pad = $("steer"), knob = pad.querySelector("b"), turn = v => { input.left = Math.max(0, -v); input.right = Math.max(0, v); knob.style.transform = `translateX(${v * 50}px)`; pad.setAttribute("aria-valuenow", Math.round(v * 100)); };
+  const move = e => { const r = pad.getBoundingClientRect(); turn(Math.max(-1, Math.min(1, (e.clientX - r.x - r.width / 2) / (r.width * 0.36)))); };
+  pad.addEventListener("pointerdown", e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); move(e); }); pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) move(e); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(n, () => turn(0)); }
 for (const b of document.querySelectorAll("#touch button")) {
   const set = v => e => { e.preventDefault(); input[b.dataset.key] = v; };
   b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); set(1)(e); });
@@ -243,4 +250,6 @@ for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("open")) { tick(); openPlace(place); }
 if (!query.size) say("Welcome to Spa. The projects are around the lap.", 3500);
-draw(0.016); requestAnimationFrame(frame);
+// get every material ready at the same time instead of one by one, which is most of the loading time
+renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.renderTarget1); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+prev = performance.now(); draw(0.016); requestAnimationFrame(frame);

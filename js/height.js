@@ -13,7 +13,7 @@ const EVERY = 10, WINDOW = 90;
 function vote(x, z) {
   let sum = 0, votes = 0, near = Infinity, best = 0;
   const count = (i, weight) => {
-    const p = pts[i], dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz, w = weight / (d2 + 4) ** 5;
+    const p = pts[i], dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz, q = d2 + 4, w = weight / (q * q * q * q * q);      // multiplying is much faster than ** 5, and this runs millions of times
     sum += w * p.y; votes += w; if (d2 < near) { near = d2; best = i; }
   };
   for (let i = 0; i < N; i += EVERY) count(i, EVERY);                 // quick look at every 10th slice

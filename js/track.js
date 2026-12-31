@@ -46,9 +46,14 @@ pts.forEach((p, i) => {                     // how sharply the track turns here 
   p.bend = (b.tx * a.tz - a.tx * b.tz) / (12 * LENGTH / N);
 });
 
+// Checking all 3000 slices is slow, so first check one in every 12, then look closely only at the stretches that could win.
+const GROUP = 12, middles = [], reach = [];
+for (let g = 0; g < N; g += GROUP) { const m = pts[g + GROUP / 2]; let r = 0; for (let i = g; i < g + GROUP; i++) r = Math.max(r, Math.hypot(pts[i].x - m.x, pts[i].z - m.z)); middles.push(m); reach.push(r); }
+const far = new Float64Array(middles.length);
 export function nearest(x, z) {
-  let best = 0, d2 = Infinity;
-  for (let i = 0; i < N; i++) {
+  let best = 0, d2 = Infinity, limit = Infinity;
+  for (let g = 0; g < far.length; g++) { const dx = middles[g].x - x, dz = middles[g].z - z, d = Math.sqrt(dx * dx + dz * dz); far[g] = d - reach[g]; if (d < limit) limit = d; }
+  for (let g = 0; g < far.length; g++) if (far[g] <= limit) for (let i = g * GROUP, end = i + GROUP; i < end; i++) {
     const dx = pts[i].x - x, dz = pts[i].z - z, d = dx * dx + dz * dz;
     if (d < d2) { d2 = d; best = i; }
   }
