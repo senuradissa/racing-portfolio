@@ -81,8 +81,9 @@ function updateLap() {
 function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; }
 
 // ---------- project panel ----------
+const paused = () => $("panel").open || $("menu").open, letGo = () => { for (const k in input) input[k] = 0; };
 function openPlace(p) {
-  if (!p || $("panel").open) return; for (const k in input) input[k] = 0;
+  if (!p || paused()) return; letGo();
   $("p-title").textContent = p.title; $("p-tag").textContent = p.tag; $("p-text").textContent = p.text;
   $("p-img").hidden = !p.image; if (p.image) { $("p-img").src = p.image; $("p-img").alt = p.title; } else $("p-img").removeAttribute("src");
   $("p-links").replaceChildren(...p.links.map(([label, url]) => Object.assign(document.createElement("a"), { textContent: label, href: url, target: "_blank", rel: "noopener" })));
@@ -91,13 +92,32 @@ function openPlace(p) {
 $("close").onclick = () => $("panel").close(); $("prompt").onclick = () => openPlace(place);
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("panel").close(); });
 
+// ---------- jump menu ----------
+/** Put the car in front of a project. The lap doesn't count, because you skipped part of it. */
+function jumpTo(p) {
+  Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
+  Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
+  locked = false; race = null; $("lights").hidden = true; setLights(0); overhead = false; snapCam = true;
+}
+function openMenu() { if (!paused()) { letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
+$("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
+$("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
+$("menu").addEventListener("keydown", e => { const p = PLACES[+e.key - 1]; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
+$("places").append(...PLACES.map((p, i) => {
+  const li = document.createElement("li"), go = document.createElement("button"), read = document.createElement("button"); go.className = "go"; go.style.setProperty("--c", p.color);
+  go.append(Object.assign(document.createElement("b"), { textContent: `${i + 1}. ${p.title}` }), Object.assign(document.createElement("span"), { textContent: p.tag }));
+  read.textContent = "Read"; read.setAttribute("aria-label", "Read about " + p.title);
+  go.onclick = () => { $("menu").close(); jumpTo(p); }; read.onclick = () => { $("menu").close(); openPlace(p); }; li.append(go, read); return li;
+}));
+
 // ---------- controls ----------
 const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "drift" };
 addEventListener("keydown", e => {
-  if ($("panel").open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (KEYS[e.code]) { if (e.code === "Space" && document.activeElement?.matches("a,button")) document.activeElement.blur(); input[KEYS[e.code]] = 1; e.preventDefault(); return; }
   if (e.repeat) return;
   if (e.code === "KeyE") { openPlace(place); e.preventDefault(); }
+  if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyC") overhead = !overhead;
@@ -179,7 +199,7 @@ function updateUi() {
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : Math.min(8, 1 + Math.floor(kmh / 40));
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
-  $("prompt").hidden = !place || $("panel").open; if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press E: ${place.title}`;
+  $("prompt").hidden = !place || paused(); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press E: ${place.title}`;
   drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
   drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
@@ -195,14 +215,14 @@ function watchSpeed(now) {
 let prev = performance.now(), left = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
-  if (!$("panel").open) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel is open
+  if (!paused()) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
   if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
-  draw($("panel").open ? 0 : dt);
+  draw(paused() ? 0 : dt);
   requestAnimationFrame(frame);
 }
 
 // ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel, ?q=0 to 2 sets the graphics
-if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); }
+if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) jumpTo(p); }
 if (query.has("slice")) placeOnTrack(s, +query.get("slice") || 0);
 if (query.has("top")) overhead = true;
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();

@@ -14,7 +14,10 @@
 
   <header id="top">
     <div class="name">Senura Dissanayake</div>
-    <a href="https://senuradissa.github.io/">Simple version</a>
+    <nav>
+      <button id="open-menu">Projects</button>
+      <a href="https://senuradissa.github.io/">Simple version</a>
+    </nav>
   </header>
 
   <div id="timing" aria-label="Lap timing">
@@ -36,6 +39,7 @@
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: drive</span>
     <span><kbd>Space</kbd> drift</span>
     <span><kbd>E</kbd> look at a project</span>
+    <span><kbd>M</kbd> jump to a project</span>
     <span><kbd>R</kbd> race start</span>
     <span><kbd>V</kbd> change car</span>
     <span><kbd>C</kbd> camera</span>
@@ -48,8 +52,14 @@
     <div><button data-key="brake" aria-label="Brake">Brake</button><button data-key="gas" aria-label="Accelerate">Go</button></div>
   </div>
 
+  <dialog id="menu" aria-labelledby="menu-title">
+    <button class="close" aria-label="Close">✕</button>
+    <h2 id="menu-title">Jump to a project</h2>
+    <ul id="places"></ul>
+  </dialog>
+
   <dialog id="panel">
-    <button id="close" aria-label="Close">✕</button>
+    <button id="close" class="close" aria-label="Close">✕</button>
     <img id="p-img" alt="">
     <div class="body">
       <p id="p-tag"></p>
