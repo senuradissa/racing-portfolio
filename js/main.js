@@ -4,6 +4,7 @@ import { CARS, FEEL, chooseCar, gearbox, newState, placeOnTrack, step } from "./
 import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
+import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
@@ -34,7 +35,7 @@ let autoQuality = true;
 { let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q !== null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
 addEventListener("resize", resize); resize();
 
-const sparks = buildSparks(scene), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0 };
+const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0 };
 $("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
@@ -153,6 +154,8 @@ function tick() {
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); sparks.emit(s.x - Math.sin(s.h) * 1.2, s.y, s.z - Math.cos(s.h) * 1.2, s.vx, s.vz, 80 + 520 * s.scrape, DT); }   // floor on the road
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   sparks.update(DT);
+  const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
+  if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   updateRace(); updateLap();
@@ -199,6 +202,8 @@ function draw(dt) {
   gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
   sound.set({ car: carId, rpm: engine.rpm, gas: locked ? input.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
+  smoke.update(dt);
+
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
 }
@@ -212,12 +217,14 @@ function updateUi() {
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
   [["Now", lap.running ? clock - lap.start : null], ["Last", lap.last], ["Best", lap.best], ["S1", lap.bestS[0]], ["S2", lap.bestS[1]], ["S3", lap.bestS[2]]].forEach(([n, t], i) => { const y = 158 + i * 106; g.fillStyle = "#b9b4ab"; g.font = "600 32px 'Segoe UI', sans-serif"; g.fillText(n, 22, y); g.fillStyle = i === 2 ? "#b26bff" : "#f4efe6"; g.font = "700 46px 'Segoe UI', sans-serif"; g.fillText(t == null ? "–" : i < 3 ? fmt(t) : t.toFixed(3), 22, y + 46, 216); }); world.tower.texture.needsUpdate = true;
 }
-// if the picture stays under 48 frames a second, turn the graphics down a step
-let from = 0, frames = 0, slow = 0;
+// If most frames are slow for six seconds in a row, turn the graphics down a step. A single stutter doesn't count.
+let from = 0, frames = 0, late = 0, slow = 0, before = 0;
 function watchSpeed(now) {
-  if (document.hidden || now - from > 4000) { from = now; frames = 0; return; } frames++; if (now - from < 2000) return;
-  slow = frames / (now - from) * 1000 < 48 ? slow + 1 : 0; from = now; frames = 0;
-  if (slow >= 2 && picture.level > 0) { slow = 0; picture.resize(picture.level - 1); say("Graphics turned down to run smoother"); }
+  const took = now - before; before = now;
+  if (document.hidden || took > 500 || now - from > 3000) { from = now; frames = late = 0; return; }
+  frames++; if (took > 22) late++; if (now - from < 2000) return;
+  slow = late > frames * 0.6 ? slow + 1 : 0; from = now; frames = late = 0;
+  if (slow >= 3 && picture.level > 0) { slow = 0; picture.resize(picture.level - 1); say("Graphics turned down to run smoother"); }
 }
 let prev = performance.now(), left = 0;
 function frame(now) {

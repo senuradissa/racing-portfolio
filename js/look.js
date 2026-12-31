@@ -99,7 +99,7 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
   const glow = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(new OutputPass());
   return {
-    level: 1,                                // starts on Medium
+    composer, level: 1,                      // starts on Medium
     resize(level = this.level) {
       this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; light.moon.castShadow = level > 0; lamps.use([2, 3, 6][level]);
       const smooth = [0, 2, 4][level]; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }      // smoother edges cost more
