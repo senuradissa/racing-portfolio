@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSPi 6 in 3D</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #c9c4bb; font: 16px "Segoe UI", system-ui, sans-serif; color: #22252e; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  p { position: fixed; left: 0; right: 0; bottom: 20px; margin: 0; text-align: center; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="A 3D model of the PSPi 6"></canvas>
+<p>Drag to turn it. Scroll to zoom.</p>
+<script type="module">
+  import * as THREE from "three";
+  import { buildPspi, drawPspiScreen } from "./js/pspi.js";
+  const canvas = document.getElementById("view"), query = new URLSearchParams(location.search);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 2000); let zoom = 1;
+  scene.add(new THREE.HemisphereLight("#ffffff", "#8a8378", 2.2));
+  for (const [x, y, z, k] of [[-120, 160, 200, 2.4], [150, 60, -200, 2]]) { const l = new THREE.DirectionalLight("#ffffff", k); l.position.set(x, y, z); scene.add(l); }
+  const { pspi, screen } = buildPspi(); scene.add(pspi);
+  drawPspiScreen(screen, "PSPi 6", [["Now", "–"], ["Last", "–"], ["Best", "–"]]);
+  // ?turn=180&tilt=20 holds it at an angle
+  let turn = THREE.MathUtils.degToRad(+query.get("turn") || -25), tilt = THREE.MathUtils.degToRad(+(query.get("tilt") ?? 15)), touched = query.has("turn");
+  const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener("resize", resize); resize();
+  canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); touched = true; });
+  canvas.addEventListener("pointermove", e => { if (e.buttons) { turn += e.movementX * 0.008; tilt = Math.max(-1.5, Math.min(1.5, tilt + e.movementY * 0.008)); } });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(0.45, Math.min(2, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  let prev = performance.now();
+  requestAnimationFrame(function frame(now) {
+    if (!touched) turn += Math.min(0.1, (now - prev) / 1000) * 0.4; prev = now;
+    pspi.rotation.set(tilt, turn, 0); camera.position.z = 235 * zoom * Math.max(1, 1.5 / camera.aspect);
+    renderer.render(scene, camera); requestAnimationFrame(frame);
+  });
+</script>
+</body>
+</html>

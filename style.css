@@ -24,7 +24,7 @@ html, body{ height: 100%; overflow: hidden; background: #f0a06a; color: var(--pa
 #sectors .purple{ background: var(--purple); color: var(--ink); }
 #sectors .yellow{ background: var(--yellow); color: var(--ink); }
 
-#map{ position: fixed; right: 20px; top: 66px; width: 150px; height: 150px; background: var(--glass); border-radius: 8px; }
+#map{ position: fixed; right: 20px; top: 66px; width: 180px; height: 114px; background: var(--glass); border-radius: 8px; }
 #speed{ position: fixed; right: 20px; bottom: 20px; background: var(--glass); padding: 8px 16px; border-radius: 8px; display: flex; align-items: baseline; gap: 8px; }
 #speed b{ font-size: 40px; line-height: 1; min-width: 2.1em; text-align: right; }
 #speed span{ color: var(--dim); font-size: 13px; }
@@ -46,7 +46,7 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #touch [data-key=gas]{ background: var(--red); }
 @media (pointer: coarse){
   #touch{ display: flex; } #help{ display: none; }
-  #speed{ bottom: 112px; } #map{ width: 104px; height: 104px; } #prompt{ bottom: 190px; }
+  #speed{ bottom: 112px; } #map{ width: 126px; height: 80px; } #prompt{ bottom: 190px; }
 }
 @media (max-width: 700px){ #help{ display: none; } #timing{ width: 158px; font-size: 13px; } }
 

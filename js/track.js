@@ -1,12 +1,34 @@
 // The circuit: a closed curve, plus "where am I on it?" lookups used for grip, lap timing and the maps.
 import * as THREE from "three";
 
-const POINTS = [[-10,70],[40,72],[85,60],[102,25],[76,0],[90,-36],[60,-72],[15,-60],[0,-28],[-30,-8],[-46,-44],[-85,-62],[-110,-20],[-90,18],[-104,50],[-65,76]];
+// Spa-Francorchamps, traced from a map that is 1600 pixels wide. Each pair is [across, down] in that picture,
+// starting at the start line and going the way the cars go. Fewer points on the straights, more in the corners.
+const SPA = [
+  [297,722], [165,809], [95,856],                                       // start straight
+  [52,884], [24,894], [3,883], [2,858], [22,822],                       // La Source
+  [55,768], [105,690], [165,622], [240,547],                            // down the hill
+  [288,500], [310,458], [340,422], [385,405], [425,396], [470,367],     // Eau Rouge and Raidillon
+  [560,298], [640,245], [720,214], [915,143], [1110,67],                // Kemmel straight
+  [1180,36], [1226,25], [1260,42], [1281,64], [1305,69], [1340,54], [1385,40], [1417,51],   // Les Combes
+  [1480,122], [1545,195],
+  [1573,232], [1570,270], [1538,290], [1506,274],                       // Bruxelles
+  [1470,228], [1440,194], [1408,184], [1370,200],                       // turn 11
+  [1270,240], [1170,267], [1070,292], [1030,320], [1014,375], [1020,435], [1045,480], [1095,512],   // Pouhon
+  [1200,540], [1315,573], [1358,597], [1374,634], [1358,682], [1364,730], [1400,760],       // Campus
+  [1500,808], [1534,842], [1530,880], [1495,935], [1465,968], [1420,983], [1360,974],       // Stavelot
+  [1290,945], [1230,900], [1175,845], [1110,755], [1045,665],           // Courbe Paul Frere
+  [975,625], [890,592], [810,578], [755,594],                           // Blanchimont
+  [640,656], [560,680], [470,701],
+  [428,709], [404,698], [398,674], [381,658], [355,674],                // Bus Stop chicane
+];
+const SCALE = 0.52, MIDDLE = [790, 505];    // world units per pixel, and the pixel that becomes (0, 0)
+/** Map pixel -> place in the world: move the middle to (0, 0), then shrink. */
+export const toWorld = ([px, py]) => ({ x: (px - MIDDLE[0]) * SCALE, z: (py - MIDDLE[1]) * SCALE });
 export const HALF = 6.5;                    // half the track width
-export const N = 800;
+export const N = 3000;                      // how many slices the track is cut into
 
-const curve = new THREE.CatmullRomCurve3(POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, "centripetal");
-curve.arcLengthDivisions = 2000;
+const curve = new THREE.CatmullRomCurve3(SPA.map(p => { const { x, z } = toWorld(p); return new THREE.Vector3(x, 0, z); }), true, "centripetal");
+curve.arcLengthDivisions = 6000;
 export const LENGTH = curve.getLength();
 export const pts = Array.from({ length: N }, (_, i) => {
   const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N);

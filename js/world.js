@@ -1,14 +1,15 @@
-// The island: ground, track, landmarks, trees and things to knock over.
+// The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
-import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
+import { pts, nearest, ribbon, corner, toWorld, HALF, N } from "./track.js";
 import { PLACES } from "./projects.js";
+import { buildPspi } from "./pspi.js";
 
-export const ISLAND = 150;
-export const RAMP = { x: -22, z: 34, a: Math.PI * 0.75, len: 13, half: 4.5, h: 3.2 };
-export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd} boxes
+export const EDGE = 560;                     // drive further out than this and you are put back on the track
+export const RAMP = { ...toWorld([560, 540]), a: Math.PI / 2, len: 13, half: 4.5, h: 3.2 };
+export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
 export const props = [];                     // cones and tyres that fly when hit
 
-let seed = 11;                               // same island every visit
+let seed = 11;                               // same forest every visit
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const mat = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 
@@ -40,23 +41,25 @@ export function buildWorld(scene) {
   const live = {};                           // moving parts, used by main.js
 
   // sky, sea, ground
-  const skyGeo = new THREE.SphereGeometry(480, 24, 16), sky = [], c = new THREE.Color();
+  const skyGeo = new THREE.SphereGeometry(900, 24, 16), sky = [], c = new THREE.Color();
   const low = new THREE.Color("#ffb27a"), mid = new THREE.Color("#e98f8c"), high = new THREE.Color("#4d5f94");
   const sp = skyGeo.attributes.position;
   for (let i = 0; i < sp.count; i++) {
-    const t = Math.max(0, sp.getY(i) / 480);
+    const t = Math.max(0, sp.getY(i) / 900);
     t < 0.25 ? c.lerpColors(low, mid, t / 0.25) : c.lerpColors(mid, high, Math.min(1, (t - 0.25) / 0.5)); sky.push(c.r, c.g, c.b);
   }
   skyGeo.setAttribute("color", new THREE.Float32BufferAttribute(sky, 3));
-  scene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
-  const disc = (r, y, color, seg = 72) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, seg), mat(color)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; scene.add(m);
-  };
-  disc(480, -1.6, "#3c7f8c"); disc(ISLAND + 9, -0.5, "#e8c48f"); disc(ISLAND, -0.02, "#7d9b58");
+  live.sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })); scene.add(live.sky);   // follows the camera
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(1700, 72), mat("#7d9b58")); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  for (let i = 0; i < 46; i++) {              // hazy hills all the way round, moving with the sky so they always look far away
+    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), new THREE.MeshBasicMaterial({ color: ["#c98a80", "#b97f7c", "#a97577"][i % 3], fog: false })), a = i / 46 * Math.PI * 2, r = 820 - (i % 3) * 40;
+    h.position.set(Math.cos(a) * r, -8, Math.sin(a) * r); h.scale.set(95 + rnd() * 60, 32 + rnd() * 42 - (i % 3) * 6, 60); h.rotation.y = -a + Math.PI / 2; live.sky.add(h);
+  }
 
   // track: kerbs in the corners, asphalt, white edges
   const kerb = side => i => Math.abs(corner(i)) > 0.017 && Math.sign(corner(i)) === side ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
   scene.add(ribbon(-HALF, HALF, 0.03, () => "#3b3f4a"));
+  for (const s of [-1, 1]) scene.add(ribbon(s * HALF, s * (HALF + 12), 0.015, i => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s ? "#cdb48c" : null; }));   // gravel on the outside
   for (const s of [-1, 1]) {
     scene.add(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
     scene.add(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
@@ -82,11 +85,11 @@ export function buildWorld(scene) {
   // landmarks
   live.rings = {};
   for (const p of PLACES) {
-    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); scene.add(g);
+    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.a; scene.add(g);
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 40), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.zx, 0.08, p.zz); scene.add(ring); live.rings[p.id] = ring;
     const label = sign(p.title, p.color); g.add(label);
-    const solid = (hw, hd, x = 0, z = 0) => solids.push({ x: p.x + x, z: p.z + z, hw, hd });
+    const solid = (hw, hd, x = 0, z = 0) => solids.push({ x: p.x + x, z: p.z + z, hw, hd, a: p.a });
 
     if (p.id === "hub") {
       box(g, 12, 6, 8, 0, 3, 0, mat("#f1dfc4"));
@@ -104,17 +107,10 @@ export function buildWorld(scene) {
       label.position.set(0, 15.2, 0.4); solid(8.5, 1);
     }
     if (p.id === "pspi") {
-      const lean = new THREE.Group(); lean.position.set(0, 4.9, 0); lean.rotation.x = -0.16; g.add(lean);
-      box(lean, 12, 8, 1.6, 0, 0, 0, dark);
-      for (const x of [-6, 6]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 1.6, 28), dark); e.rotation.x = Math.PI / 2; e.position.x = x; e.castShadow = true; lean.add(e); }
-      const s = screen(480, 272), q = s.ctx, gr = q.createLinearGradient(0, 0, 480, 272); gr.addColorStop(0, "#2b5fa8"); gr.addColorStop(1, "#7fb2ff"); q.fillStyle = gr; q.fillRect(0, 0, 480, 272);
-      q.fillStyle = "#f4efe6"; q.font = "700 58px 'Segoe UI', sans-serif"; q.textAlign = "center"; q.fillText("CM4 inside", 240, 156); s.texture.needsUpdate = true;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 6), new THREE.MeshBasicMaterial({ map: s.texture })); m.position.z = 0.83; lean.add(m);
-      box(lean, 2.2, 0.7, 0.4, -7.4, 0.6, 0.9, mat("#8a8f9c")); box(lean, 0.7, 2.2, 0.4, -7.4, 0.6, 0.9, mat("#8a8f9c"));
-      for (const [x, y, k] of [[7.4, 1.9, "#3ec4bc"], [7.4, -0.7, "#7fb2ff"], [6.1, 0.6, "#ff8fb0"], [8.7, 0.6, "#e1263c"]]) {
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 16), mat(k)); b.rotation.x = Math.PI / 2; b.position.set(x, y, 0.9); lean.add(b);
-      }
-      label.position.set(0, 11.6, 0); solid(10, 1.6);
+      const { pspi, screen: s } = buildPspi(); pspi.scale.setScalar(0.118); pspi.position.y = 5.9; g.add(pspi); live.pspi = s; live.turntable = pspi;
+      const drum = (r0, r1, h, y, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 32), m); c.position.y = y; c.castShadow = c.receiveShadow = true; g.add(c); };
+      drum(4.6, 5, 0.7, 0.35, dark); drum(3.6, 3.6, 0.2, 0.8, mat(p.color)); drum(1.6, 2.2, 0.8, 1.3, dark);   // the stand
+      label.position.set(0, 11.7, 0); solids.push({ x: p.x, z: p.z, r: 10 });   // a circle, so it never swings into the car
     }
     if (p.id === "f1") {
       box(g, 5, 17, 2.4, 0, 8.5, 0, dark); live.tower = screen(256, 768);
@@ -141,11 +137,12 @@ export function buildWorld(scene) {
 
   // trees
   const spots = [];
-  while (spots.length < 170) {
-    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * (ISLAND - 5), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (nearest(x, z).dist < HALF + 6 || Math.hypot(x - RAMP.x, z - RAMP.z) < 30) continue;
+  const clear = [RAMP.x + 22, RAMP.z];
+  while (spots.length < 1700) {               // pick a bit of track, then step sideways into the forest
+    const p = pts[Math.floor(rnd() * N)], away = (18 + rnd() ** 1.4 * 95) * (rnd() < 0.5 ? -1 : 1), x = p.x + p.tz * away + (rnd() - 0.5) * 8, z = p.z - p.tx * away + (rnd() - 0.5) * 8;
+    if (nearest(x, z).dist < HALF + 12.5 || Math.hypot(x - clear[0], z - clear[1]) < 42) continue;
     if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 13)) continue;
-    spots.push({ x, z, s: 0.8 + rnd() * 0.8 }); solids.push({ x, z, r: 0.7 });
+    spots.push({ x, z, s: 0.9 + rnd() * 1.1 }); solids.push({ x, z, r: 0.7 });
   }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6), mat("#6b4a35"), spots.length);
   const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 6, 7), mat("#ffffff"), spots.length);
@@ -159,23 +156,26 @@ export function buildWorld(scene) {
   // things to hit: cones by the ramp and in the open, tyre stacks on the outside of the tightest corners
   const addProp = (mesh, x, z, r, y) => { mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); props.push({ mesh, r, rest: y, home: [x, z], v: new THREE.Vector3(), spin: new THREE.Vector3(), awake: false }); };
   const cone = (x, z) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 10), mat("#ff7a2f")); addProp(m, x, z, 0.6, 0.75); };
-  for (let i = 0; i < 6; i++) { cone(24 + i * 4.5, 46 + (i % 2) * 3); cone(-34 + i * 5, 12 - (i % 2) * 3); }
-  for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) cone(66 + (i - row / 2) * 1.7, -20 - row * 1.7);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) cone(RAMP.x - 26 + i * 5, RAMP.z + s * 6);   // a lane up to the ramp
+  for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) cone(RAMP.x + 46 + row * 1.7, RAMP.z + (i - row / 2) * 1.7);
   let gap = 0;
   pts.forEach((p, i) => {
     if (gap-- > 0 || Math.abs(p.bend) < 0.04) return; gap = 5;
     const s = -Math.sign(p.bend) * (HALF + 4.5), m = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 12), mat(i % 2 ? "#e1263c" : "#2a2d36"));
-    addProp(m, p.x + p.tz * s, p.z - p.tx * s, 1, 0.75);
+    const x = p.x + p.tz * s, z = p.z - p.tx * s; if (PLACES.some(q => Math.hypot(q.zx - x, q.zz - z) < 9) || nearest(x, z).dist < HALF + 3) return;
+    addProp(m, x, z, 1, 0.75);
   });
   return live;
 }
 
+const xs = pts.map(p => p.x), zs = pts.map(p => p.z), lo = [Math.min(...xs), Math.min(...zs)], hi = [Math.max(...xs), Math.max(...zs)];
+const SIZE = [hi[0] - lo[0], hi[1] - lo[1]], MID = [(hi[0] + lo[0]) / 2, (hi[1] + lo[1]) / 2];
 /** Top-down map, used for the corner map and (in big pixels) for the FPGA game's screen. */
 export function drawMap(ctx, w, h, car, game) {
-  const k = Math.min(w, h) / (ISLAND * 2 + (game ? -60 : 10)), X = x => w / 2 + x * k, Y = z => h / 2 + z * k;
+  const pad = game ? 14 : 16, k = Math.min((w - pad) / SIZE[0], (h - pad) / SIZE[1]), X = x => w / 2 + (x - MID[0]) * k, Y = z => h / 2 + (z - MID[1]) * k;
   if (game) { ctx.fillStyle = "#2f7a3a"; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
-  ctx.beginPath(); for (let i = 0; i < N; i += 4) ctx.lineTo(X(pts[i].x), Y(pts[i].z)); ctx.closePath();
-  ctx.lineJoin = "round"; ctx.strokeStyle = game ? "#5a5f6b" : "#f4efe6"; ctx.lineWidth = game ? 7 : 4; ctx.stroke();
+  ctx.beginPath(); for (let i = 0; i < N; i += 8) ctx.lineTo(X(pts[i].x), Y(pts[i].z)); ctx.closePath();
+  ctx.lineJoin = "round"; ctx.strokeStyle = game ? "#5a5f6b" : "#f4efe6"; ctx.lineWidth = game ? 5 : 4; ctx.stroke();
   for (const p of PLACES) { ctx.fillStyle = p.color; const s = game ? 3 : 7; ctx.fillRect(Math.round(X(p.zx) - s / 2), Math.round(Y(p.zz) - s / 2), s, s); }
   ctx.fillStyle = game ? "#ffffff" : "#e1263c"; const s = game ? 4 : 10;
   ctx.fillRect(Math.round(X(car.x) - s / 2), Math.round(Y(car.z) - s / 2), s, s);

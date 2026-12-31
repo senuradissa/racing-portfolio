@@ -3,6 +3,7 @@ import { buildWorld, drawMap, props } from "./world.js";
 import { buildCar, newState, placeOnTrack, step } from "./car.js";
 import { nearest, pts, HALF, N } from "./track.js";
 import { PLACES } from "./projects.js";
+import { drawPspiScreen } from "./pspi.js";
 
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
@@ -29,7 +30,7 @@ const s = newState(), START = N - 9; placeOnTrack(s, START);
 const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0 };
 let clock = 0, locked = false, overhead = false, place = null, houseSeen = -99;
 const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
-try { const b = JSON.parse(localStorage.getItem("best-lap-v1")); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {}
+try { const b = JSON.parse(localStorage.getItem("spa-best-lap-v1")); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {}
 
 // ---------- messages, lights ----------
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
@@ -55,7 +56,7 @@ function updateLap() {
   const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
   if (crossed) {
     if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
-      try { localStorage.setItem("best-lap-v1", JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
+      try { localStorage.setItem("spa-best-lap-v1", JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
     Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = (lap.next + 1) % CHECKS; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
@@ -107,7 +108,7 @@ const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 function tick() {
   clock += DT; if (query.has("demo")) autopilot();
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, input, DT);
-  if (s.splash) { placeOnTrack(s, s.near.i); say("Splash! Back to the track."); }
+  if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   updateRace(); updateLap();
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
@@ -133,8 +134,9 @@ function draw(dt) {
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
   world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; world.houseLight.intensity += ((home ? 80 : 0) - world.houseLight.intensity) * k; for (const w of world.windows) w.material.color.set(home ? "#ffd77a" : "#39404f");
+  world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
   world.halo.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
-  sun.position.set(s.x - 70, 62, s.z + 48); sun.target.position.set(s.x, 0, s.z); moveCamera(dt);
+  sun.position.set(s.x - 70, 62, s.z + 48); sun.target.position.set(s.x, 0, s.z); moveCamera(dt); world.sky.position.set(camera.position.x, 0, camera.position.z);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   renderer.render(scene, camera);
@@ -144,7 +146,8 @@ function updateUi() {
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
   $("prompt").hidden = !place || $("panel").open; if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press E: ${place.title}`;
-  drawMap($("map").getContext("2d"), 180, 180, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
+  drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
+  drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
   [["Now", lap.running ? clock - lap.start : null], ["Last", lap.last], ["Best", lap.best], ["S1", lap.bestS[0]], ["S2", lap.bestS[1]], ["S3", lap.bestS[2]]].forEach(([n, t], i) => { const y = 158 + i * 106; g.fillStyle = "#b9b4ab"; g.font = "600 32px 'Segoe UI', sans-serif"; g.fillText(n, 22, y); g.fillStyle = i === 2 ? "#b26bff" : "#f4efe6"; g.font = "700 46px 'Segoe UI', sans-serif"; g.fillText(t == null ? "–" : i < 3 ? fmt(t) : t.toFixed(3), 22, y + 46, 216); }); world.tower.texture.needsUpdate = true;
 }
@@ -157,10 +160,10 @@ function frame(now) {
 }
 
 // ?at=hub parks at a landmark, ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel
-if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx, z: p.zz + 5, h: Math.PI }); }
+if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); }
 if (query.has("top")) overhead = true;
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("open")) { tick(); openPlace(place); }
-if (!query.size) say("Drive anywhere. Find the projects.", 3500);
+if (!query.size) say("Welcome to Spa. The projects are around the lap.", 3500);
 draw(0.016); requestAnimationFrame(frame);

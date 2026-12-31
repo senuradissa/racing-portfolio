@@ -1,7 +1,7 @@
 // The car: how it looks and how it drives. The numbers in FEEL are the ones to play with.
 import * as THREE from "three";
 import { nearest, pts, HALF, N } from "./track.js";
-import { groundHeight, solids, props, ISLAND } from "./world.js";
+import { groundHeight, solids, props, EDGE } from "./world.js";
 
 export const FEEL = {
   topSpeed: 44, accel: 25, brake: 46, reverse: 12, coast: 5,
@@ -78,11 +78,12 @@ export function step(s, input, dt) {
     let nx, nz, depth;
     if (o.r) { const dx = s.x - o.x, dz = s.z - o.z, d = Math.hypot(dx, dz); depth = o.r + R - d; if (depth <= 0) continue; nx = dx / (d || 1); nz = dz / (d || 1); }
     else {
-      const dx = s.x - o.x, dz = s.z - o.z, qx = Math.max(-o.hw, Math.min(o.hw, dx)), qz = Math.max(-o.hd, Math.min(o.hd, dz)), ex = dx - qx, ez = dz - qz, d = Math.hypot(ex, ez);
+      const c = Math.cos(o.a || 0), n = Math.sin(o.a || 0), wx = s.x - o.x, wz = s.z - o.z, dx = wx * c - wz * n, dz = wx * n + wz * c, qx = Math.max(-o.hw, Math.min(o.hw, dx)), qz = Math.max(-o.hd, Math.min(o.hd, dz)), ex = dx - qx, ez = dz - qz, d = Math.hypot(ex, ez);
       if (d > R) continue;
       if (d > 0.001) { nx = ex / d; nz = ez / d; depth = R - d; }
       else if (o.hw - Math.abs(dx) < o.hd - Math.abs(dz)) { nx = Math.sign(dx) || 1; nz = 0; depth = o.hw - Math.abs(dx) + R; }
       else { nx = 0; nz = Math.sign(dz) || 1; depth = o.hd - Math.abs(dz) + R; }
+      [nx, nz] = [nx * c + nz * n, nz * c - nx * n];         // worked out in the box's own directions, so turn it back
     }
     s.x += nx * depth; s.z += nz * depth; const into = s.vx * nx + s.vz * nz;
     if (into < 0) { s.vx -= 1.35 * into * nx; s.vz -= 1.35 * into * nz; }
@@ -99,6 +100,6 @@ export function step(s, input, dt) {
     p.v.y -= F.gravity * dt; m.addScaledVector(p.v, dt); p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.z += p.spin.z * dt;
     if (m.y < p.r * 0.9) { m.y = p.r * 0.9; p.v.y = Math.abs(p.v.y) > 2 ? Math.abs(p.v.y) * 0.4 : 0; const k = Math.exp(-5 * dt); p.v.x *= k; p.v.z *= k; p.spin.multiplyScalar(k); if (p.v.lengthSq() < 0.05) p.awake = false; }
   }
-  s.splash = Math.hypot(s.x, s.z) > ISLAND + 6;
+  s.splash = Math.hypot(s.x, s.z) > EDGE;
   s.speed = s.vx * Math.sin(s.h) + s.vz * Math.cos(s.h); s.slide = s.vx * Math.cos(s.h) - s.vz * Math.sin(s.h);
 }
