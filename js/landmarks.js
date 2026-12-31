@@ -1,4 +1,4 @@
-// The project buildings: Home Hub, the FPGA board, the F1 timing tower and Jarvis. Each one stands on the ground facing +z, where you park.
+// The project buildings: Home Hub, the FPGA board, the F1 timing tower, Jarvis and the Touge Launcher PSP. Each one stands on the ground facing +z, where you park.
 // Every builder returns the moving parts that main.js needs, and can add a function to live.moving, which runs every frame.
 import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
@@ -77,4 +77,35 @@ export function smartSpeaker(g, live) {
   const COUNT = 15, bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1, 0.12), lit("#3ec4bc", 2), COUNT), o = new THREE.Object3D(); bars.frustumCulled = false; g.add(bars);
   live.moving.push(t => { const talking = 0.25 + 0.75 * Math.max(0, Math.sin(t * 0.9)); for (let i = 0; i < COUNT; i++) { const a = (i - (COUNT - 1) / 2) * 0.085; o.position.set(Math.sin(a) * 4.68, 3.6, Math.cos(a) * 4.68); o.rotation.y = a; o.scale.y = 0.25 + 2.1 * talking * Math.abs(Math.sin(t * 5 + i * 1.7) * Math.cos(t * 3.1 + i * 0.6)) * (1 - Math.abs(a) * 1.1); o.updateMatrix(); bars.setMatrixAt(i, o.matrix); } bars.instanceMatrix.needsUpdate = true; });
   return { label: [0, 9.6, 0], round: 5.1 };
+}
+
+/** Touge Launcher: a PSP-1000 leaning at the side of a mountain road, with the launcher's real home screen on it. */
+export function tougePsp(g, live) {
+  const shop = workshop(), black = shiny("#15161b", { roughness: 0.22 }), silver = shiny("#c3c7cf", { metalness: 0.7, roughness: 0.28 }), key = shiny("#3d404c"), steel = shiny("#c3c8d1", { metalness: 0.3, side: THREE.DoubleSide }), rock = flat("#5d626b", { flatShading: true }), moss = flat("#46603f", { flatShading: true }), road = flat("#3a3d46"), white = flat("#f1eee6"), orange = shiny("#ff8a24");
+  // the mountain road it stands on: a rocky ledge, a strip of tarmac, a guardrail and pine-covered rocks
+  const ledge = new THREE.CylinderGeometry(10.4, 11.6, 1.5, 11, 1); shop.add(ledge, rock, 0, 0.3, -1.4); shop.add(new THREE.CylinderGeometry(10, 10, 0.12, 11), moss, 0, 1.08, -1.4);
+  shop.add(panel((u, v) => { const a = 0.35 + u * 2.44, r = 7 + v * 2.9; return [Math.cos(a) * r, 1.17, -1.8 + Math.sin(a) * r]; }, 24, 1), road); for (let k = 0; k < 7; k++) shop.add(panel((u, v) => { const a = 0.5 + k * 0.33 + u * 0.17, r = 8.35 + v * 0.18; return [Math.cos(a) * r, 1.19, -1.8 + Math.sin(a) * r]; }, 3, 1), white);
+  for (const h of [1.95, 2.25]) shop.add(panel((u, v) => { const a = 0.3 + u * 2.54, r = 6.55 + 0.09 * Math.sin(v * Math.PI); return [Math.cos(a) * r, h + v * 0.24, -1.8 + Math.sin(a) * r]; }, 28, 3), steel); for (let k = 0; k < 9; k++) { const a = 0.32 + k * 0.313; box(shop, 0.16, 1.5, 0.16, Math.cos(a) * 6.42, 1.8, -1.8 + Math.sin(a) * 6.42, steel, 0, -a); }
+  for (const [x, z, r] of [[-7.6, -4.2, 1.9], [7.9, -4.4, 2.2], [-4.4, -7, 2.4], [4.2, -7.4, 2], [0, -8, 2.7]]) shop.add(new THREE.IcosahedronGeometry(r, 0), rock, x, 1.3, z, x, z, r); for (const [x, z, s] of [[-8.8, -1.7, 0.8], [9.2, -2, 0.95], [-6.2, -6.4, 1.1], [6.4, -6.8, 1.2]]) for (let k = 0; k < 3; k++) shop.add(new THREE.ConeGeometry((1.3 - k * 0.32) * s, 1.7 * s, 7), flat("#3f6b52"), x, 1.9 + k * 1.05 * s, z);
+  // a curve mirror, like the ones on Japanese mountain roads
+  shop.add(new THREE.CylinderGeometry(0.11, 0.11, 6.4, 10), orange, -7.9, 4.2, 1.7); shop.add(new THREE.TorusGeometry(1.05, 0.12, 8, 28), orange, -7.9, 7.4, 1.95, 0.12, 0.45); shop.add(new THREE.SphereGeometry(2.2, 24, 8, 0, Math.PI * 2, 0, 0.5).rotateX(Math.PI / 2).translate(0, 0, -1.95), shiny("#cfd9e6", { metalness: 0.95, roughness: 0.08 }), -7.9, 7.4, 1.95, 0.12, 0.45);
+  shop.finish(g);
+
+  // the PSP itself, about a hundred times life size, leaning back on a rock
+  const psp = new THREE.Group(), p = workshop(), S = 0.093; psp.position.set(0, 5.05, -1.9); psp.rotation.x = -0.2; g.add(psp);
+  const outline = k => { const s = new THREE.Shape(), w = 85 * S * k, h = 37 * S * k, r = 27 * S * k; s.moveTo(-w + r, h); s.lineTo(w - r, h); s.bezierCurveTo(w - r * 0.35, h, w, h * 0.55, w, 0); s.bezierCurveTo(w, -h * 0.55, w - r * 0.35, -h, w - r, -h); s.lineTo(-w + r, -h); s.bezierCurveTo(-w + r * 0.35, -h, -w, -h * 0.55, -w, 0); s.bezierCurveTo(-w, h * 0.55, -w + r * 0.35, h, -w + r, h); return s; };
+  const slab = (k, depth, z, m) => p.add(new THREE.ExtrudeGeometry(outline(k), { depth, bevelThickness: 0.12, bevelSize: 0.12, bevelOffset: -0.12, bevelSegments: 3, curveSegments: 18 }), m, 0, 0, z); slab(1, 0.6, 0.25, black); slab(1.012, 0.28, 0, silver); slab(0.985, 0.75, -0.95, black);
+  const Z = 1; box(p, 100 * S, 59 * S, 0.06, 0, 1.6 * S, Z, shiny("#050609", { roughness: 0.08 }));
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(p, 8.4 * S, 7.6 * S, 0.22, (-67.5 + Math.cos(a) * 7.4) * S, (9 + Math.sin(a) * 7.4) * S, Z, key, 0, 0, a); p.add(new THREE.CylinderGeometry(4.3 * S, 4.3 * S, 0.26, 20), key, (67.5 + Math.cos(a) * 9) * S, (9 + Math.sin(a) * 9) * S, Z, Math.PI / 2); }
+  p.add(new THREE.CylinderGeometry(6.6 * S, 7 * S, 0.24, 24), shiny("#4a4d57"), -65 * S, -17 * S, Z, Math.PI / 2); for (const x of [-34, -25, -18, 14, 23, 34]) box(p, 6.4 * S, 2.4 * S, 0.14, x * S, -32.4 * S, Z, key); for (const s of [1, -1]) { box(p, 22 * S, 5.4 * S, 0.7, s * 58 * S, 35.6 * S, 0.45, shiny("#8f96a4", { roughness: 0.15, transparent: true, opacity: 0.75 }), 0, 0, -s * 0.2); }
+  p.finish(psp);
+  const marks = picture(20, 20, 16, (q, w) => { q.lineWidth = 11; const m = w / 2, d = w * 0.36; q.translate(m, m); const put = (x, y, c, f) => { q.save(); q.translate(x, y); q.strokeStyle = c; q.beginPath(); f(); q.stroke(); q.restore(); }; put(0, -d, "#5fd3a4", () => { q.moveTo(0, -22); q.lineTo(22, 16); q.lineTo(-22, 16); q.closePath(); }); put(d, 0, "#ff7a7a", () => q.arc(0, 0, 21, 0, 7)); put(0, d, "#8fb4ff", () => { q.moveTo(-17, -17); q.lineTo(17, 17); q.moveTo(17, -17); q.lineTo(-17, 17); }); put(-d, 0, "#ff9ad0", () => q.rect(-18, -18, 36, 36)); });
+  const symbols = new THREE.Mesh(new THREE.PlaneGeometry(25 * S, 25 * S), new THREE.MeshBasicMaterial({ map: marks, transparent: true, depthWrite: false })); symbols.position.set(67.5 * S, 9 * S, Z + 0.15); psp.add(symbols);
+  const photo = new THREE.TextureLoader().load("images/touge.png"); photo.colorSpace = THREE.SRGBColorSpace; photo.anisotropy = 8; const screen = new THREE.Mesh(new THREE.PlaneGeometry(95.6 * S, 54.2 * S), new THREE.MeshBasicMaterial({ map: photo, color: bright("#ffffff", 1.15) })); screen.position.set(0, 1.6 * S, Z + 0.05); psp.add(screen);
+  const power = new THREE.Mesh(new THREE.CircleGeometry(1.1 * S, 12), lit("#3dff7c", 2)); power.position.set(79 * S, -9 * S, Z - 0.02); psp.add(power);
+
+  // a glass of water: the launcher's battery meter. In the story you drive without spilling it
+  const glass = new THREE.Mesh(new THREE.LatheGeometry([[0.001, 0], [0.72, 0], [0.98, 2.5]].map(q => new THREE.Vector2(...q)), 28), new THREE.MeshStandardMaterial({ color: "#dff1ff", transparent: true, opacity: 0.3, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false })), water = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.68, 1.8, 28), new THREE.MeshStandardMaterial({ color: "#4fb4ff", transparent: true, opacity: 0.7, roughness: 0.05, emissive: "#123c66" }));
+  glass.position.set(7.4, 1.15, 1.9); water.position.set(7.4, 2.12, 1.9); g.add(glass, water); live.moving.push(t => { water.rotation.set(Math.sin(t * 1.3) * 0.02, 0, Math.cos(t * 1.7) * 0.02); });
+  return { label: [0, 10.6, -1.6], round: 11.8 };
 }

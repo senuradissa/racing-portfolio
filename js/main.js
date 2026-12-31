@@ -89,11 +89,13 @@ const paused = () => $("panel").open || $("menu").open, letGo = () => { for (con
 function openPlace(p) {
   if (!p || paused()) return; letGo();
   $("p-title").textContent = p.title; $("p-tag").textContent = p.tag; $("p-text").textContent = p.text;
-  $("p-img").hidden = !p.image; if (p.image) { $("p-img").src = p.image; $("p-img").alt = p.title; } else $("p-img").removeAttribute("src");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, clip = $("p-video"); clip.hidden = !p.video; if (p.video) { clip.src = p.video; clip.poster = p.image; clip.setAttribute("aria-label", p.title + " in use"); if (!still) clip.play().catch(() => {}); } $("p-caption").hidden = !p.caption; $("p-caption").textContent = p.caption || "";
+  $("p-img").hidden = !p.image || !!p.video; if (p.image) { $("p-img").src = p.image; $("p-img").alt = p.title; } else $("p-img").removeAttribute("src");
   $("p-links").replaceChildren(...p.links.map(([label, url]) => Object.assign(document.createElement("a"), { textContent: label, href: url, target: "_blank", rel: "noopener" })));
   $("panel").showModal();
 }
 $("close").onclick = () => $("panel").close(); $("prompt").onclick = () => openPlace(place);
+$("panel").addEventListener("close", () => { const v = $("p-video"); v.pause(); v.removeAttribute("src"); v.load(); });
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("panel").close(); });
 
 // ---------- jump menu ----------

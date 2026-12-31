@@ -2,7 +2,7 @@
 
 **[Play it here](https://senuradissa.github.io/racing-portfolio/)** (best on a computer with a keyboard)
 
-My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track. Park in the glowing ring in front of one to read about it.
+My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track: a smart home hub, an FPGA racing game, a rebuilt PSP, an F1 dashboard, a voice assistant and a PSP launcher. Park in the glowing ring in front of one to read about it, or press M to jump straight there.
 
 ![A white AE86 drifting through a corner at night](docs/drift.png)
 
@@ -62,4 +62,5 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - Built with [Claude Code](https://claude.com/claude-code), which wrote most of the code.
 - [Three.js](https://github.com/mrdoob/three.js) is in `vendor/` under its MIT license.
 - The track's shape is traced from ["Spa-Francorchamps of Belgium"](https://commons.wikimedia.org/wiki/File:Spa-Francorchamps_of_Belgium.svg) by Will Pittenger, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0). I turned it into a list of points, resized it and added estimated heights. That list, in `js/track.js`, is shared under the same license.
+- The Touge Launcher picture and clip were recorded in the PPSSPP emulator, with made-up games. The car in them is drawn from ["Osaka Auto Messe 2023 (64) - Toyota AE86 H2 Concept.jpg"](https://commons.wikimedia.org/wiki/File:Osaka_Auto_Messe_2023_(64)_-_Toyota_AE86_H2_Concept.jpg) by Tokumeigakarinoaoshima, and both are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0).
 - The AE86 is a tribute to *Initial D*. This is a fan-made project with no connection to Initial D, Toyota, Ferrari, Formula 1, Sony or the Spa circuit.

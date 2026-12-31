@@ -71,6 +71,8 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #panel, #menu{ margin: auto; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; border: 0; border-radius: 12px; padding: 0; background: var(--ink); color: var(--paper); touch-action: auto; }
 #panel::backdrop, #menu::backdrop{ background: rgba(20,22,28,.55); }
 #panel img{ display: block; width: 100%; max-height: 300px; object-fit: cover; }
+#panel video{ display: block; width: 100%; aspect-ratio: 640 / 362; background: #000; }
+#p-caption{ padding: 8px 28px 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
 #panel .body{ padding: 24px 28px 28px; }
 #p-tag{ color: var(--teal); font-size: 14px; }
 #panel h2{ font-size: 28px; line-height: 1.2; margin: 6px 0 12px; }
@@ -82,6 +84,7 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #menu h2{ font-size: 24px; margin: 4px 0 16px; }
 #places{ list-style: none; padding: 0; display: grid; gap: 8px; }
 #places li{ display: flex; gap: 8px; }
+@media (min-width: 900px){ #menu{ width: 880px; } #places{ grid-template-columns: 1fr 1fr; } }
 #places button{ border: 0; border-radius: 6px; background: #262a34; color: var(--paper); font: inherit; cursor: pointer; padding: 12px 16px; min-height: 48px; }
 #places button:hover{ background: #343843; }
 #places .go{ flex: 1; text-align: left; border-left: 5px solid var(--c); }
