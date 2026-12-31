@@ -22,9 +22,11 @@ const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headl
 beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.position.set(0, 0.7, -3); rig.add(beams, beams.target, rear);
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
-let carId = query.get("car") || "ae86", model;
+let carId = query.get("car") || "ae86", model, parked;
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
-function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car); try { localStorage.setItem("car", id); } catch {} }
+function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
+  // the car you're not driving waits in the garage
+  if (parked) scene.remove(parked); parked = CARS[Object.keys(CARS).find(k => k !== id)].build().car; parked.position.copy(world.pits.bay.position); parked.rotation.y = world.pits.bay.rotation.y; parked.translateZ(-4.2); parked.position.y += 0.09; scene.add(parked); try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
 function resize() { picture.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
 let autoQuality = true;
@@ -66,7 +68,7 @@ function updateRace() {
 // ---------- lap timing: 12 checkpoints in order, so cutting across the grass doesn't count ----------
 let sectorColours = ["", "", ""];
 function updateLap() {
-  if (s.near.dist > HALF + 3) return;
+  if (s.near.dist > HALF + 3 && !s.inPit) return;         // the line runs across the pit lane as well, so a lap through the pits counts
   const seg = Math.min(CHECKS - 1, s.near.t * CHECKS | 0); if (seg === lap.seg) return;
   const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
   if (crossed) {
@@ -129,6 +131,7 @@ function tick() {
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   sparks.update(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
+  if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   updateRace(); updateLap();
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
@@ -142,7 +145,7 @@ function moveCamera(dt) {
   if (snapCam || camPos.distanceTo(a) > 60) { camPos.copy(a); camLook.copy(b); snapCam = false; }
   camPos.lerp(a, 1 - Math.exp(-5.5 * dt)); camLook.lerp(b, 1 - Math.exp(-9 * dt)); camera.position.copy(camPos); shake *= Math.exp(-9 * dt); camera.position.y += (Math.random() - 0.5) * 0.16 * shake; camera.lookAt(camLook);
 }
-let shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
+let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
 function draw(dt) {
   const { car, body, wheels, tail } = model;
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
@@ -193,7 +196,8 @@ let prev = performance.now(), left = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
   if (!$("panel").open) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel is open
-  draw($("panel").open ? 0 : dt); if (autoQuality) watchSpeed(now);
+  if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
+  draw($("panel").open ? 0 : dt);
   requestAnimationFrame(frame);
 }
 

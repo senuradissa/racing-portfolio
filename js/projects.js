@@ -1,5 +1,6 @@
 // Everything you can visit. spot = roughly where it stands, in pixels on the same Spa map as js/track.js.
 import { nearest, pts, toWorld } from "./track.js";
+import { garageAt, BOXES } from "./pitlane.js";
 const SITE = "https://senuradissa.github.io/";
 const GH = "https://github.com/";
 
@@ -24,7 +25,7 @@ export const PLACES = [
     tag: "Speech to text · Text to speech · Local AI models",
     text: "\"Mom, can we have Jarvis?\" \"We have Jarvis at home.\"\n\nA voice assistant that runs on local AI models.",
     links: [["Write-up", SITE + "blog/jarvis.html"], ["Code", GH + "senuradissa/Mom-we-have-Jarvis-at-home"]] },
-  { id: "about", title: "About Me", spot: [208, 714], color: "#f4efe6",
+  { id: "about", title: "About Me", garage: 3, color: "#f4efe6",
     tag: "Computer systems engineering · Carleton University",
     text: "I'm Senura, a Sri Lankan student in Ottawa. I split my time between hardware and software, and I'm probably as much a car nerd as a tech nerd.\n\nYes, that makes me an F1 fan.",
     links: [["GitHub", GH + "senuradissa"], ["LinkedIn", "https://www.linkedin.com/in/senura-dissanayake-73113626a"], ["Full portfolio", SITE]] },
@@ -33,6 +34,9 @@ export const PLACES = [
 // Stand each one the same distance from the track, facing it, with its parking ring in between.
 const AWAY = 30, PARK = 17;
 for (const p of PLACES) {
+  if (p.garage !== undefined) {              // in the pits: the building is the garage, the ring is its pit box
+    const g = garageAt(p.garage), at = r => [g.x - g.tz * r, g.z + g.tx * r], [x, z] = at(BOXES + 0.35), [zx, zz] = at(6.6); Object.assign(p, { x, z, a: Math.atan2(g.tz, -g.tx), zx, zz }); continue;
+  }
   const s = toWorld(p.spot), t = pts[nearest(s.x, s.z).i], d = Math.hypot(s.x - t.x, s.z - t.z), nx = (s.x - t.x) / d, nz = (s.z - t.z) / d;
   Object.assign(p, { x: t.x + nx * AWAY, z: t.z + nz * AWAY, a: Math.atan2(-nx, -nz), zx: t.x + nx * (AWAY - PARK), zz: t.z + nz * (AWAY - PARK) });
 }

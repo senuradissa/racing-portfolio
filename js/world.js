@@ -7,6 +7,8 @@ import { PLACES } from "./projects.js";
 import { buildPspi } from "./pspi.js";
 import { SURFACE, GRASS, GRAVEL, bright, buildSky, worldPattern } from "./look.js";
 import { buildLamps } from "./lamps.js";
+import { pit, pitGap } from "./pitlane.js";
+import { buildPits } from "./pits.js";
 
 export const EDGE = 560;                     // drive further out than this and you are put back on the track
 export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
@@ -61,7 +63,7 @@ function tufts(scene) {
   for (let tries = 0; items.length < COUNT && tries < COUNT * 4; tries++) {
     const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, k = corner(i), wall = wallAt(i, side); if (Math.abs(k) > 0.011 && Math.sign(k) === -side) continue;   // not in the gravel
     const off = rnd() < 0.5 ? wall - 0.15 - rnd() * 0.5 : HALF + 1.6 + rnd() * (wall - HALF - 1.8); if (off < HALF + 1.5) continue;
-    const x = p.x + p.tz * off * side, z = p.z - p.tx * off * side; if (nearest(x, z).dist < HALF + 1.4) continue;
+    const x = p.x + p.tz * off * side, z = p.z - p.tx * off * side; if (nearest(x, z).dist < HALF + 1.4 || pitGap(x, z) < 0.3) continue;
     o.position.set(x, p.y - 0.02, z); o.rotation.y = rnd() * 6; o.scale.setScalar(0.7 + rnd() * 0.9); o.updateMatrix(); items.push({ x, z, matrix: o.matrix.clone(), color: c.set(GRASS).multiplyScalar(0.8 + rnd() * 0.7).clone() });
   }
   const made = scatter(scene, g, new THREE.MeshLambertMaterial({ vertexColors: true }), items, false); for (const m of made) m.userData.near = 130; return made;     // too small to see from further away
@@ -74,7 +76,7 @@ export function buildWorld(scene) {
   // land: a big sheet of squares, each corner lifted to the right height. Small squares by the track, bigger further out
   const lines = half => { const v = []; for (let a = -half; a <= half; a += 4) v.push(a); for (let a = half, s = 5; a < 1700; s *= 1.22) { a += s; v.push(a); v.unshift(-a); } return v; };
   const gx = lines(440), gz = lines(284), land3 = [], index = [];
-  for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * (1 - smooth(17.5, 22, v.dist)), z); }   // tucked just under the road and its verges
+  for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99)), z); }   // tucked just under the road and its verges
   for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals();
   const ground = new THREE.Mesh(worldPattern(sheet), Object.assign(SURFACE.grass.clone(), { vertexColors: false, color: new THREE.Color(GRASS) })); ground.receiveShadow = true; scene.add(ground);
@@ -83,7 +85,8 @@ export function buildWorld(scene) {
   const kerb = side => i => Math.abs(corner(i)) > 0.017 && Math.sign(corner(i)) === side ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
   scene.add(ribbon(-HALF, HALF, 0.03, () => "#5a5f6b", SURFACE.road));
   const run = (i, s) => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s; };      // verges: gravel outside the corners, grass elsewhere
-  for (const s of [-1, 1]) { scene.add(ribbon(s * HALF, s * (HALF + 12), 0, i => run(i, s) ? null : GRASS, SURFACE.grass)); scene.add(ribbon(s * HALF, s * (HALF + 12), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)); }
+  const edge = s => i => { const p = pts[i], o = s * 13, near = p.x > -330 && p.x < -170 && p.z > 50 && pitGap(p.x + p.tz * o, p.z - p.tx * o) < 6; return s * (near ? wallAt(i, s) + 0.4 : HALF + 12); };      // stop at the barrier beside the pit lane
+  for (const s of [-1, 1]) { scene.add(ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : GRASS, SURFACE.grass)); scene.add(ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)); }
   for (const s of [-1, 1]) {
     scene.add(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
     scene.add(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
@@ -150,14 +153,15 @@ export function buildWorld(scene) {
       live.halo = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.42, 10, 40), new THREE.MeshBasicMaterial({ color: bright("#3ec4bc", 2.5) })); live.halo.rotation.x = Math.PI / 2; live.halo.position.y = 7.2; g.add(live.halo);
       label.position.set(0, 10.4, 0); solids.push({ x: p.x, z: p.z, r: 4.7 });
     }
-    if (p.id === "about") {
-      for (const [x, h, k] of [[0, 3.6, "#ffd166"], [-4.2, 2.6, "#cfd3da"], [4.2, 1.8, "#c98a5a"]]) box(g, 4.1, h, 4, x, h / 2, 0, mat(k));
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.35, 1.8, 14), mat("#ffc23d")); cup.position.y = 5.3; cup.castShadow = true; g.add(cup); box(g, 1.1, 0.8, 1.1, 0, 4, 0, dark);
-      label.position.set(0, 8.2, 0); solid(6.4, 2.1);
+    if (p.id === "about") {                  // a podium on the balcony above the garage
+      const top = new THREE.Group(); top.position.set(0, 5.07, -1.6); top.scale.setScalar(0.55); g.add(top);
+      for (const [x, h, k] of [[0, 3.6, "#ffd166"], [-4.2, 2.6, "#cfd3da"], [4.2, 1.8, "#c98a5a"]]) box(top, 4.1, h, 4, x, h / 2, 0, mat(k));
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.35, 1.8, 14), mat("#ffc23d")); cup.position.y = 5.3; cup.castShadow = true; top.add(cup); box(top, 1.1, 0.8, 1.1, 0, 4, 0, dark);
+      label.scale.setScalar(0.6); label.position.set(0, 4.4, 1.22); beam.position.set(0, 43, -5);
     }
   }
 
-  buildWalls(scene); live.streetLamps = buildLamps(scene);
+  live.pits = buildPits(scene); buildWalls(scene); live.streetLamps = buildLamps(scene);
 
   // trees
   const spots = [];
@@ -165,6 +169,7 @@ export function buildWorld(scene) {
     const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, away = side * (wallAt(i, side) + 4.6 + rnd() ** 1.6 * 75), x = p.x + p.tz * away, z = p.z - p.tx * away;
     const n = nearest(x, z), q = pts[n.i], other = (x - q.x) * q.tz - (z - q.z) * q.tx > 0 ? 1 : -1; if (n.dist < wallAt(n.i, other) + 3.2) continue;
     if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 17)) continue;
+    if (pitGap(x, z) < 14) continue;
     spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 });      // behind the barrier, so the car never needs to check them
   }
   const o = new THREE.Object3D(), place = (x, y, z, turn, size) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); o.updateMatrix(); return o.matrix.clone(); };
@@ -193,6 +198,7 @@ export function drawMap(ctx, w, h, car, game) {
   if (game) { ctx.fillStyle = "#2f7a3a"; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
   ctx.beginPath(); for (let i = 0; i < N; i += 8) ctx.lineTo(X(pts[i].x), Y(pts[i].z)); ctx.closePath();
   ctx.lineJoin = "round"; ctx.strokeStyle = game ? "#5a5f6b" : "#f4efe6"; ctx.lineWidth = game ? 5 : 4; ctx.stroke();
+  ctx.beginPath(); for (const p of pit) ctx.lineTo(X(p.x), Y(p.z)); ctx.lineWidth = game ? 2 : 1.5; ctx.stroke();
   for (const p of PLACES) { ctx.fillStyle = p.color; const s = game ? 3 : 7; ctx.fillRect(Math.round(X(p.zx) - s / 2), Math.round(Y(p.zz) - s / 2), s, s); }
   ctx.fillStyle = game ? "#ffffff" : "#e1263c"; const s = game ? 4 : 10;
   ctx.fillRect(Math.round(X(car.x) - s / 2), Math.round(Y(car.z) - s / 2), s, s);

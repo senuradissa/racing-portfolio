@@ -1,5 +1,7 @@
 # Drive my portfolio
 
+**[Play it here](https://senuradissa.github.io/racing-portfolio/)** (best on a computer with a keyboard)
+
 My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track. Park in the glowing ring in front of one to read about it.
 
 ![A white AE86 drifting through a corner at night](docs/drift.png)
@@ -39,6 +41,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts.
 - **Weight shift:** braking tips the car forwards and takes grip off the rear, so you can brake into a slide.
 - **Suspension:** the body sits on springs. Hit Eau Rouge fast enough and the floor scrapes the road and throws sparks.
+- **Pits:** a second, smaller road with its own barriers and an 80 km/h limit. It leaves after the Bus Stop and rejoins after La Source. My About Me is in one of the garages.
 - **Lights:** there are lots of street lamps but only a few real lights, which move to whichever lamps are nearest.
 
 ![An F1 car throwing sparks up Eau Rouge](docs/sparks.png)
@@ -47,6 +50,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | --- | --- |
 | `js/car.js` | Both cars and how they drive |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
+| `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
 | `js/world.js`, `js/lamps.js`, `js/sparks.js` | Landmarks, trees, street lamps and sparks |
 | `js/look.js` | Sky, lighting, surfaces and glow |
 | `js/projects.js` | The projects and their text |

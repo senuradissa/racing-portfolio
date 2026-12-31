@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { pts, nearest, N } from "./track.js";
 import { wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
+import { pitGap } from "./pitlane.js";
 import { LOOK, bright, softDot } from "./look.js";
 
 const EVERY = 34, REAL = 6, TALL = 7.6;     // a lamp every 34 slices of track (about 27 units), and how many are real lights
@@ -13,7 +14,7 @@ export function buildLamps(scene) {
     const i = k * EVERY, p = pts[i];
     for (const side of k % 2 ? [1, -1] : [-1, 1]) {                       // take turns, but use the other side if there's no room
       const w = wallAt(i, side), at = o => [p.x + p.tz * o * side, p.z - p.tx * o * side], [x, z] = at(w + 1), [hx, hz] = at(w - 1.8);
-      if (nearest(x, z).dist < w + 0.4 || PLACES.some(q => Math.hypot(q.x - x, q.z - z) < 13)) continue;
+      if (nearest(x, z).dist < w + 0.4 || pitGap(x, z) < 0.6 || PLACES.some(q => Math.hypot(q.x - x, q.z - z) < 13)) continue;
       list.push({ i, side, w, x, z, y: p.y, hx, hz, angle: Math.atan2(hx - x, hz - z), d: 0 }); break;
     }
   }

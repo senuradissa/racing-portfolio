@@ -58,17 +58,18 @@ export function nearest(x, z) {
 /** Is this part of a proper corner? Averaged, so a tiny wiggle doesn't count. */
 export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[(i + k + N) % N].bend; return s / 21; };
 
-/** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece. */
+/** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece, and an offset can be a function of i. */
 export function ribbon(from, to, y, colour, material = SURFACE.paint) {
-  if (from > to) [from, to] = [to, from];      // keep the faces pointing up
+  const start = typeof from === "function" ? from : () => from, stop = typeof to === "function" ? to : () => to;
   const pos = [], col = [], nor = [], c = new THREE.Color();
   // sideways = (tz, -tx), which points left when looking along the track. Inside a tight corner, stop before the middle of the bend
   const v = (p, o) => { const most = Math.sign(o) === Math.sign(p.bend) ? Math.max(HALF + 1.3, 0.9 / (Math.abs(p.bend) + 1e-6)) : 1e9, k = Math.sign(o) * Math.min(Math.abs(o), most); return [p.x + p.tz * k, p.y + y, p.z - p.tx * k]; };
   const up = p => { const l = Math.hypot(1, p.slope); return [-p.slope * p.tx / l, 1 / l, -p.slope * p.tz / l]; };
   for (let i = 0; i < N; i++) {
     const hex = colour(i); if (hex === null) continue;
-    const a = pts[i], b = pts[(i + 1) % N]; c.set(hex);
-    const A = v(a, from), B = v(a, to), C = v(b, from), D = v(b, to), n = up(a), m = up(b);
+    const a = pts[i], b = pts[(i + 1) % N], next = (i + 1) % N; c.set(hex);
+    const [a0, a1] = [start(i), stop(i)].sort((p, q) => p - q), [b0, b1] = [start(next), stop(next)].sort((p, q) => p - q);      // smallest first keeps the faces pointing up
+    const A = v(a, a0), B = v(a, a1), C = v(b, b0), D = v(b, b1), n = up(a), m = up(b);
     pos.push(...A, ...C, ...B, ...B, ...C, ...D); nor.push(...n, ...m, ...n, ...n, ...m, ...m);
     for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
   }

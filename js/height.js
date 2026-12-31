@@ -1,6 +1,7 @@
 // How high is the ground at any place? The road, land, car, camera and trees all ask this one question.
 import { pts, N } from "./track.js";
 import { PLACES } from "./projects.js";
+import { nearPit, pitGap } from "./pitlane.js";
 
 export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };   // 0 below a, 1 above b, a soft S in between
 
@@ -39,6 +40,10 @@ export function land(x, z) {
   for (const p of pads) {
     const d = Math.hypot(p.x - x, p.z - z); if (d > p.r + 14) continue;
     v.y += (p.y - v.y) * (1 - smooth(p.r, p.r + 14, d)) * smooth(13, 19, v.dist);   // never bend the road itself
+  }
+  // the pit lane has its own smooth height, so the ground between the two roads follows it
+  if (x > -330 && x < -170 && z > 50 && z < 140) {
+    v.pit = pitGap(x, z); const w = (1 - smooth(1, 13, v.pit)) * smooth(7.5, 11, v.dist); if (w > 0) v.y += (nearPit(x, z).y - v.y) * w;
   }
   return v;
 }

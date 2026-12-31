@@ -4,6 +4,7 @@ import { nearest, pts, HALF, N } from "./track.js";
 import { solids, props, EDGE } from "./world.js";
 import { groundHeight, slopes } from "./height.js";
 import { wallHit } from "./walls.js";
+import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
@@ -126,7 +127,7 @@ function buildF1() {
   return { car, body, wheels, tail };
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0 });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -149,6 +150,7 @@ export function step(s, input, dt) {
   const F = FEEL, sin = Math.sin(s.h), cos = Math.cos(s.h);
   let fwd = s.vx * sin + s.vz * cos, side = s.vx * cos - s.vz * sin;
   s.near = nearest(s.x, s.z); s.onTrack = s.near.dist < HALF + 1.3;
+  s.inPit = !s.onTrack && pitGap(s.x, s.z) < 0; if (s.inPit) s.onTrack = true;          // the pit lane is tarmac too, but with a speed limit
   s.steer += ((input.left - input.right) - s.steer) * Math.min(1, dt * 9);
 
   s.gas += (input.gas - s.gas) * Math.min(1, dt * F.pedal * (input.gas ? 0.7 : 3));
@@ -160,7 +162,7 @@ export function step(s, input, dt) {
     const slope = slopes(s.x, s.z, s.h).fwd;
     suspension(s, slope * fwd, F, dt); if (s.scrape) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 5 * s.scrape * dt);
     fwd -= F.gravity * F.hills * slope * dt;   // slower uphill, faster downhill
-    const top = s.onTrack ? F.topSpeed : F.grassSpeed;
+    const top = s.inPit ? PIT_LIMIT : s.onTrack ? F.topSpeed : F.grassSpeed;
     if (input.gas) fwd += F.accel * (1 - 0.3 * s.loose) * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
     if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * dt);
