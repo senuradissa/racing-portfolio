@@ -199,6 +199,7 @@ function draw(dt) {
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
   world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows) w.material.color.copy(home ? WARM : UNLIT);
+  for (const move of world.moving) move(clock, id => { const p = PLACES.find(q => q.id === id); return Math.hypot(p.x - s.x, p.z - s.z) < 90; });
   world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
   world.halo.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking

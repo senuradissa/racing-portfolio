@@ -9,6 +9,7 @@ import { SURFACE, GRASS, GRAVEL, bright, buildSky, worldPattern } from "./look.j
 import { buildLamps } from "./lamps.js";
 import { pit, pitGap } from "./pitlane.js";
 import { buildPits } from "./pits.js";
+import { homeHub, fpgaBoard, timingTower, smartSpeaker } from "./landmarks.js";
 
 export const EDGE = 560;                     // drive further out than this and you are put back on the track
 export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
@@ -110,7 +111,8 @@ export function buildWorld(scene) {
   });
 
   // landmarks
-  live.rings = {};
+  live.rings = {}; live.moving = [];
+  const pixels = (w, h) => { const s = screen(w, h); s.texture.magFilter = s.texture.minFilter = THREE.NearestFilter; s.texture.generateMipmaps = false; return s; };      // big square pixels
   const fadeC = screen(4, 128), fg = fadeC.ctx.createLinearGradient(0, 0, 0, 128); fg.addColorStop(0, "#000"); fg.addColorStop(1, "#fff"); fadeC.ctx.fillStyle = fg; fadeC.ctx.fillRect(0, 0, 4, 128); const fade = fadeC.texture;
   for (const p of PLACES) {
     const g = new THREE.Group(); g.position.set(p.x, land(p.x, p.z).y, p.z); g.rotation.y = p.a; scene.add(g);
@@ -120,38 +122,16 @@ export function buildWorld(scene) {
     scene.add(ring); live.rings[p.id] = ring;
     const label = sign(p.title, p.color); g.add(label);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.2, 70, 20, 1, true), new THREE.MeshBasicMaterial({ map: fade, color: p.color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
-    beam.position.set(0, 35, -6); g.add(beam);       // a beam of light, so you can spot the projects from far away
+    beam.position.set(0, 42, -6); g.add(beam);       // a beam of light, so you can spot the projects from far away
     const solid = (hw, hd, x = 0, z = 0) => solids.push({ x: p.x + x, z: p.z + z, hw, hd, a: p.a });
 
-    if (p.id === "hub") {
-      box(g, 12, 6, 8, 0, 3, 0, mat("#f1dfc4"));
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 4.2, 4), mat("#b5493b")); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.78; roof.position.y = 8.1; roof.castShadow = true; g.add(roof);
-      const hinge = new THREE.Group(); hinge.position.set(-1.1, 0, 4.05); g.add(hinge); box(hinge, 2.2, 4, 0.2, 1.1, 2, 0, mat("#2e6f73"));
-      box(g, 2.2, 4, 0.05, 0, 2, 4.01, mat("#2a1c17"));
-      live.windows = [-4, 4].map(x => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.2), new THREE.MeshBasicMaterial({ color: "#39404f" })); m.position.set(x, 3.3, 4.03); g.add(m); return m; });
-      live.door = hinge; label.position.set(0, 7.3, 6.9); solid(6.2, 4.2);
-    }
-    if (p.id === "fpga") {
-      box(g, 17, 11, 1.4, 0, 8.3, 0, dark); for (const x of [-6, 6]) box(g, 1, 3.4, 1, x, 1.7, 0, dark);
-      live.game = screen(160, 100); live.game.texture.magFilter = THREE.NearestFilter; live.game.texture.minFilter = THREE.NearestFilter; live.game.texture.generateMipmaps = false;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.MeshBasicMaterial({ map: live.game.texture })); m.position.set(0, 8.3, 0.72); g.add(m);
-      label.position.set(0, 15.2, 0.4); solid(8.5, 1);
-    }
+    const made = p.id === "hub" ? homeHub(g, live) : p.id === "fpga" ? fpgaBoard(g, live, (live.game = pixels(160, 100)).texture) : p.id === "f1" ? timingTower(g, live, (live.tower = screen(256, 768)).texture) : p.id === "jarvis" ? smartSpeaker(g, live) : null;
+    if (made) { label.position.set(...made.label); if (made.round) solids.push({ x: p.x, z: p.z, r: made.round }); else solid(...(made.solid || [6.4, 5.6])); }
     if (p.id === "pspi") {
       const { pspi, screen: s } = buildPspi(); pspi.scale.setScalar(0.118); pspi.position.y = 5.9; g.add(pspi); live.pspi = s; live.turntable = pspi;
       const drum = (r0, r1, h, y, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 32), m); c.position.y = y; c.castShadow = c.receiveShadow = true; g.add(c); };
       drum(4.6, 5, 0.7, 0.35, dark); drum(3.6, 3.6, 0.2, 0.8, mat(p.color)); drum(1.6, 2.2, 0.8, 1.3, dark);   // the stand
       label.position.set(0, 11.7, 0); solids.push({ x: p.x, z: p.z, r: 10 });   // a circle, so it never swings into the car
-    }
-    if (p.id === "f1") {
-      box(g, 5, 17, 2.4, 0, 8.5, 0, dark); live.tower = screen(256, 768);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 13.5), new THREE.MeshBasicMaterial({ map: live.tower.texture })); m.position.set(0, 9.6, 1.23); g.add(m);
-      label.position.set(0, 18.4, 0.4); solid(2.6, 1.4);
-    }
-    if (p.id === "jarvis") {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.6, 7, 24), mat("#d9d3c8")); body.position.y = 3.5; body.castShadow = true; g.add(body);
-      live.halo = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.42, 10, 40), new THREE.MeshBasicMaterial({ color: bright("#3ec4bc", 2.5) })); live.halo.rotation.x = Math.PI / 2; live.halo.position.y = 7.2; g.add(live.halo);
-      label.position.set(0, 10.4, 0); solids.push({ x: p.x, z: p.z, r: 4.7 });
     }
     if (p.id === "about") {                  // a podium on the balcony above the garage
       const top = new THREE.Group(); top.position.set(0, 5.07, -1.6); top.scale.setScalar(0.55); g.add(top);

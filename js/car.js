@@ -6,6 +6,7 @@ import { groundHeight, slopes } from "./height.js";
 import { wallHit } from "./walls.js";
 import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
+import { loft, panel, workshop } from "./build.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
 export const CARS = {
@@ -101,35 +102,6 @@ function buildHachiroku() {
   return { car, body, wheels, tail };
 }
 
-/** A smooth shape stretched through a row of cross-sections: [z, half width, bottom, top, sideways]. How round it is depends on power. */
-function loft(sections, power = 2.6, seg = 18) {
-  const pos = [], index = [], ring = ([z, w, y0, y1, x = 0]) => { for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = v => Math.sign(v) * Math.abs(v) ** (2 / power); pos.push(x + r(c) * w, (y0 + y1) / 2 + r(s) * (y1 - y0) / 2, z); } };
-  sections.forEach(ring); const row = seg + 1;
-  for (let r = 0; r < sections.length - 1; r++) for (let k = 0; k < seg; k++) { const a = r * row + k, b = a + row; index.push(a, b, a + 1, a + 1, b, b + 1); }
-  for (const [r, flip] of [[0, false], [sections.length - 1, true]]) for (let k = 1; k < seg - 1; k++) { const a = r * row; flip ? index.push(a, a + k + 1, a + k) : index.push(a, a + k, a + k + 1); }      // close both ends
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
-}
-/** A thin curved panel. at(u, v) gives a point for u and v from 0 to 1. */
-function panel(at, nu = 14, nv = 5) {
-  const pos = [], index = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...at(i / nu, j / nv));
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
-}
-/** Collects lots of small parts and joins the ones with the same paint, so the graphics card has less to do. */
-function workshop() {
-  const jobs = new Map(), o = new THREE.Object3D();
-  return {
-    add(geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-      o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.updateMatrix(); const g = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(o.matrix); if (!jobs.has(material)) jobs.set(material, []); jobs.get(material).push(g);
-    },
-    finish(parent) {
-      for (const [material, list] of jobs) {
-        const g = new THREE.BufferGeometry(); for (const name of ["position", "normal"]) { const all = new Float32Array(list.reduce((n, q) => n + q.attributes[name].array.length, 0)); let at = 0; for (const q of list) { all.set(q.attributes[name].array, at); at += q.attributes[name].array.length; } g.setAttribute(name, new THREE.BufferAttribute(all, 3)); }
-        if (material.map) paintFromTheSide(g); const m = new THREE.Mesh(g, material); m.castShadow = true; parent.add(m);
-      }
-    },
-  };
-}
 // The bodywork's paint is a picture shone onto the car from each side: the top half for the left side, the bottom half for the right
 const PAINT = { long: 6.4, high: 1.6, px: 320 };
 function paintFromTheSide(g) {
@@ -156,6 +128,7 @@ function buildF1() {
   const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
   const M = (color, e) => new THREE.MeshStandardMaterial({ color, roughness: 0.32, envMapIntensity: 1.5, side: THREE.DoubleSide, ...e });
   const paint = M("#ffffff", { map: paintJob() }), red = M("#d3121d"), white = M("#f3f1ec"), carbon = M("#14161b", { roughness: 0.42 }), rubber = M("#191a1e", { roughness: 0.92 }), metal = M("#7d828d", { roughness: 0.35, metalness: 0.7 }), visor = M("#10141c", { roughness: 0.05, metalness: 0.6 }), yellow = M("#ffd400", { roughness: 0.4 });
+  paint.userData.wrap = paintFromTheSide;
   const shop = workshop(), box = (w, h, d, x, y, z, m, rx = 0, ry = 0, rz = 0) => shop.add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz), both = f => { f(1); f(-1); }, ease = v => v * v * (3 - 2 * v);
   const rod = (a, b, r, m) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); shop.add(new THREE.CylinderGeometry(r, r, d.length(), 6), m, ...p.add(q).multiplyScalar(0.5).toArray(), e.x, e.y, e.z); };
 
