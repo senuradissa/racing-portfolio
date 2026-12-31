@@ -1,23 +1,17 @@
 // The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
-import { pts, nearest, ribbon, corner, toWorld, HALF, N } from "./track.js";
+import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
+import { land, smooth, RAMP } from "./height.js";
 import { PLACES } from "./projects.js";
 import { buildPspi } from "./pspi.js";
 
 export const EDGE = 560;                     // drive further out than this and you are put back on the track
-export const RAMP = { ...toWorld([560, 540]), a: Math.PI / 2, len: 13, half: 4.5, h: 3.2 };
 export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
 export const props = [];                     // cones and tyres that fly when hit
 
 let seed = 11;                               // same forest every visit
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const mat = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
-
-export function groundHeight(x, z) {
-  const dx = x - RAMP.x, dz = z - RAMP.z, s = Math.sin(RAMP.a), c = Math.cos(RAMP.a);
-  const along = dx * s + dz * c, side = dx * c - dz * s;
-  return along > 0 && along < RAMP.len && Math.abs(side) < RAMP.half ? RAMP.h * along / RAMP.len : 0;
-}
 
 function box(parent, w, h, d, x, y, z, material) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -50,7 +44,13 @@ export function buildWorld(scene) {
   }
   skyGeo.setAttribute("color", new THREE.Float32BufferAttribute(sky, 3));
   live.sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })); scene.add(live.sky);   // follows the camera
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(1700, 72), mat("#7d9b58")); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+  // land: a big sheet of squares, each corner lifted to the right height. Small squares by the track, bigger further out
+  const lines = half => { const v = []; for (let a = -half; a <= half; a += 4) v.push(a); for (let a = half, s = 5; a < 1700; s *= 1.22) { a += s; v.push(a); v.unshift(-a); } return v; };
+  const gx = lines(440), gz = lines(284), land3 = [], index = [];
+  for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * (1 - smooth(17.5, 22, v.dist)), z); }   // tucked just under the road and its verges
+  for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
+  const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals();
+  const ground = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ color: "#7d9b58" })); ground.receiveShadow = true; scene.add(ground);
   for (let i = 0; i < 46; i++) {              // hazy hills all the way round, moving with the sky so they always look far away
     const h = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 6), new THREE.MeshBasicMaterial({ color: ["#c98a80", "#b97f7c", "#a97577"][i % 3], fog: false })), a = i / 46 * Math.PI * 2, r = 820 - (i % 3) * 40;
     h.position.set(Math.cos(a) * r, -8, Math.sin(a) * r); h.scale.set(95 + rnd() * 60, 32 + rnd() * 42 - (i % 3) * 6, 60); h.rotation.y = -a + Math.PI / 2; live.sky.add(h);
@@ -59,14 +59,14 @@ export function buildWorld(scene) {
   // track: kerbs in the corners, asphalt, white edges
   const kerb = side => i => Math.abs(corner(i)) > 0.017 && Math.sign(corner(i)) === side ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
   scene.add(ribbon(-HALF, HALF, 0.03, () => "#3b3f4a"));
-  for (const s of [-1, 1]) scene.add(ribbon(s * HALF, s * (HALF + 12), 0.015, i => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s ? "#cdb48c" : null; }));   // gravel on the outside
+  for (const s of [-1, 1]) scene.add(ribbon(s * HALF, s * (HALF + 12), 0, i => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s ? "#cdb48c" : "#7d9b58"; }));   // verges: gravel outside the corners, grass elsewhere
   for (const s of [-1, 1]) {
     scene.add(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
     scene.add(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
   }
   // chequered line and gantry at the start
   const p0 = pts[0], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
-  start.position.set(p0.x, 0, p0.z); start.rotation.y = startAngle; scene.add(start);
+  start.position.set(p0.x, p0.y, p0.z); start.rotation.y = startAngle; scene.add(start);
   for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(HALF / 6, HALF / 6), mat((i + j) % 2 ? "#14161c" : "#f4efe6"));
     m.rotation.x = -Math.PI / 2; m.position.set(-HALF + (i + 0.5) * HALF / 6, 0.09, (j - 0.5) * HALF / 6); start.add(m);
@@ -85,9 +85,11 @@ export function buildWorld(scene) {
   // landmarks
   live.rings = {};
   for (const p of PLACES) {
-    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.a; scene.add(g);
+    const g = new THREE.Group(); g.position.set(p.x, land(p.x, p.z).y, p.z); g.rotation.y = p.a; scene.add(g);
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 40), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(p.zx, 0.08, p.zz); scene.add(ring); live.rings[p.id] = ring;
+    const q = pts[nearest(p.zx, p.zz).i]; ring.position.set(p.zx, q.y + 0.12, p.zz);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-q.slope * q.tx, 1, -q.slope * q.tz).normalize());   // lie flat on the slope
+    scene.add(ring); live.rings[p.id] = ring;
     const label = sign(p.title, p.color); g.add(label);
     const solid = (hw, hd, x = 0, z = 0) => solids.push({ x: p.x + x, z: p.z + z, hw, hd, a: p.a });
 
@@ -133,7 +135,7 @@ export function buildWorld(scene) {
   const wedge = new THREE.BufferGeometry(), { len: L, half: W, h: H } = RAMP;
   const v = [[-W,0,0],[W,0,0],[-W,0,L],[W,0,L],[-W,H,L],[W,H,L]], f = [0,4,1, 1,4,5, 2,3,4, 3,5,4, 0,2,4, 1,5,3];
   wedge.setAttribute("position", new THREE.Float32BufferAttribute(f.flatMap(i => v[i]), 3)); wedge.computeVertexNormals();
-  const ramp = new THREE.Mesh(wedge, mat("#3ec4bc", { side: THREE.DoubleSide })); ramp.position.set(RAMP.x, 0.02, RAMP.z); ramp.rotation.y = RAMP.a; ramp.castShadow = true; scene.add(ramp);
+  const ramp = new THREE.Mesh(wedge, mat("#3ec4bc", { side: THREE.DoubleSide })); ramp.position.set(RAMP.x, land(RAMP.x, RAMP.z).y + 0.02, RAMP.z); ramp.rotation.y = RAMP.a; ramp.castShadow = true; scene.add(ramp);
 
   // trees
   const spots = [];
@@ -142,19 +144,19 @@ export function buildWorld(scene) {
     const p = pts[Math.floor(rnd() * N)], away = (18 + rnd() ** 1.4 * 95) * (rnd() < 0.5 ? -1 : 1), x = p.x + p.tz * away + (rnd() - 0.5) * 8, z = p.z - p.tx * away + (rnd() - 0.5) * 8;
     if (nearest(x, z).dist < HALF + 12.5 || Math.hypot(x - clear[0], z - clear[1]) < 42) continue;
     if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 13)) continue;
-    spots.push({ x, z, s: 0.9 + rnd() * 1.1 }); solids.push({ x, z, r: 0.7 });
+    spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 }); solids.push({ x, z, r: 0.7 });
   }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6), mat("#6b4a35"), spots.length);
   const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 6, 7), mat("#ffffff"), spots.length);
   const o = new THREE.Object3D();
   spots.forEach((t, i) => {
-    o.scale.setScalar(t.s); o.rotation.y = i; o.position.set(t.x, 1.2 * t.s, t.z); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
-    o.position.y = 5 * t.s; o.updateMatrix(); crown.setMatrixAt(i, o.matrix); crown.setColorAt(i, c.set(["#3f7357", "#4f8357", "#c9793f", "#6d8f4a"][i % 4]));
+    o.scale.setScalar(t.s); o.rotation.y = i; o.position.set(t.x, t.y + 1.2 * t.s, t.z); o.updateMatrix(); trunk.setMatrixAt(i, o.matrix);
+    o.position.y = t.y + 5 * t.s; o.updateMatrix(); crown.setMatrixAt(i, o.matrix); crown.setColorAt(i, c.set(["#3f7357", "#4f8357", "#c9793f", "#6d8f4a"][i % 4]));
   });
   trunk.castShadow = crown.castShadow = true; scene.add(trunk, crown);
 
   // things to hit: cones by the ramp and in the open, tyre stacks on the outside of the tightest corners
-  const addProp = (mesh, x, z, r, y) => { mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); props.push({ mesh, r, rest: y, home: [x, z], v: new THREE.Vector3(), spin: new THREE.Vector3(), awake: false }); };
+  const addProp = (mesh, x, z, r, y) => { y += land(x, z).y; mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); props.push({ mesh, r, rest: y, home: [x, z], v: new THREE.Vector3(), spin: new THREE.Vector3(), awake: false }); };
   const cone = (x, z) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 10), mat("#ff7a2f")); addProp(m, x, z, 0.6, 0.75); };
   for (let i = 0; i < 6; i++) for (const s of [-1, 1]) cone(RAMP.x - 26 + i * 5, RAMP.z + s * 6);   // a lane up to the ramp
   for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) cone(RAMP.x + 46 + row * 1.7, RAMP.z + (i - row / 2) * 1.7);

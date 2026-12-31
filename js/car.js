@@ -1,13 +1,14 @@
 // The car: how it looks and how it drives. The numbers in FEEL are the ones to play with.
 import * as THREE from "three";
 import { nearest, pts, HALF, N } from "./track.js";
-import { groundHeight, solids, props, EDGE } from "./world.js";
+import { solids, props, EDGE } from "./world.js";
+import { groundHeight, slopes } from "./height.js";
 
 export const FEEL = {
   topSpeed: 44, accel: 25, brake: 46, reverse: 12, coast: 5,
   turn: 2.7, calm: 25,                       // turn = steering strength, calm = speed where it starts to stiffen up
   grip: 7.5, driftGrip: 1.7, grassGrip: 4.2, grassSpeed: 25,
-  gravity: 24,
+  gravity: 24, hills: 1,                     // hills = how much slopes slow you down or speed you up
 };
 
 export function buildCar() {
@@ -40,7 +41,7 @@ export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, ri
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
-  Object.assign(s, newState(), { x: p.x, z: p.z, h: Math.atan2(p.tx, p.tz) }); s.near = nearest(s.x, s.z);
+  Object.assign(s, newState(), { x: p.x, y: groundHeight(p.x, p.z), z: p.z, h: Math.atan2(p.tx, p.tz) }); s.near = nearest(s.x, s.z);
 }
 
 /** One small physics step. input: {gas, brake, left, right, drift} as 0..1 */
@@ -51,6 +52,7 @@ export function step(s, input, dt) {
   s.steer += ((input.left - input.right) - s.steer) * Math.min(1, dt * 9);
 
   if (!s.air) {
+    fwd -= F.gravity * F.hills * slopes(s.x, s.z, s.h).fwd * dt;   // slower uphill, faster downhill
     const top = s.onTrack ? F.topSpeed : F.grassSpeed;
     if (input.gas) fwd += F.accel * input.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * input.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
@@ -98,7 +100,8 @@ export function step(s, input, dt) {
     }
     if (!p.awake) continue;
     p.v.y -= F.gravity * dt; m.addScaledVector(p.v, dt); p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.z += p.spin.z * dt;
-    if (m.y < p.r * 0.9) { m.y = p.r * 0.9; p.v.y = Math.abs(p.v.y) > 2 ? Math.abs(p.v.y) * 0.4 : 0; const k = Math.exp(-5 * dt); p.v.x *= k; p.v.z *= k; p.spin.multiplyScalar(k); if (p.v.lengthSq() < 0.05) p.awake = false; }
+    const floor = groundHeight(m.x, m.z) + p.r * 0.9;
+    if (m.y < floor) { m.y = floor; p.v.y = Math.abs(p.v.y) > 2 ? Math.abs(p.v.y) * 0.4 : 0; const k = Math.exp(-5 * dt); p.v.x *= k; p.v.z *= k; p.spin.multiplyScalar(k); if (p.v.lengthSq() < 0.05) p.awake = false; }
   }
   s.splash = Math.hypot(s.x, s.z) > EDGE;
   s.speed = s.vx * Math.sin(s.h) + s.vz * Math.cos(s.h); s.slide = s.vx * Math.cos(s.h) - s.vz * Math.sin(s.h);

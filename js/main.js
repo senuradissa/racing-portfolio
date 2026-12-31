@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
 import { buildCar, newState, placeOnTrack, step } from "./car.js";
 import { nearest, pts, HALF, N } from "./track.js";
+import { groundHeight, slopes } from "./height.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 
@@ -117,7 +118,8 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), a = new THREE
 function moveCamera(dt) {
   const fx = Math.sin(s.h), fz = Math.cos(s.h);
   if (overhead) { a.set(s.x, s.y + 40, s.z + 30); b.set(s.x, s.y, s.z); }
-  else { const back = 11.5 + Math.abs(s.speed) * 0.07; a.set(s.x - fx * back, s.y * 0.7 + 5.8, s.z - fz * back); b.set(s.x + fx * 6, s.y + 1.4, s.z + fz * 6); }
+  else { const back = 11.5 + Math.abs(s.speed) * 0.07; const cx = s.x - fx * back, cz = s.z - fz * back, ax = s.x + fx * 6, az = s.z + fz * 6;
+    a.set(cx, Math.max(s.y + 5.8, groundHeight(cx, cz) + 3.5), cz); b.set(ax, s.y + 1.4 + (groundHeight(ax, az) - groundHeight(s.x, s.z)) * 0.7, az); }
   if (snapCam || camPos.distanceTo(a) > 60) { camPos.copy(a); camLook.copy(b); snapCam = false; }
   camPos.lerp(a, 1 - Math.exp(-5.5 * dt)); camLook.lerp(b, 1 - Math.exp(-9 * dt)); camera.position.copy(camPos); camera.lookAt(camLook);
 }
@@ -126,7 +128,8 @@ function draw(dt) {
   const { car, body, wheels, tail } = model;
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
   body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07, 0.15);
-  car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : s.y > 0.05 ? -0.24 : 0, 0.2); car.rotation.order = "YXZ";
+  const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
+  car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), 0.25); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), 0.25);
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? s.steer * 0.42 : 0; }
   tail.material.color.set(input.brake ? "#ff2a1f" : "#5a1016");
   if (!s.air && (Math.abs(s.slide) > 4 || (input.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
@@ -136,7 +139,7 @@ function draw(dt) {
   world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; world.houseLight.intensity += ((home ? 80 : 0) - world.houseLight.intensity) * k; for (const w of world.windows) w.material.color.set(home ? "#ffd77a" : "#39404f");
   world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
   world.halo.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
-  sun.position.set(s.x - 70, 62, s.z + 48); sun.target.position.set(s.x, 0, s.z); moveCamera(dt); world.sky.position.set(camera.position.x, 0, camera.position.z);
+  sun.position.set(s.x - 70, s.y + 62, s.z + 48); sun.target.position.set(s.x, s.y, s.z); moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   renderer.render(scene, camera);
@@ -159,8 +162,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// ?at=hub parks at a landmark, ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel
-if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); }
+// ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel
+if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) Object.assign(s, { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); }
+if (query.has("slice")) placeOnTrack(s, +query.get("slice") || 0);
 if (query.has("top")) overhead = true;
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });

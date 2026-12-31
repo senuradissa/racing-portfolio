@@ -1,39 +1,45 @@
 // The circuit: a closed curve, plus "where am I on it?" lookups used for grip, lap timing and the maps.
 import * as THREE from "three";
 
-// Spa-Francorchamps, traced from a map that is 1600 pixels wide. Each pair is [across, down] in that picture,
+// Spa-Francorchamps, traced from a map that is 1600 pixels wide. Each one is [across, down, height]: pixels in that picture,
+// then metres above the lowest part of the lap (estimated). They are listed
 // starting at the start line and going the way the cars go. Fewer points on the straights, more in the corners.
 const SPA = [
-  [297,722], [165,809], [95,856],                                       // start straight
-  [52,884], [24,894], [3,883], [2,858], [22,822],                       // La Source
-  [55,768], [105,690], [165,622], [240,547],                            // down the hill
-  [288,500], [310,458], [340,422], [385,405], [425,396], [470,367],     // Eau Rouge and Raidillon
-  [560,298], [640,245], [720,214], [915,143], [1110,67],                // Kemmel straight
-  [1180,36], [1226,25], [1260,42], [1281,64], [1305,69], [1340,54], [1385,40], [1417,51],   // Les Combes
-  [1480,122], [1545,195],
-  [1573,232], [1570,270], [1538,290], [1506,274],                       // Bruxelles
-  [1470,228], [1440,194], [1408,184], [1370,200],                       // turn 11
-  [1270,240], [1170,267], [1070,292], [1030,320], [1014,375], [1020,435], [1045,480], [1095,512],   // Pouhon
-  [1200,540], [1315,573], [1358,597], [1374,634], [1358,682], [1364,730], [1400,760],       // Campus
-  [1500,808], [1534,842], [1530,880], [1495,935], [1465,968], [1420,983], [1360,974],       // Stavelot
-  [1290,945], [1230,900], [1175,845], [1110,755], [1045,665],           // Courbe Paul Frere
-  [975,625], [890,592], [810,578], [755,594],                           // Blanchimont
-  [640,656], [560,680], [470,701],
-  [428,709], [404,698], [398,674], [381,658], [355,674],                // Bus Stop chicane
+  [297,722,50], [165,809,50], [95,856,51],                                       // start straight
+  [52,884,52], [24,894,52], [3,883,51], [2,858,50], [22,822,48],                       // La Source
+  [55,768,44], [105,690,37], [165,622,30], [240,547,25],                            // down the hill
+  [288,500,22], [310,458,25], [340,422,36], [385,405,47], [425,396,56], [470,367,62],     // Eau Rouge and Raidillon
+  [560,298,67], [640,245,71], [720,214,75], [915,143,84], [1110,67,94],                // Kemmel straight
+  [1180,36,98], [1226,25,100], [1260,42,101], [1281,64,101], [1305,69,100], [1340,54,99], [1385,40,98], [1417,51,96],   // Les Combes
+  [1480,122,88], [1545,195,82],
+  [1573,232,80], [1570,270,78], [1538,290,75], [1506,274,72],                       // Bruxelles
+  [1470,228,67], [1440,194,64], [1408,184,62], [1370,200,60],                       // turn 11
+  [1270,240,55], [1170,267,50], [1070,292,45], [1030,320,42], [1014,375,38], [1020,435,34], [1045,480,31], [1095,512,28],   // Pouhon
+  [1200,540,24], [1315,573,20], [1358,597,18], [1374,634,16], [1358,682,14], [1364,730,12], [1400,760,10],       // Campus
+  [1500,808,6], [1534,842,4], [1530,880,3], [1495,935,1], [1465,968,0], [1420,983,0], [1360,974,1],       // Stavelot
+  [1290,945,4], [1230,900,8], [1175,845,13], [1110,755,21], [1045,665,28],           // Courbe Paul Frere
+  [975,625,33], [890,592,38], [810,578,41], [755,594,43],                           // Blanchimont
+  [640,656,46], [560,680,48], [470,701,49],
+  [428,709,50], [404,698,50], [398,674,50], [381,658,50], [355,674,50],                // Bus Stop chicane
 ];
 const SCALE = 0.52, MIDDLE = [790, 505];    // world units per pixel, and the pixel that becomes (0, 0)
+const HILLS = 0.45;                         // world units per metre of height. 0 = flat, 1 = mountains
 /** Map pixel -> place in the world: move the middle to (0, 0), then shrink. */
 export const toWorld = ([px, py]) => ({ x: (px - MIDDLE[0]) * SCALE, z: (py - MIDDLE[1]) * SCALE });
 export const HALF = 6.5;                    // half the track width
 export const N = 3000;                      // how many slices the track is cut into
 
-const curve = new THREE.CatmullRomCurve3(SPA.map(p => { const { x, z } = toWorld(p); return new THREE.Vector3(x, 0, z); }), true, "centripetal");
+const curve = new THREE.CatmullRomCurve3(SPA.map(p => { const { x, z } = toWorld(p); return new THREE.Vector3(x, p[2] * HILLS, z); }), true, "centripetal");
 curve.arcLengthDivisions = 6000;
 export const LENGTH = curve.getLength();
 export const pts = Array.from({ length: N }, (_, i) => {
   const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N);
-  return { x: p.x, z: p.z, tx: t.x, tz: t.z, bend: 0 };
+  const flat = Math.hypot(t.x, t.z);          // direction seen from above, so hills don't affect the steering maths
+  return { x: p.x, y: p.y, z: p.z, tx: t.x / flat, tz: t.z / flat, bend: 0, slope: 0 };
 });
+const rough = pts.map(p => p.y);            // smooth the heights a little, then work out how steep each slice is
+pts.forEach((p, i) => { let s = 0; for (let k = -12; k <= 12; k++) s += rough[(i + k + N) % N]; p.y = s / 25; });
+pts.forEach((p, i) => { p.slope = (pts[(i + 3) % N].y - pts[(i - 3 + N) % N].y) / (6 * LENGTH / N); });
 pts.forEach((p, i) => {                     // how sharply the track turns here (+ = left)
   const a = pts[(i - 6 + N) % N], b = pts[(i + 6) % N];
   p.bend = (b.tx * a.tz - a.tx * b.tz) / (12 * LENGTH / N);
@@ -51,24 +57,25 @@ export function nearest(x, z) {
 /** Is this part of a proper corner? Averaged, so a tiny wiggle doesn't count. */
 export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[(i + k + N) % N].bend; return s / 21; };
 
-/** Flat strip following the track between two sideways offsets. colour(i) may return null to skip a piece. */
+/** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece. */
 export function ribbon(from, to, y, colour) {
   if (from > to) [from, to] = [to, from];      // keep the faces pointing up
-  const pos = [], col = [], c = new THREE.Color();
+  const pos = [], col = [], nor = [], c = new THREE.Color();
+  // sideways = (tz, -tx), which points left when looking along the track. Inside a tight corner, stop before the middle of the bend
+  const v = (p, o) => { const most = Math.sign(o) === Math.sign(p.bend) ? Math.max(HALF + 1.3, 0.9 / (Math.abs(p.bend) + 1e-6)) : 1e9, k = Math.sign(o) * Math.min(Math.abs(o), most); return [p.x + p.tz * k, p.y + y, p.z - p.tx * k]; };
+  const up = p => { const l = Math.hypot(1, p.slope); return [-p.slope * p.tx / l, 1 / l, -p.slope * p.tz / l]; };
   for (let i = 0; i < N; i++) {
     const hex = colour(i); if (hex === null) continue;
     const a = pts[i], b = pts[(i + 1) % N]; c.set(hex);
-    // sideways = (tz, -tx), which points left when looking along the track
-    const v = (p, o) => [p.x + p.tz * o, y, p.z - p.tx * o];
-    const A = v(a, from), B = v(a, to), C = v(b, from), D = v(b, to);
-    pos.push(...A, ...C, ...B, ...B, ...C, ...D);
+    const A = v(a, from), B = v(a, to), C = v(b, from), D = v(b, to), n = up(a), m = up(b);
+    pos.push(...A, ...C, ...B, ...B, ...C, ...D); nor.push(...n, ...m, ...n, ...n, ...m, ...m);
     for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
   m.receiveShadow = true;
   return m;
 }
