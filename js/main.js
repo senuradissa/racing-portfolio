@@ -4,6 +4,7 @@ import { CARS, FEEL, chooseCar, gearbox, newState, placeOnTrack, step } from "./
 import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
+import { buildGhost } from "./ghost.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
@@ -24,9 +25,9 @@ const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headl
 beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.position.set(0, 0.7, -3); rig.add(beams, beams.target, rear);
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
-let carId = query.get("car") || "ae86", model, parked;
+const ghost = buildGhost(scene); let carId = query.get("car") || "ae86", model, parked;
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
-function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
+function useCar(id) { ghost.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
   // the car you're not driving waits in the garage
   if (parked) scene.remove(parked); parked = CARS[Object.keys(CARS).find(k => k !== id)].build().car; parked.position.copy(world.pits.bay.position); parked.rotation.y = world.pits.bay.rotation.y; parked.translateZ(-4.2); parked.position.y += 0.09; scene.add(parked); try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
@@ -75,10 +76,10 @@ function updateLap() {
   const seg = Math.min(CHECKS - 1, s.near.t * CHECKS | 0); if (seg === lap.seg) return;
   const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
   if (crossed) {
-    if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
+    if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
-    Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
+    ghost.start(); Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = (lap.next + 1) % CHECKS; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
 }
 function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; }
@@ -124,6 +125,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyR") raceStart();
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
+  if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") overhead = !overhead;
   if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
@@ -165,7 +167,7 @@ function tick() {
   if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
-  updateRace(); updateLap();
+  updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
 }
@@ -209,7 +211,7 @@ function draw(dt) {
   gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
   sound.set({ car: carId, rpm: engine.rpm, gas: locked ? input.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
-  smoke.update(dt);
+  smoke.update(dt); ghost.show(lap.running ? clock - lap.start : null, s);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
