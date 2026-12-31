@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
-import { buildCar, newState, placeOnTrack, step } from "./car.js";
+import { CARS, FEEL, chooseCar, newState, placeOnTrack, step } from "./car.js";
 import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
+import { buildSparks } from "./sparks.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 
@@ -17,9 +18,14 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
 scene.add(new THREE.HemisphereLight("#ffd9c2", "#5a6a58", 1.7));
 const sun = new THREE.DirectionalLight("#ffd0a0", 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
-const world = buildWorld(scene), model = buildCar(); scene.add(model.car);
+const world = buildWorld(scene); let carId = query.get("car") || "ae86", model;
+try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
+function useCar(id) { if (model) scene.remove(model.car); carId = id; model = chooseCar(id); scene.add(model.car); try { localStorage.setItem("car", id); } catch {} }
+useCar(carId);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
+
+const sparks = buildSparks(scene);
 
 // skid marks: a fixed pool, oldest reused first
 const SKIDS = 500, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.42, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#1b1d24", transparent: true, opacity: 0.45, depthWrite: false }), SKIDS);
@@ -31,7 +37,9 @@ const s = newState(), START = N - 9; placeOnTrack(s, START);
 const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0 };
 let clock = 0, locked = false, overhead = false, place = null, houseSeen = -99;
 const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
-try { const b = JSON.parse(localStorage.getItem("spa-best-lap-v1")); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {}
+const lapKey = () => "spa-best-" + carId;                       // each car keeps its own best lap
+function loadBest() { Object.assign(lap, { best: null, bestS: [null, null, null] }); try { const b = JSON.parse(localStorage.getItem(lapKey())); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {} }
+loadBest();
 
 // ---------- messages, lights ----------
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
@@ -57,7 +65,7 @@ function updateLap() {
   const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
   if (crossed) {
     if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
-      try { localStorage.setItem("spa-best-lap-v1", JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
+      try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
     Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = (lap.next + 1) % CHECKS; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
@@ -83,6 +91,7 @@ addEventListener("keydown", e => {
   if (e.repeat) return;
   if (e.code === "KeyE") { openPlace(place); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
+  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyC") overhead = !overhead;
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
@@ -99,8 +108,8 @@ for (const b of document.querySelectorAll("#touch button")) {
 function autopilot() {
   const v = Math.abs(s.speed), aim = pts[(s.near.i + Math.round(7 + v * 0.45)) % N];
   let d = Math.atan2(aim.x - s.x, aim.z - s.z) - s.h; d = Math.atan2(Math.sin(d), Math.cos(d));
-  let bend = 0; for (let i = 4; i < 10 + v * 0.9; i += 3) bend = Math.max(bend, Math.abs(pts[(s.near.i + i) % N].bend));
-  const want = Math.min(44, Math.sqrt(26 / Math.max(bend, 0.004)));
+  let bend = 0; for (let i = 2; i < 12 + v * 1.4; i += 3) bend = Math.max(bend, Math.abs(pts[(s.near.i + i) % N].bend));
+  const want = Math.min(44, Math.sqrt(0.85 * FEEL.cornering / Math.max(bend, 0.004)));
   input.left = Math.max(0, Math.min(1, d * 3)); input.right = Math.max(0, Math.min(1, -d * 3)); input.gas = v < want ? 1 : 0; input.brake = v > want + 2 ? 1 : 0;
 }
 
@@ -109,6 +118,9 @@ const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 function tick() {
   clock += DT; if (query.has("demo")) autopilot();
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, input, DT);
+  if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); sparks.emit(s.x - Math.sin(s.h) * 1.2, s.y, s.z - Math.cos(s.h) * 1.2, s.vx, s.vz, 80 + 520 * s.scrape, DT); }   // floor on the road
+  if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
+  sparks.update(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   updateRace(); updateLap();
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
@@ -121,15 +133,19 @@ function moveCamera(dt) {
   else { const back = 11.5 + Math.abs(s.speed) * 0.07; const cx = s.x - fx * back, cz = s.z - fz * back, ax = s.x + fx * 6, az = s.z + fz * 6;
     a.set(cx, Math.max(s.y + 5.8, groundHeight(cx, cz) + 3.5), cz); b.set(ax, s.y + 1.4 + (groundHeight(ax, az) - groundHeight(s.x, s.z)) * 0.7, az); }
   if (snapCam || camPos.distanceTo(a) > 60) { camPos.copy(a); camLook.copy(b); snapCam = false; }
-  camPos.lerp(a, 1 - Math.exp(-5.5 * dt)); camLook.lerp(b, 1 - Math.exp(-9 * dt)); camera.position.copy(camPos); camera.lookAt(camLook);
+  camPos.lerp(a, 1 - Math.exp(-5.5 * dt)); camLook.lerp(b, 1 - Math.exp(-9 * dt)); camera.position.copy(camPos); shake *= Math.exp(-9 * dt); camera.position.y += (Math.random() - 0.5) * 0.16 * shake; camera.lookAt(camLook);
 }
-let spin = 0, uiAt = -1;
+let shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
 function draw(dt) {
   const { car, body, wheels, tail } = model;
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
   body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07, 0.15);
   const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
   car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), 0.25); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), 0.25);
+  body.position.y = -THREE.MathUtils.clamp(s.squash * 1.6, -0.12, 0.24);                         // the body sinks and rises on its springs
+  const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
+  body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
+  const fov = (innerWidth < innerHeight ? 72 : 55) + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? s.steer * 0.42 : 0; }
   tail.material.color.set(input.brake ? "#ff2a1f" : "#5a1016");
   if (!s.air && (Math.abs(s.slide) > 4 || (input.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {

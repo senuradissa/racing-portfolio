@@ -1,7 +1,8 @@
 // The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
 import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
-import { land, smooth, RAMP } from "./height.js";
+import { land, smooth } from "./height.js";
+import { buildWalls, wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
 import { buildPspi } from "./pspi.js";
 
@@ -131,20 +132,15 @@ export function buildWorld(scene) {
     }
   }
 
-  // jump ramp
-  const wedge = new THREE.BufferGeometry(), { len: L, half: W, h: H } = RAMP;
-  const v = [[-W,0,0],[W,0,0],[-W,0,L],[W,0,L],[-W,H,L],[W,H,L]], f = [0,4,1, 1,4,5, 2,3,4, 3,5,4, 0,2,4, 1,5,3];
-  wedge.setAttribute("position", new THREE.Float32BufferAttribute(f.flatMap(i => v[i]), 3)); wedge.computeVertexNormals();
-  const ramp = new THREE.Mesh(wedge, mat("#3ec4bc", { side: THREE.DoubleSide })); ramp.position.set(RAMP.x, land(RAMP.x, RAMP.z).y + 0.02, RAMP.z); ramp.rotation.y = RAMP.a; ramp.castShadow = true; scene.add(ramp);
+  buildWalls(scene);
 
   // trees
   const spots = [];
-  const clear = [RAMP.x + 22, RAMP.z];
-  while (spots.length < 1700) {               // pick a bit of track, then step sideways into the forest
-    const p = pts[Math.floor(rnd() * N)], away = (18 + rnd() ** 1.4 * 95) * (rnd() < 0.5 ? -1 : 1), x = p.x + p.tz * away + (rnd() - 0.5) * 8, z = p.z - p.tx * away + (rnd() - 0.5) * 8;
-    if (nearest(x, z).dist < HALF + 12.5 || Math.hypot(x - clear[0], z - clear[1]) < 42) continue;
-    if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 13)) continue;
-    spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 }); solids.push({ x, z, r: 0.7 });
+  while (spots.length < 1900) {               // pick a bit of track, then step over the barrier into the forest
+    const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, away = side * (wallAt(i, side) + 3.5 + rnd() ** 1.6 * 75), x = p.x + p.tz * away, z = p.z - p.tx * away;
+    const n = nearest(x, z), q = pts[n.i], other = (x - q.x) * q.tz - (z - q.z) * q.tx > 0 ? 1 : -1; if (n.dist < wallAt(n.i, other) + 3.2) continue;
+    if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 17)) continue;
+    spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 });      // behind the barrier, so the car never needs to check them
   }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6), mat("#6b4a35"), spots.length);
   const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.3, 6, 7), mat("#ffffff"), spots.length);
@@ -155,11 +151,8 @@ export function buildWorld(scene) {
   });
   trunk.castShadow = crown.castShadow = true; scene.add(trunk, crown);
 
-  // things to hit: cones by the ramp and in the open, tyre stacks on the outside of the tightest corners
+  // things to hit: tyre stacks on the outside of the tightest corners
   const addProp = (mesh, x, z, r, y) => { y += land(x, z).y; mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); props.push({ mesh, r, rest: y, home: [x, z], v: new THREE.Vector3(), spin: new THREE.Vector3(), awake: false }); };
-  const cone = (x, z) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 10), mat("#ff7a2f")); addProp(m, x, z, 0.6, 0.75); };
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) cone(RAMP.x - 26 + i * 5, RAMP.z + s * 6);   // a lane up to the ramp
-  for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) cone(RAMP.x + 46 + row * 1.7, RAMP.z + (i - row / 2) * 1.7);
   let gap = 0;
   pts.forEach((p, i) => {
     if (gap-- > 0 || Math.abs(p.bend) < 0.04) return; gap = 5;

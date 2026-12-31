@@ -1,8 +1,7 @@
 // How high is the ground at any place? The road, land, car, camera and trees all ask this one question.
-import { pts, toWorld, N } from "./track.js";
+import { pts, N } from "./track.js";
 import { PLACES } from "./projects.js";
 
-export const RAMP = { ...toWorld([560, 540]), a: Math.PI / 2, len: 13, half: 4.5, h: 3.2 };
 export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };   // 0 below a, 1 above b, a soft S in between
 
 /**
@@ -31,8 +30,8 @@ function natural(x, z) {
   return { y: v.y + rolling(x, z) * smooth(35, 110, v.dist) * (1 - smooth(700, 1000, Math.hypot(x, z))), dist: v.dist };
 }
 
-// flat pads, so buildings and the ramp don't stand on a slope
-const pads = [...PLACES.map(p => ({ x: p.x, z: p.z, r: 9 })), { x: RAMP.x + 14, z: RAMP.z, r: 34 }];
+// flat pads, so buildings don't stand on a slope
+const pads = PLACES.map(p => ({ x: p.x, z: p.z, r: 9 }));
 for (const p of pads) p.y = natural(p.x, p.z).y;
 
 export function land(x, z) {
@@ -44,11 +43,8 @@ export function land(x, z) {
   return v;
 }
 
-/** What the car drives on: the land, plus the ramp. */
-export function groundHeight(x, z) {
-  const dx = x - RAMP.x, dz = z - RAMP.z, s = Math.sin(RAMP.a), c = Math.cos(RAMP.a), along = dx * s + dz * c, side = dx * c - dz * s;
-  return land(x, z).y + (along > 0 && along < RAMP.len && Math.abs(side) < RAMP.half ? RAMP.h * along / RAMP.len : 0);
-}
+/** What the car drives on. */
+export const groundHeight = (x, z) => land(x, z).y;
 
 /** How steep it is around a point: rise per unit, forwards (heading h) and to the car's left. */
 export function slopes(x, z, h) {

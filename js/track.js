@@ -22,8 +22,8 @@ const SPA = [
   [640,656,46], [560,680,48], [470,701,49],
   [428,709,50], [404,698,50], [398,674,50], [381,658,50], [355,674,50],                // Bus Stop chicane
 ];
-const SCALE = 0.52, MIDDLE = [790, 505];    // world units per pixel, and the pixel that becomes (0, 0)
-const HILLS = 0.45;                         // world units per metre of height. 0 = flat, 1 = mountains
+const SCALE = 0.44, MIDDLE = [790, 505];    // world units per pixel, and the pixel that becomes (0, 0)
+const HILLS = 0.4;                         // world units per metre of height. 0 = flat, 1 = mountains
 /** Map pixel -> place in the world: move the middle to (0, 0), then shrink. */
 export const toWorld = ([px, py]) => ({ x: (px - MIDDLE[0]) * SCALE, z: (py - MIDDLE[1]) * SCALE });
 export const HALF = 6.5;                    // half the track width

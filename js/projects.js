@@ -31,7 +31,7 @@ export const PLACES = [
 ];
 
 // Stand each one the same distance from the track, facing it, with its parking ring in between.
-const AWAY = 27, PARK = 13;
+const AWAY = 30, PARK = 17;
 for (const p of PLACES) {
   const s = toWorld(p.spot), t = pts[nearest(s.x, s.z).i], d = Math.hypot(s.x - t.x, s.z - t.z), nx = (s.x - t.x) / d, nz = (s.z - t.z) / d;
   Object.assign(p, { x: t.x + nx * AWAY, z: t.z + nz * AWAY, a: Math.atan2(-nx, -nz), zx: t.x + nx * (AWAY - PARK), zz: t.z + nz * (AWAY - PARK) });
