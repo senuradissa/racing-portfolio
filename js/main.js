@@ -146,7 +146,7 @@ function draw(dt) {
   const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
   body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
-  for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? s.steer * 0.42 : 0; }
+  for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
   tail.material.color.set(input.brake ? "#ff2a1f" : "#5a1016");
   if (!s.air && (Math.abs(s.slide) > 4 || (input.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;

@@ -12,16 +12,18 @@ export const CARS = {
     pedal: 5,                                // how quickly gas and brake build up. Lower = softer
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
     cornering: 15, downforce: 0,             // how hard the tyres can turn the car. downforce = extra at top speed
-    brakeShare: 0.8, gasShare: 0.6,          // how much of that grip full brake or full throttle uses up
-    tail: 0.45,                              // how much the back steps out if you floor it mid-corner
+    brakeShare: 0.8, gasShare: 0.35,         // how much of that grip full brake or full throttle uses up
+    power: 1.2, kick: 0.75,                 // how much rear grip full throttle / full brake uses up. Higher = the tail lets go sooner
+    slideGrip: 2.0, maxAngle: 0.85,          // grip once it's sliding, and the biggest drift angle (0.75 = 43 degrees)
     clearance: 0.085, spring: 100, damper: 11, // gap under the floor, how stiff the suspension is, how fast it settles
-    grip: 5, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19,   // how fast a slide is caught
+    carry: 0.85,                             // how much speed a slide keeps while you're on the throttle
+    grip: 6.5, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19,   // how fast a slide is caught
     gravity: 24, hills: 0.55,                // hills = how much slopes slow you down or speed you up
   } },
   f1: { name: "F1 car", build: buildF1, feel: {
     topSpeed: 44, accel: 14, brake: 27, reverse: 12, coast: 4,
     pedal: 6, turn: 2.7, calm: 25,
-    cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, tail: 0.2,
+    cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,
     clearance: 0.06, spring: 100, damper: 11,
     grip: 7.5, driftGrip: 1.7, grassGrip: 4.2, grassSpeed: 23,
     gravity: 24, hills: 0.7,
@@ -122,7 +124,7 @@ function buildF1() {
   return { car, body, wheels, tail };
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0 });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0 });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -154,7 +156,7 @@ export function step(s, input, dt) {
     suspension(s, slope * fwd, F, dt); if (s.scrape) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 5 * s.scrape * dt);
     fwd -= F.gravity * F.hills * slope * dt;   // slower uphill, faster downhill
     const top = s.onTrack ? F.topSpeed : F.grassSpeed;
-    if (input.gas) fwd += F.accel * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
+    if (input.gas) fwd += F.accel * (1 - 0.3 * s.loose) * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
     if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * dt);
     if (fwd > top) fwd -= (fwd - top) * 2.2 * dt;           // running wide costs you speed
@@ -166,10 +168,29 @@ export function step(s, input, dt) {
     const used = Math.min(0.95, Math.max(input.brake ? F.brakeShare * s.brake : 0, input.gas ? F.gasShare * s.gas : 0));
     const tyres = F.cornering * (1 + F.downforce * (v / F.topSpeed) ** 2) * (s.onTrack ? 1 : 0.55) * Math.sqrt(1 - used * used);
     const rate = Math.min(asked, tyres * (input.drift ? 1.8 : 1) / Math.max(v, 1));
-    s.h += s.steer * rate * Math.sign(fwd || 1) * dt;
-    const load = Math.abs(s.steer) * rate * v / F.cornering; fwd -= Math.sign(fwd) * Math.min(v, 3 * Math.min(1, load) ** 2 * dt);     // cornering hard costs a little speed
-    const hold = input.drift ? F.driftGrip : (s.onTrack ? F.grip : F.grassGrip) * (1 - F.tail * s.gas * Math.abs(s.steer));
-    side *= Math.exp(-hold * dt);
+
+    // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
+    const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * (v / F.topSpeed) ** 2)));
+    const pushing = Math.max(F.power * s.gas * (1 - 0.45 * Math.min(1, v / F.topSpeed)), F.kick * s.brake);      // less shove in the higher gears
+    const demand = Math.hypot(holding, pushing), sideways = Math.abs(s.angle) > 0.12;
+    if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
+    else if (demand > 1 && v > 5) s.loose += (demand - 1) * 16 * dt;
+    else s.loose -= (sideways && s.gas > 0.5 ? 0.3 : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
+    s.loose = Math.max(0, Math.min(1, s.loose));
+
+    // Turning the car. While it slides, the driven wheels also push the tail further round, until maxAngle.
+    s.angle = Math.atan2(side, Math.max(Math.abs(fwd), 1));                            // drift angle: where we're going, compared to where we point
+    const out = -Math.sign(side);                                                      // the way that makes the angle bigger
+    let turn = s.steer * rate * (1 + 0.3 * s.loose) + out * s.loose * s.gas * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
+    if (turn * out > 0) turn *= Math.max(0, Math.min(1, (F.maxAngle - Math.abs(s.angle)) / 0.25));
+    s.h += turn * Math.sign(fwd || 1) * dt;
+    fwd -= Math.sign(fwd) * Math.min(v, 3 * holding ** 2 * dt);                        // cornering hard costs a little speed
+
+    // Sideways grip: full when the tyres hold, much less when they slide, and never more than the tyres can give
+    const full = s.onTrack ? F.grip : F.grassGrip, hold = full + ((input.drift ? F.driftGrip : Math.min(full, F.slideGrip)) - full) * s.loose;
+    const before = side * side;
+    side -= Math.sign(side) * Math.min(Math.abs(side) * (1 - Math.exp(-hold * dt)), F.cornering * (1 + F.downforce) * (s.onTrack ? 1.15 : 0.6) * dt);
+    if (s.onTrack && fwd > 2) fwd = Math.sqrt(fwd * fwd + (before - side * side) * (input.brake ? 0.2 : s.gas > 0.5 ? F.carry : 0.6));     // some of the sideways speed turns into forward speed, or every slide would kill it
   }
   // the car keeps its sideways momentum relative to its old heading, which is what makes it slide
   s.vx = fwd * sin + side * cos; s.vz = fwd * cos - side * sin;
