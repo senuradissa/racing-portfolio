@@ -9,6 +9,7 @@ import { SURFACE, GRASS, GRAVEL, bright, buildSky, worldPattern } from "./look.j
 import { buildLamps } from "./lamps.js";
 import { pit, pitGap } from "./pitlane.js";
 import { buildPits } from "./pits.js";
+import { buildTrackside, standAt, campAt } from "./trackside.js";
 import { joinMeshes } from "./build.js";
 import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
 
@@ -142,7 +143,7 @@ export function buildWorld(scene) {
     }
   }
 
-  live.pits = buildPits(scene); buildWalls(scene); live.streetLamps = buildLamps(scene);
+  live.pits = buildPits(scene); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live);
 
   // trees
   const spots = [];
@@ -150,7 +151,7 @@ export function buildWorld(scene) {
     const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, away = side * (wallAt(i, side) + 4.6 + rnd() ** 1.6 * 75), x = p.x + p.tz * away, z = p.z - p.tx * away;
     const n = nearest(x, z), q = pts[n.i], other = (x - q.x) * q.tz - (z - q.z) * q.tx > 0 ? 1 : -1; if (n.dist < wallAt(n.i, other) + 3.2) continue;
     if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 17)) continue;
-    if (pitGap(x, z) < 14) continue;
+    if (pitGap(x, z) < 14 || standAt(x, z, 4.5) || campAt(x, z)) continue;
     spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 });      // behind the barrier, so the car never needs to check them
   }
   const o = new THREE.Object3D(), place = (x, y, z, turn, size) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); o.updateMatrix(); return o.matrix.clone(); };
