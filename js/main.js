@@ -240,7 +240,7 @@ $("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
 const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => settings[name] ? 0 : 1, set: i => change(name, i === 0) });
 const settingsBox = buildSettings($("settings"), [
   ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
-  ["AE86 speed chime", "choice", toggle("chime")], ["Camera shake", "choice", toggle("shake")],
+  ["AE86 speed chime", "slider", { get: () => settings.chime, set: v => change("chime", v) }], ["Camera shake", "choice", toggle("shake")],
   ["Map", "choice", { names: ["Spa", "Mt. Akina"], get: () => AKINA ? 1 : 0, set: i => { if (i !== (AKINA ? 1 : 0)) openMap(i ? "akina" : "spa"); } }],
   ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
   ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.wanted + 1, set: i => { autoQuality = i === 0; if (i) picture.change(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],

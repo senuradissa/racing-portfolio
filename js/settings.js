@@ -1,7 +1,7 @@
-// Your choices, remembered by the browser. The starting values are how the game has always been.
-const START = { engine: 1, effects: 1, chime: true, shake: true }, KEY = "settings";
+// Your choices, remembered by the browser. Volumes go from 0 to 1.
+const START = { engine: 1, effects: 1, chime: 0.5, shake: true }, KEY = "settings";
 export const settings = { ...START };
-try { const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; for (const k in START) if (typeof saved[k] === typeof START[k]) settings[k] = k === "engine" || k === "effects" ? Math.min(1, Math.max(0, saved[k])) : saved[k]; } catch {}
+try { const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; if (saved.chime === false) saved.chime = 0; for (const k in START) if (typeof saved[k] === typeof START[k]) settings[k] = typeof START[k] === "number" ? Math.min(1, Math.max(0, saved[k])) : saved[k]; } catch {}
 export function change(name, value) { settings[name] = value; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
 
 /**
