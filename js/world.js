@@ -1,6 +1,6 @@
 // The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
-import { pts, nearest, ribbon, corner, kerbAt, HALF, N } from "./track.js";
+import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
 import { land, smooth } from "./height.js";
 import { buildWalls, wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
@@ -11,6 +11,7 @@ import { pit, pitGap } from "./pitlane.js";
 import { buildPits } from "./pits.js";
 import { buildTrackside, standAt, campAt } from "./trackside.js";
 import { joinMeshes } from "./build.js";
+import { groundShade, layKerbs, layRoad, treeKinds, treeKind, treeColour, verge } from "./scenery.js";
 import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
 
 export const EDGE = 560;                     // drive further out than this and you are put back on the track
@@ -48,15 +49,6 @@ function scatter(scene, geometry, material, items, shadows = true) {
     m.castShadow = shadows; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m;
   });
 }
-/** One fir tree: three cones stacked up, darker underneath where less light gets in. */
-function fir() {
-  const pos = [], col = [];
-  for (const [r, h, y, spin] of [[2.35, 3.2, -1.5, 0], [1.85, 2.9, 0.3, 0.5], [1.25, 2.7, 2, 1]]) {
-    const g = new THREE.ConeGeometry(r, h, 8).rotateY(spin).translate(0, y, 0).toNonIndexed(), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const k = 0.5 + 0.5 * (p.getY(i) - y + h / 2) / h; pos.push(p.getX(i), p.getY(i), p.getZ(i)); col.push(k, k, k); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
-}
 /** Tufts of long grass along the verges and at the foot of the barriers. */
 function tufts(scene) {
   const pos = [], col = [], o = new THREE.Object3D(), c = new THREE.Color(), COUNT = 7000;
@@ -81,21 +73,19 @@ export function buildWorld(scene) {
   const gx = lines(440), gz = lines(284), land3 = [], index = [];
   for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99)), z); }   // tucked just under the road and its verges
   for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
-  const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals();
-  const ground = new THREE.Mesh(worldPattern(sheet), Object.assign(SURFACE.grass.clone(), { vertexColors: false, color: new THREE.Color(GRASS) })); ground.receiveShadow = true; scene.add(ground);
+  const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals(); sheet.setAttribute("color", new THREE.Float32BufferAttribute(land3.flatMap((_, i) => i % 3 ? [] : groundShade(land3[i], land3[i + 2])), 3));
+  const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; scene.add(ground);
 
-  // track: kerbs in the corners, asphalt, white edges
-  const kerb = side => i => kerbAt(i, side) ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
+  // track: asphalt, white edges, and kerbs in the corners
   const paint = [], lay = (...strips) => scene.add(strips.length > 1 ? joinMeshes(strips) : strips[0]);      // one layer of the track, joined into a single mesh
-  lay(ribbon(-HALF, HALF, 0.03, () => "#5a5f6b", SURFACE.road));
+  layRoad(scene);
   const run = (i, s) => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s; };      // verges: gravel outside the corners, grass elsewhere
   const edge = s => i => { const p = pts[i], o = s * 13, near = p.x > -330 && p.x < -170 && p.z > 50 && pitGap(p.x + p.tz * o, p.z - p.tx * o) < 6; return s * (near ? wallAt(i, s) + 0.4 : HALF + 12); };      // stop at the barrier beside the pit lane
-  lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : GRASS, SURFACE.grass))); lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)));
+  lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : verge(i, s), SURFACE.grass))); lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)));
   for (const s of [-1, 1]) {
     paint.push(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
-    paint.push(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
   }
-  lay(...paint);
+  lay(...paint); layKerbs(scene);
   // chequered line and gantry at the start
   const p0 = pts[0], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
   start.position.set(p0.x, p0.y, p0.z); start.rotation.y = startAngle; scene.add(start);
@@ -158,7 +148,7 @@ export function buildWorld(scene) {
   live.trees = spots;
   live.scattered = [
     ...scatter(scene, new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6), new THREE.MeshLambertMaterial({ color: "#6b4a35" }), spots.map((t, i) => ({ x: t.x, z: t.z, matrix: place(t.x, t.y + 1.2 * t.s, t.z, i, t.s) }))),
-    ...scatter(scene, fir(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.map((t, i) => ({ x: t.x, z: t.z, matrix: place(t.x, t.y + 5 * t.s, t.z, i, t.s), color: ["#4a7d62", "#578f60", "#c9793f", "#6d8f4a"][i % 4] }))),
+    ...treeKinds.flatMap((shape, kind) => scatter(scene, shape(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.flatMap((t, i) => treeKind(t, i) === kind ? [{ x: t.x, z: t.z, matrix: place(t.x, t.y + 5 * t.s, t.z, i, t.s), color: treeColour(t, i) }] : []))),
     ...tufts(scene)];
 
   // things to hit: tyre stacks on the outside of the tightest corners

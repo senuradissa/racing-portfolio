@@ -6,6 +6,18 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { joinMeshes } from "./build.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
+// ---------- mist ----------
+// Mist lies in the lowest parts of the valley. Everything already fades into fog with distance, so the mist is a small addition to that fog:
+// the lower something is, and the further away, the more of it you see through mist. No extra shapes to draw, so it costs next to nothing.
+const MIST = { level: 6.5, colour: "0.155, 0.205, 0.335", strength: 0.5, dip: "-211.0, -20.0", dipLevel: 13.5 };      // dip = the bottom of Eau Rouge, a hollow of its own
+THREE.ShaderChunk.fog_pars_vertex = THREE.ShaderChunk.fog_pars_vertex.replace("varying float vFogDepth;", "varying float vFogDepth;\n\tvarying vec3 vMist;");
+THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;", "vFogDepth = - mvPosition.z;\n\tvMist = cameraPosition + mvPosition.xyz * mat3( viewMatrix );");
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;", "varying float vFogDepth;\n\tvarying vec3 vMist;");
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );", `
+\tfloat low = max( smoothstep( ${MIST.level.toFixed(1)}, 0.5, vMist.y ), smoothstep( 80.0, 20.0, distance( vMist.xz, vec2( ${MIST.dip} ) ) ) * smoothstep( ${MIST.dipLevel.toFixed(1)}, 8.5, vMist.y ) );
+\tfogFactor = max( fogFactor, low * ${MIST.strength.toFixed(2)} * ( 1.0 - exp( -vFogDepth * 0.016 ) ) );
+\tgl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, vec3( ${MIST.colour} ), low * 0.8 ), fogFactor );`);
+
 export const LOOK = {
   exposure: 1.2,                             // overall brightness, like a camera
   moon: 1.5, skyLight: 0.75,                 // moon = the light that casts shadows, skyLight = soft light from everywhere
@@ -59,14 +71,20 @@ export function softDot(stops) {
   for (const [at, a] of stops) q.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
 
+const smoothUp = y => { const t = Math.max(0, Math.min(1, (y - 0.05) / 0.3)); return t * t * (3 - 2 * t); };
 // ---------- sky: gradient, stars, moon and far hills. It follows the camera, so it always looks far away ----------
 export function buildSky(scene) {
-  const sky = new THREE.Group(), geo = new THREE.SphereGeometry(900, 48, 48), p = geo.attributes.position, col = [], c = new THREE.Color();
+  const sky = new THREE.Group(), geo = new THREE.SphereGeometry(900, 96, 64), p = geo.attributes.position, col = [], c = new THREE.Color(), dir = new THREE.Vector3(), band = new THREE.Vector3(0.62, 0.5, -0.6).normalize();
+  // the Milky Way: a faint, uneven band right across the sky. cloud = thin streaks near the horizon, catching the moon
+  const wave = (a, b, d) => 0.5 + 0.5 * Math.sin(a * 2.1 + Math.sin(b * 3.7) * 1.3 + Math.sin(d * 5.3 + a) * 0.8), milky = v => Math.exp(-((v.dot(band) / 0.16) ** 2)) * (0.45 + 0.55 * wave(v.x * 5, v.y * 6, v.z * 5)), cloud = v => Math.exp(-(((v.y - 0.16) / 0.07) ** 2)) * Math.max(0, wave(Math.atan2(v.z, v.x) * 3, v.y * 22, v.x * 2) - 0.45) * 1.8;
   const [low, mid, high] = [SKY.low, SKY.mid, SKY.high].map(x => new THREE.Color(x));
-  for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / 900); t < 0.25 ? c.lerpColors(low, mid, t / 0.25) : c.lerpColors(mid, high, Math.min(1, (t - 0.25) / 0.5)); col.push(c.r, c.g, c.b); }
+  for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / 900); t < 0.25 ? c.lerpColors(low, mid, t / 0.25) : c.lerpColors(mid, high, Math.min(1, (t - 0.25) / 0.5)); dir.fromBufferAttribute(p, i).normalize(); const m = milky(dir) * smoothUp(dir.y), w = dir.y > 0 ? cloud(dir) * (0.55 + 0.45 * Math.max(0, dir.dot(MOON) / MOON.length())) : 0; col.push(c.r + 0.034 * m + 0.018 * w, c.g + 0.034 * m + 0.022 * w, c.b + 0.055 * m + 0.034 * w); }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); sky.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
   const at = [], shine = [];
-  for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, h = 0.1 + rnd() * 0.88, r = Math.sqrt(1 - h * h), b = 0.15 + rnd() ** 4 * 1.6; at.push(Math.cos(a) * r * 880, h * 880, Math.sin(a) * r * 880); shine.push(b * 0.85, b * 0.92, b); }
+  for (let i = 0; i < 900; i++) { const a = rnd() * 6.283, h = 0.1 + rnd() * 0.88, r = Math.sqrt(1 - h * h), b = Math.min(0.95, 0.15 + rnd() ** 4 * 1.6); at.push(Math.cos(a) * r * 880, h * 880, Math.sin(a) * r * 880); shine.push(b * 0.85, b * 0.92, b); }
+  for (let i = 0; i < 1500; i++) { const a = rnd() * 6.283, h = 0.08 + rnd() * 0.9, r = Math.sqrt(1 - h * h); dir.set(Math.cos(a) * r, h, Math.sin(a) * r); if (rnd() > milky(dir) * 1.3) continue; const b = 0.06 + rnd() ** 3 * 0.35; at.push(dir.x * 880, h * 880, dir.z * 880); shine.push(b * 0.9, b * 0.92, b); }      // faint stars crowd along the Milky Way
+  const big = [], bigShine = []; for (let i = 0; i < 46; i++) { const a = rnd() * 6.283, h = 0.15 + rnd() * 0.8, r = Math.sqrt(1 - h * h), tint = [[1, 0.78, 0.6], [0.72, 0.84, 1], [1, 0.95, 0.85]][i % 3], b = 0.62 + rnd() * 0.33; big.push(Math.cos(a) * r * 879, h * 879, Math.sin(a) * r * 879); bigShine.push(...tint.map(k => k * b)); }      // a few bright ones, warm or blue
+  const bigStars = new THREE.BufferGeometry(); bigStars.setAttribute("position", new THREE.Float32BufferAttribute(big, 3)); bigStars.setAttribute("color", new THREE.Float32BufferAttribute(bigShine, 3)); sky.add(new THREE.Points(bigStars, new THREE.PointsMaterial({ vertexColors: true, size: 3, sizeAttenuation: false, fog: false })));
   const stars = new THREE.BufferGeometry(); stars.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); stars.setAttribute("color", new THREE.Float32BufferAttribute(shine, 3));
   sky.add(new THREE.Points(stars, new THREE.PointsMaterial({ vertexColors: true, size: 1.8, sizeAttenuation: false, fog: false })));
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot([[0, 1], [0.1, 1], [0.13, 0.22], [0.4, 0.06], [1, 0]]), color: bright("#dfe8ff", 1.6), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));

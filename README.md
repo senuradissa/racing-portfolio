@@ -78,6 +78,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | `js/models.js`, `models/` | Loads the car models made by other artists |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
 | `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
+| `js/scenery.js` | Worn tarmac, kerbs, ground colours and tree shapes |
 | `js/world.js`, `js/landmarks.js`, `js/trackside.js` | Forest and ground, project buildings, grandstands and signs |
 | `js/look.js`, `js/lamps.js` | Sky, lighting, surfaces, glow and street lamps |
 | `js/sparks.js`, `js/smoke.js`, `js/sound.js` | Sparks, tyre smoke and sound |
