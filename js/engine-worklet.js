@@ -57,7 +57,7 @@ class Engine {
       for (let c = 0; c < e.fires.length; c++) {
         const at = this.next[c]; let past = this.phase - at; if (past < 0) past += 1; if (past > 0.4 && past < 0.6) this.ready[c] = true; if (past >= step * 1.5 || !this.ready[c]) continue; this.ready[c] = false;      // once per cycle
         // this cylinder fires now. Each bang is a little different from the last
-        const uneven = 0.05 + e.lope * (0.1 + 0.55 * calm) * (1 - 0.6 * load), size = e.beat[c] * (1 + this.rnd() * uneven) * (0.52 + 0.48 * load + 0.4 * calm), b = e.bank[c]; this.next[c] = (e.fires[c] + this.rnd() * 0.004 * (0.3 + e.lope * calm * 3) + 1) % 1;
+        const uneven = 0.05 + e.lope * (0.1 + 0.55 * calm) * (1 - 0.6 * load), size = e.beat[c] * (1 + this.rnd() * uneven) * (0.52 + 0.48 * load + 0.4 * calm + 0.3 * k * (1 - load)), b = e.bank[c]; this.next[c] = (e.fires[c] + this.rnd() * 0.004 * (0.3 + e.lope * calm * 3) + 1) % 1;
         const part = Math.min(1, past / step); this.up[b] += size * (1 - part * 0.5); this.down[b] += size * (1 - part * 0.5); this.hot[b] += size; this.gulp += size * (0.25 + load);
       }
       const rise = Math.exp(-dt / (e.puff[0] / 1000)), slow = (1 - e.puff[2]) + e.puff[2] * Math.min(1.6, 2600 / revs), fall = Math.exp(-dt / (e.puff[1] / 1000 * slow)), hiss = this.rnd(); let x = 0;
@@ -65,8 +65,8 @@ class Engine {
       this.lifted += dt; if (e.pops && this.lifted < 1.3 && load < 0.25 && k > 0.22) { this.popWait -= dt; if (this.popWait <= 0) { this.pop = (0.5 + Math.abs(this.rnd())) * e.pops * (1 - this.lifted / 1.5) * k; this.popWait = 0.025 + (this.rnd() + 1) * 0.08 * (1 + this.lifted * 2); } } this.pop *= Math.exp(-dt / 0.006);
       for (let b = 0; b < this.pipes.length; b++) { this.up[b] *= rise; this.down[b] *= fall; this.hot[b] *= fall; const puff = this.down[b] - this.up[b]; x += this.pipes[b].run(puff + hiss * e.rasp * this.hot[b] * (0.35 + 0.65 * load) + (b === 0 ? this.pop * hiss * 1.6 : 0)); }
       x = this.tail.run(x / this.pipes.length * 1.3); let y = x * 0.55; for (const [r, g] of this.body) y += r.run(x) * g;
-      // the silencer: duller off the throttle, and it opens up with revs
-      const open = 1 - Math.exp(-2 * Math.PI * Math.min(0.4, (e.dull + (e.bright - e.dull) * load * (0.45 + 0.55 * k)) / rate)); this.lp1 += (y - this.lp1) * open; this.lp2 += (this.lp1 - this.lp2) * open; y = this.lp2;
+      // the silencer: duller off the throttle, and it opens up with revs. Coasting at high revs still has to be louder than idling
+      const open = 1 - Math.exp(-2 * Math.PI * Math.min(0.4, (e.dull + (e.bright - e.dull) * (load * (0.45 + 0.55 * k) + 0.16 * k * (1 - load))) / rate)); this.lp1 += (y - this.lp1) * open; this.lp2 += (this.lp1 - this.lp2) * open; y = this.lp2;
       // air rushing in: loudest with the throttle open
       this.gulp *= Math.exp(-dt / 0.0022); y += this.intake.run(this.gulp * (1 + hiss * 0.5)) * e.suck[2] * load * (0.25 + 0.75 * k) * 1.6;
       this.turn += revs / 60 * dt; if (this.turn > 1e4) this.turn -= 1e4; for (const [m, g] of e.whine) y += Math.sin(this.turn * m * 6.28318) * g * (0.3 + 0.7 * k) * (0.5 + 0.5 * load);
