@@ -53,7 +53,7 @@
 
   <canvas id="map" width="300" height="190" aria-hidden="true"></canvas>
 
-  <div id="speed" role="img" aria-label="Speed, gear and engine revs"><canvas id="gauge"></canvas><b id="kmh">0</b><em id="gear">N</em></div>
+  <div id="speed" role="img" aria-label="Speed, gear and engine revs"><div id="shifter" hidden><span>Gear</span><b>1</b></div><canvas id="gauge"></canvas><b id="kmh">0</b><em id="gear">N</em></div>
 
   <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="message" role="status"></div>
@@ -73,6 +73,8 @@
     <span><kbd>T</kbd> watch best lap</span>
     <span><kbd>G</kbd> graphics</span>
     <span><kbd>N</kbd> sound</span>
+    <span><kbd>X</kbd> gearbox</span>
+    <span class="seq"><kbd>Q</kbd><kbd>E</kbd> shift</span>
     <span><kbd>L</kbd> pop-up lights</span>
     <span><kbd>H</kbd> ghost car</span>
     <span><kbd>F</kbd> back to track</span>
@@ -80,6 +82,7 @@
 
   <div id="touch">
     <div class="left"><button data-key="look">Look back</button><div id="steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span>◀</span><b></b><span>▶</span></div></div>
+    <div class="shift"><button data-shift="1" aria-label="Shift up">+</button><button data-shift="-1" aria-label="Shift down">−</button></div>
     <div class="pedals"><button data-key="drift">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
   </div>
 
@@ -87,8 +90,8 @@
     <button class="close" aria-label="Close">✕</button>
     <h2 id="menu-title">Jump to a project</h2>
     <ul id="places"></ul>
-    <p id="pad-help">Controller: right trigger to go, left trigger to brake, left stick to steer, A or ✕ to drift, X or □ to look at a project. Press the right stick to look back, and up on the D-pad for the replay.</p>
-    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyT">Watch best lap</button><button data-press="KeyG">Graphics</button><button data-press="KeyL">Pop-up lights</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button></div>
+    <p id="pad-help">Controller: right trigger to go, left trigger to brake, left stick to steer, A or ✕ to drift, X or □ to look at a project. Press the right stick to look back, and up on the D-pad for the replay. With the sequential gearbox the bumpers change gear, so race start and ghost are in this menu.</p>
+    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyT">Watch best lap</button><button data-press="KeyG">Graphics</button><button data-press="KeyX">Gearbox</button><button data-press="KeyL">Pop-up lights</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button></div>
     <p id="credits">Car models: <a href="https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9" target="_blank" rel="noopener">AE86</a> by Martin Trafas, <a href="https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43" target="_blank" rel="noopener">RX-7 FD</a> by Jiaxing, <a href="https://sketchfab.com/3d-models/toon-japan-mazda-rx-7-savanna-034a81d5824b4a3380b0a9b8907759fd" target="_blank" rel="noopener">RX-7 FC</a> by LePoint_BAT, <a href="https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396" target="_blank" rel="noopener">GT-R</a> by Blue3D and Sil-Eighty from <a href="https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a" target="_blank" rel="noopener">S13</a> by bagged_ls and <a href="https://sketchfab.com/3d-models/nissan-180sx-421f81d9ecd340708a87374b502765cd" target="_blank" rel="noopener">180SX</a> by SixSong, all changed, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
   </dialog>
 

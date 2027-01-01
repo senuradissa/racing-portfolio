@@ -21,6 +21,8 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | B (hold) | Look back |
 | T | Watch your best lap, filmed by trackside TV cameras |
 | L | Pop-up headlights up or down (AE86 and both RX-7s) |
+| X | Automatic or sequential gearbox |
+| Q, E | Shift down and up, in sequential mode. Parked at a project, E still opens it |
 | H | Ghost car on or off |
 | R | Race start with lights |
 | N, G | Sound, and graphics quality |
@@ -58,6 +60,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All seven cars run the same code with different numbers.
+- **Engines and gears:** each car's pull comes from its real torque, gears, weight and drag. One number, `PACE`, speeds them all up equally so a lap stays fun.
 - **Weight shift and suspension:** braking takes grip off the rear, and hitting Eau Rouge fast enough scrapes the floor and throws sparks.
 - **Cars:** the tofu truck and F1 car are built from code: curves stretched along the car, with wheel arches cut out. The other five bodies are models by other artists (see Credits), cut down to under 0.5 MB each.
 - **Sound:** engines, tyres and bumps are made with the Web Audio API. There are no sound files.
@@ -70,6 +73,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | --- | --- |
 | `js/projects.js` | The projects and their text |
 | `js/car.js` | Each car's numbers, how they drive, and the F1 car's body |
+| `js/drivetrain.js` | Engines, gears and weights from real figures, listed in [docs/CARS.md](docs/CARS.md) |
 | `js/garage.js`, `js/build.js` | The road cars' bodies, and the shape tools they use |
 | `js/models.js`, `models/` | Loads the car models made by other artists |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |

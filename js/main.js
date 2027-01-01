@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
-import { CARS, FEEL, chooseCar, gearbox, newState, placeOnTrack, step } from "./car.js";
+import { BOX, CARS, FEEL, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
 import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
@@ -57,7 +57,7 @@ const s = newState(), START = N - 9; placeOnTrack(s, START);
 const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0, look: 0 }, drive = { ...input };      // input = keys and touch, drive = those plus the controller
 let clock = 0, locked = false, place = null, houseSeen = -99;
 const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
-const lapKey = () => "spa-best-" + carId;                       // each car keeps its own best lap
+const lapKey = () => "spa-best2-" + carId;                       // each car keeps its own best lap
 function loadBest() { Object.assign(lap, { best: null, bestS: [null, null, null] }); try { const b = JSON.parse(localStorage.getItem(lapKey())); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {} }
 loadBest();
 
@@ -157,10 +157,12 @@ addEventListener("keydown", e => {
   if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (KEYS[e.code]) { if (e.code === "Space" && document.activeElement?.matches("a,button")) document.activeElement.blur(); input[KEYS[e.code]] = 1; e.preventDefault(); return; }
   if (e.repeat) return;
-  if (e.code === "KeyE") { openPlace(place); e.preventDefault(); }
+  if (e.code === "KeyE") { if (BOX.manual && !(place && Math.abs(s.speed) < 1.5)) changeGear(1); else openPlace(place); e.preventDefault(); }
+  if (e.code === "KeyQ" && BOX.manual) changeGear(-1);
+  if (e.code === "KeyX") useGearbox(!BOX.manual, true);
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
-  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
+  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
@@ -178,12 +180,28 @@ addEventListener("blur", () => { for (const k in input) input[k] = 0; });
   const move = e => { const r = pad.getBoundingClientRect(); turn(Math.max(-1, Math.min(1, (e.clientX - r.x - r.width / 2) / (r.width * 0.36)))); };
   pad.addEventListener("pointerdown", e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); move(e); }); pad.addEventListener("pointermove", e => { if (pad.hasPointerCapture(e.pointerId)) move(e); });
   for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(n, () => turn(0)); }
-for (const b of document.querySelectorAll("#touch button")) {
+for (const b of document.querySelectorAll("#touch [data-key]")) {
   const set = v => e => { e.preventDefault(); input[b.dataset.key] = v; };
   b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); set(1)(e); });
   for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, set(0));
   b.addEventListener("contextmenu", e => e.preventDefault());
 }
+
+// ---------- gearbox ----------
+/** Automatic or sequential. Your choice is remembered. */
+function useGearbox(manual, tell) {
+  BOX.manual = manual; document.body.classList.toggle("sequential", manual); $("shifter").hidden = !manual; if (!manual) fitGear(s); try { localStorage.setItem("gearbox", manual ? "sequential" : "automatic"); } catch {}
+  if (tell) say(manual ? touchy ? "Sequential: use the + and − buttons" : pad.connected ? "Sequential: bumpers to shift" : "Sequential: Q down, E up" : "Automatic", 2200);
+}
+function changeGear(way) { if (replay || tour || paused() || locked) return; const r = shiftGear(s, way); if (r === "too fast") { refused = clock; } }
+let refused = -9;
+/** The little panel by the gauge in sequential mode: your gear, and when to shift. */
+function showGear() {
+  if (!BOX.manual) return; const d = BOX.drive, box = $("shifter"), k = engine.rpm / d.redline, go = s.gas > 0.3, kmh = Math.max(0, s.speed) * 7;
+  const hint = clock - refused < 0.9 && clock >= refused ? "no" : go && s.gear < d.gears.length - 1 && kmh > d.up[s.gear] * 0.955 ? "up" : s.gear > 0 && go && d.pull(s.gear - 1, kmh) > d.pull(s.gear, kmh) * 1.15 && kmh < d.up[s.gear - 1] * 0.8 ? "down" : "";
+  const gear = s.speed < -0.5 ? "R" : String(s.gear + 1); if (box.dataset.now === gear + hint) return; box.dataset.now = gear + hint; box.className = hint; box.querySelector("b").textContent = gear; box.querySelector("span").textContent = { up: "▲ Shift up", down: "▼ Shift down", no: "Too fast", "": "Gear" }[hint];
+}
+for (const b of document.querySelectorAll("#touch [data-shift]")) b.addEventListener("pointerdown", e => { e.preventDefault(); changeGear(+b.dataset.shift); });
 
 // ---------- controller ----------
 const press = code => dispatchEvent(new KeyboardEvent("keydown", { code })), openDialog = () => $("panel").open ? $("panel") : $("menu").open ? $("menu") : null;
@@ -197,9 +215,11 @@ const pad = buildPad({
   press(b) {
     if (replay) return endReplay(); if (tour) return endTour(); sound.wake(); const box = openDialog();
     if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) moveFocus(...d); else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
-    const code = { x: "KeyE", y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH", up: "KeyT" }[b]; if (code) press(code);
+    if (BOX.manual && (b === "lb" || b === "rb")) return changeGear(b === "rb" ? 1 : -1); if (b === "x") return openPlace(place);
+    const code = { y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH", up: "KeyT" }[b]; if (code) press(code);
   },
 });
+{ let g = null; try { g = query.get("gearbox") ?? localStorage.getItem("gearbox"); } catch {} if (g === "sequential") useGearbox(true); }
 const readInputs = () => { pad.read(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]); };
 
 // ---------- self-driving, for testing ----------
@@ -207,7 +227,7 @@ function autopilot() {
   const v = Math.abs(s.speed), aim = pts[(s.near.i + Math.round(7 + v * 0.45)) % N];
   let d = Math.atan2(aim.x - s.x, aim.z - s.z) - s.h; d = Math.atan2(Math.sin(d), Math.cos(d));
   let bend = 0; for (let i = 2; i < 12 + v * 1.4; i += 3) bend = Math.max(bend, Math.abs(pts[(s.near.i + i) % N].bend));
-  const want = Math.min(44, Math.sqrt(0.85 * FEEL.cornering / Math.max(bend, 0.004)));
+  const want = Math.min(50, Math.sqrt(0.85 * FEEL.cornering / Math.max(bend, 0.004)));
   input.left = Math.max(0, Math.min(1, d * 3)); input.right = Math.max(0, Math.min(1, -d * 3)); input.gas = v < want ? 1 : 0; input.brake = v > want + 2 ? 1 : 0;
 }
 
@@ -299,16 +319,16 @@ function draw(dt) {
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
-  beams.intensity = movePopups(dt) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
+  beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt, s); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
-  const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
-  gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
-  const gasNow = locked ? drive.gas : s.gas, puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
+  const gasNow = locked ? drive.gas : s.gas, slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
+  gearbox(engine, s, gasNow, revving, !!replay, dt); showGear();
+  const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
-    gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
+    gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
@@ -319,10 +339,10 @@ function draw(dt) {
 function updateUi() {
   showDrift();
   if (!query.has("demo") && !tour) updateTips();
-  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
+  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
-  $("prompt").hidden = !place || paused(); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
+  $("prompt").hidden = !place || paused() || (BOX.manual && Math.abs(s.speed) >= 1.5); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
   drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
   drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
@@ -358,4 +378,6 @@ if (query.has("open")) { tick(); openPlace(place); }
 { let seen = false; try { seen = sessionStorage.getItem("toured") === "1"; sessionStorage.setItem("toured", "1"); } catch {} if (query.has("tour") || (!query.size && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.renderTarget1); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+// laps from before the cars had realistic speeds can't be compared with new ones, so they're kept aside and best times start fresh
+try { if (!localStorage.getItem("speeds-2")) { localStorage.setItem("speeds-2", "1"); if (Object.keys(CARS).some(id => localStorage.getItem("spa-best-" + id))) setTimeout(() => say("The cars now have realistic speeds, so best laps start fresh", 5000), 2500); } } catch {}
 prev = performance.now(); draw(0.016); requestAnimationFrame(frame);

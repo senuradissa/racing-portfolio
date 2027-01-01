@@ -119,3 +119,11 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 .fallback{ position: fixed; inset: 40% 20px auto; text-align: center; color: var(--paper); font-size: 18px; }
 #credits { margin: 14px 0 0; font-size: 12px; opacity: .7; }
 #credits a { color: inherit; }
+/* sequential gearbox */
+#speed #shifter{ position: absolute; right: 4px; bottom: 100%; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 8px; background: rgba(12,13,17,.88); font-size: 13px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+#speed #shifter[hidden]{ display: none; }
+#speed #shifter b{ position: static; width: auto; height: auto; clip-path: none; overflow: visible; font-size: 30px; line-height: 1; color: #fff; min-width: 20px; text-align: center; }
+#speed #shifter.up{ background: #c8102e; color: #fff; } #speed #shifter.down{ background: #1f5fbf; color: #fff; } #speed #shifter.no{ background: #b36b00; color: #fff; }
+@media (pointer: coarse){ #speed #shifter{ right: 100%; bottom: 0; margin: 0 2px 0 0; padding: 4px 8px; flex-direction: column; gap: 0; font-size: 11px; } }
+.seq{ display: none; } .sequential .seq{ display: inline; }
+#touch .shift{ display: none; } .sequential #touch .shift{ display: flex; flex-direction: column; gap: 10px; margin-left: auto; } #touch .shift button{ width: 60px; height: 60px; font-size: 28px; }

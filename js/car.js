@@ -6,13 +6,15 @@ import { groundHeight, slopes } from "./height.js";
 import { wallHit } from "./walls.js";
 import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
+import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
 import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildKei } from "./garage.js";
 
-// Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
+// Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
+// topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
 export const CARS = {
-  ae86: { name: "AE86 Trueno", build: buildHachiroku, sparks: { back: 1.1, long: 0.9, wide: 0.9 }, gears: [55, 95, 138, 185, 250], idle: 1200, redline: 11000, feel: {   // gears = top speed of each one in km/h
-    topSpeed: 33, accel: 8.5, brake: 19, reverse: 9, coast: 2.6,
+  ae86: { name: "AE86 Trueno", build: buildHachiroku, sparks: { back: 1.1, long: 0.9, wide: 0.9 }, feel: {
+    topSpeed: 33, brake: 15, reverse: 9, coast: 2.6,
     pedal: 5,                                // how quickly gas and brake build up. Lower = softer
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
     cornering: 15, downforce: 0,             // how hard the tyres can turn the car. downforce = extra at top speed
@@ -25,43 +27,43 @@ export const CARS = {
     grip: 6.5, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19,   // how fast a slide is caught
     gravity: 24, hills: 0.55,                // hills = how much slopes slow you down or speed you up
   } },
-  rx7: { name: "RX-7 (FD style)", build: buildRx7, sparks: { back: 1, long: 1.2, wide: 0.9 }, gears: [65, 108, 155, 208, 275], idle: 900, redline: 8000, feel: {   // light and sharp, and it loves to rotate
-    topSpeed: 37, accel: 10.2, brake: 21, reverse: 9, coast: 2.4,
+  rx7: { name: "RX-7 (FD style)", build: buildRx7, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {   // light and sharp, and it loves to rotate
+    topSpeed: 37, brake: 16.5, reverse: 9, coast: 2.4,
     pedal: 5.5, turn: 3.1, calm: 22,
     cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.08, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
     weight: 0.3, clearance: 0.08, spring: 110, damper: 12,
     grip: 7.2, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
-  fc: { name: "RX-7 (FC style)", build: buildFc, sparks: { back: 1, long: 1.2, wide: 0.9 }, gears: [60, 102, 148, 198, 262], idle: 900, redline: 8000, feel: {       // calm and precise. It slides when you ask, and only as much as you ask
-    topSpeed: 36, accel: 9.5, brake: 20.5, reverse: 9, coast: 2.5,
+  fc: { name: "RX-7 (FC style)", build: buildFc, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {       // calm and precise. It slides when you ask, and only as much as you ask
+    topSpeed: 36, brake: 16, reverse: 9, coast: 2.5,
     pedal: 5.2, turn: 2.95, calm: 23,
     cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
     weight: 0.26, clearance: 0.082, spring: 108, damper: 12,
     grip: 7, driftGrip: 1.3, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
-  sil80: { name: "Sil-Eighty", build: buildSil80, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, gears: [58, 98, 142, 190, 255], idle: 950, redline: 7500, feel: {       // the big-angle one: long, lazy slides that carry their speed
-    topSpeed: 35, accel: 9.3, brake: 19.5, reverse: 9, coast: 2.5,
+  sil80: { name: "Sil-Eighty", build: buildSil80, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // the big-angle one: long, lazy slides that carry their speed
+    topSpeed: 35, brake: 15, reverse: 9, coast: 2.5,
     pedal: 5, turn: 3, calm: 21,
     cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
     weight: 0.36, clearance: 0.082, spring: 100, damper: 11,
     grip: 6.6, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
-  gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, gears: [70, 115, 165, 220, 290], idle: 950, redline: 8000, feel: {       // all four wheels pull, so it's planted and hard to spin, but heavy to turn in
-    topSpeed: 39, accel: 11.6, brake: 20.5, reverse: 9, coast: 2.8,
+  gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, feel: {       // all four wheels pull, so it's planted and hard to spin, but heavy to turn in
+    topSpeed: 39, brake: 16, reverse: 9, coast: 2.8,
     pedal: 4.6, turn: 2.55, calm: 19,
     cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 3, maxAngle: 0.48, carry: 0.9, awd: 0.75,
     weight: 0.2, clearance: 0.085, spring: 115, damper: 13,
     grip: 7, driftGrip: 1.6, grassGrip: 4, grassSpeed: 23, gravity: 24, hills: 0.4,
   } },
-  kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, gears: [30, 55, 84, 140], idle: 950, redline: 7000, feel: {   // slow, soft and top-heavy. Mind the tofu
-    topSpeed: 17.5, accel: 4.6, brake: 13, reverse: 6, coast: 2.2,
+  kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
+    topSpeed: 17.5, brake: 10.5, reverse: 6, coast: 2.2,
     pedal: 4, turn: 3.1, calm: 15,
     cornering: 11, downforce: 0, brakeShare: 0.75, gasShare: 0.25, power: 0.7, kick: 0.7, slideGrip: 1.9, maxAngle: 0.6, carry: 0.75,
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
-  f1: { name: "F1 car (2025 style)", build: buildF1, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, gears: [85, 125, 162, 198, 232, 262, 290, 330], idle: 4000, redline: 15000, feel: {
-    topSpeed: 44, accel: 14, brake: 27, reverse: 12, coast: 4,
+  f1: { name: "F1 car (2025 style)", build: buildF1, headlights: false, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, feel: {
+    topSpeed: 44, brake: 23, reverse: 12, coast: 4,
     pedal: 6, turn: 2.7, calm: 25,
     cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,
     weight: 0.1, clearance: 0.06, spring: 100, damper: 11,
@@ -71,7 +73,15 @@ export const CARS = {
 };
 for (const c of Object.values(CARS)) c.feel.awd ??= 0;                   // how much the front wheels help: 0 = rear-wheel drive
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
-export function chooseCar(id) { Object.assign(FEEL, CARS[id].feel); return CARS[id].build(); }
+export const BOX = { manual: false, drive: DRIVE.ae86 };                  // manual = you change gear yourself
+export function chooseCar(id) { Object.assign(FEEL, CARS[id].feel); BOX.drive = DRIVE[id]; return CARS[id].build(); }
+/** Puts the car in a sensible gear for the speed it's doing, for example after changing car. */
+export function fitGear(s) { s.gear = 0; s.shift = 0; const kmh = Math.abs(s.speed) * KMH; while (s.gear < BOX.drive.gears.length - 1 && kmh > BOX.drive.up[s.gear]) s.gear++; }
+/** Change gear by hand: 1 = up, -1 = down. Says why if it can't. */
+export function shiftGear(s, way) {
+  const d = BOX.drive, next = s.gear + way; if (next < 0) return "lowest"; if (next >= d.gears.length) return "highest";
+  if (way < 0 && d.rpm(next, Math.max(0, s.speed) * KMH) > d.redline) return "too fast"; s.gear = next; s.shift = d.shift * (way > 0 ? 1 : 0.6); return "ok";      // going down too early would over-rev the engine, so it's refused
+}
 
 // The bodywork's paint is a picture shone onto the car from each side: the top half for the left side, the bottom half for the right
 const PAINT = { long: 6.4, high: 1.6, px: 320 };
@@ -163,15 +173,15 @@ function buildF1() {
   return { car, body, wheels, tail };
 }
 
-/** Picks a gear and works out how fast the engine is spinning. It's only for the sound and the gear number. */
-export function gearbox(g, car, kmh, spin, dt) {
-  const { gears, idle, redline } = CARS[car]; g.gear = Math.min(g.gear, gears.length - 1); g.wait = Math.max(0, g.wait - dt);
-  if (kmh > gears[g.gear] * 0.97 && g.gear < gears.length - 1) { g.gear++; g.wait = 0.11; }
-  else if (g.gear > 0 && kmh < gears[g.gear - 1] * 0.8) g.gear--;
-  const want = idle + (redline - idle) * Math.min(1.03, kmh / gears[g.gear] * 0.93 + spin * 0.18); g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 14)); return g;
+/** How fast the engine is spinning, for the sound and the gauges. g remembers it between frames. */
+export function gearbox(g, s, gas, spin, replaying, dt) {
+  const d = BOX.drive, kmh = Math.abs(s.speed) * KMH; if (replaying) g.gear = autoGear(d, Math.min(g.gear, d.gears.length - 1), kmh); else g.gear = s.gear; g.wait = s.shift;
+  let want = Math.max(d.idle, d.rpm(s.speed < -0.5 ? 0 : g.gear, kmh)); if (g.gear === 0) want = Math.max(want, d.idle + (d.redline * 0.45 - d.idle) * Math.min(1, gas) * (kmh < 30 ? 1 : 0)); want = Math.min(want + (d.redline - d.idle) * 0.18 * spin, d.redline * 1.02);
+  if (BOX.manual && !replaying && gas > 0.3 && want >= d.redline * 0.985) { g.cut = ((g.cut ?? 0) + dt) % 0.09; want = d.redline * (g.cut < 0.045 ? 1 : 0.955); }          // bouncing off the limiter
+  g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 16)); return g;
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0 });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -206,22 +216,29 @@ export function step(s, input, dt) {
     const slope = slopes(s.x, s.z, s.h).fwd;
     suspension(s, slope * fwd, F, dt); if (s.scrape) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 5 * s.scrape * dt);
     fwd -= F.gravity * F.hills * slope * dt;   // slower uphill, faster downhill
-    const top = s.inPit ? PIT_LIMIT : s.onTrack ? F.topSpeed : F.grassSpeed;
-    if (input.gas) fwd += F.accel * (1 - 0.3 * s.loose * (1 - F.awd)) * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
+    const limit = s.inPit ? PIT_LIMIT : s.onTrack ? Infinity : F.grassSpeed, d = BOX.drive, kmh = Math.max(0, fwd) * KMH;
+    s.shift = Math.max(0, s.shift - dt);
+    if (!BOX.manual) { const g = autoGear(d, s.gear, kmh); if (g > s.gear) s.shift = d.shift; s.gear = g; }
+    if (input.gas) {
+      let pull = fwd < 0 ? d.pull(0, 0) : d.pull(s.gear, kmh); if (s.shift > 0) pull = Math.min(pull, -0.4);                    // no push while the gears are changing
+      if (pull > 0) pull *= (1 - 0.3 * s.loose * (1 - F.awd)) * s.gas * (limit < 99 ? Math.max(0, 1 - (Math.max(0, fwd) / limit) ** 2) : 1);
+      fwd += pull * 3.6 / KMH * PACE * dt;
+    }
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
-    if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * dt);
-    if (fwd > top) fwd -= (fwd - top) * 2.2 * dt;           // running wide costs you speed
+    if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * (BOX.manual ? 0.55 + 0.9 * Math.min(1.3, d.rpm(s.gear, kmh) / d.redline) : 1) * dt);       // by hand, a low gear slows you more
+    if (BOX.manual && kmh > d.gears[s.gear]) fwd -= (fwd - d.gears[s.gear] / KMH) * 3 * dt;                                     // the engine holds the car back at the redline, even downhill
+    if (fwd > limit) fwd -= (fwd - limit) * 2.2 * dt;           // running wide costs you speed
     if (input.drift) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 7 * dt);
     // Steering. The keys ask for a turn; the tyres decide how much you get.
     // Turning at a given rate needs (speed x rate) of grip, so the faster you go, the less you can turn.
     // Braking and accelerating use the same grip, so what's left for turning shrinks (the "friction circle").
     const v = Math.abs(fwd), asked = F.turn * Math.min(1, v / 7) / (1 + Math.max(0, v - 8) / F.calm);
     const used = Math.min(0.95, Math.max(input.brake ? F.brakeShare * s.brake : 0, input.gas ? F.gasShare * s.gas : 0));
-    const tyres = F.cornering * (1 + F.downforce * (v / F.topSpeed) ** 2) * (s.onTrack ? 1 : 0.55) * Math.sqrt(1 - used * used);
+    const tyres = F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2) * (s.onTrack ? 1 : 0.55) * Math.sqrt(1 - used * used);
     const rate = Math.min(asked, tyres * (input.drift ? 1.8 : 1) / Math.max(v, 1));
 
     // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
-    const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * (v / F.topSpeed) ** 2)));
+    const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2)));
     const pushing = Math.max(F.power * s.gas * (1 - 0.45 * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
     const rear = 1 - F.weight * s.load;                                                // grip the back has left once the weight has moved forwards
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
