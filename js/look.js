@@ -139,7 +139,9 @@ class Glow extends UnrealBloomPass {
 export const QUALITY = ["Low", "Medium", "High"];
 export function buildPicture(renderer, scene, camera, light, lamps) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = LOOK.exposure;   // film-like colours: bright lights fade to white instead of clipping
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  // a smaller way to store each dot of the picture: half the memory and looks the same. Not every phone can do it, so ask first
+  const gl = renderer.getContext(), canDo = gl.getExtension("EXT_color_buffer_float") && (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES)?.[0] ?? 0) >= 4, small = canDo ? { format: THREE.RGBFormat, internalFormat: "R11F_G11F_B10F" } : {};
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, ...small, samples: 4 }));
   const glow = new Glow(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1), last = new OutputPass(), none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; glow.compositeMaterial.uniforms.bloomRadius.value = 0.55;
   last.uniforms.tGlow = { value: none }; last.material.fragmentShader = last.material.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse, tGlow;").replace("texture2D( tDiffuse, vUv );", "texture2D( tDiffuse, vUv ); vec4 glow = texture2D( tGlow, vUv ); gl_FragColor.rgb += glow.rgb * glow.a;");
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(last);
