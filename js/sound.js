@@ -61,9 +61,9 @@ export function makeSounds(ctx, choose = () => "new") {
   // Japanese cars had to have one until 1986: a little hammer hit two metal bars, one after the other, above about 105 km/h. Each bar rings with
   // overtones that don't line up, which is what makes it sound like metal. The notes and the timing are my best guess, as I found no measurements.
   const chimeOut = gain(0, out), BARS = [1047, 831], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
-  function strike(hz, t) { for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.32, 0.3], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
+  function strike(hz, t) { for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.5, 0.4], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
   function speedChime(kmh, close, gas) {
-    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.45 : 1) * (0.11 + 0.15 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
+    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.3 : 1) * (0.24 + 0.26 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
