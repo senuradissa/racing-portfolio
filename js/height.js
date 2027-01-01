@@ -9,19 +9,20 @@ export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) /
  * The land takes its height from the track around it: every slice of track "votes" for its own height,
  * and close ones count far more than distant ones. So it matches the road beside you, and blends smoothly in between.
  */
-const EVERY = 10, WINDOW = 90;
+const EVERY = 10, WINDOW = 90, X = Float64Array.from(pts, p => p.x), Y = Float64Array.from(pts, p => p.y), Z = Float64Array.from(pts, p => p.z);      // plain lists of numbers, because this runs millions of times while loading
+const COARSE = Int32Array.from({ length: N / EVERY }, (_, k) => k * EVERY), NEARBY = new Int32Array(N / EVERY + WINDOW * 2);
 function vote(x, z) {
   let sum = 0, votes = 0, near = Infinity, best = 0;
-  const count = (i, weight) => {
-    const p = pts[i], dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz, q = d2 + 4, w = weight / (q * q * q * q * q);      // multiplying is much faster than ** 5, and this runs millions of times
-    sum += w * p.y; votes += w; if (d2 < near) { near = d2; best = i; }
-  };
-  for (let i = 0; i < N; i += EVERY) count(i, EVERY);                 // quick look at every 10th slice
+  for (let k = 0; k < COARSE.length; k++) { const i = COARSE[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz; if (d2 < near) { near = d2; best = i; } }      // quick look at every 10th slice
+  let list = COARSE, n = COARSE.length, fine = n;
   if (near < 900) {                                                   // near the track: count every slice around here
-    const mid = best, skip = i => Math.min(Math.abs(i - mid), N - Math.abs(i - mid)) < WINDOW;
-    sum = votes = 0; near = Infinity;
-    for (let i = 0; i < N; i += EVERY) if (!skip(i)) count(i, EVERY);
-    for (let k = 1 - WINDOW; k < WINDOW; k++) count((mid + k + N) % N, 1);
+    const mid = best; list = NEARBY; n = 0; near = Infinity;
+    for (let i = 0; i < N; i += EVERY) { const gap = Math.abs(i - mid); if (gap >= WINDOW && N - gap >= WINDOW) list[n++] = i; } fine = n;
+    for (let k = 1 - WINDOW; k < WINDOW; k++) { const i = mid + k; list[n++] = i < 0 ? i + N : i >= N ? i - N : i; }
+  }
+  for (let k = 0; k < n; k++) {
+    const i = list[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz, q = d2 + 4, w = (k < fine ? EVERY : 1) / (q * q * q * q * q);      // close slices count far more. Multiplying is much faster than ** 5
+    sum += w * Y[i]; votes += w; if (d2 < near) near = d2;
   }
   return { y: sum / votes, dist: Math.sqrt(near) };
 }
