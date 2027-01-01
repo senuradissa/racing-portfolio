@@ -1,0 +1,35 @@
+// How the body sits over its wheels. It only changes what you see: the physics in car.js never looks at any of this.
+// Every car was measured to find out how far its body can move before a tyre would show through the bodywork.
+
+/*
+ * front, rear: [the most that corner can squash, how quickly the wheel tucks inwards as it does, the most it tucks, how much it leans in].  Metres, before the car is scaled up
+ * bottom: [how far the body drops, how far the tail dips] when the suspension runs out. That's the pose that puts the floor exactly on the road
+ */
+const STANCE = {
+  ae86: { front: [0.08, 1.5, 0.07, 1], rear: [0.115, 1.5, 0.05, 0], bottom: [0.065, 0.041] },
+  rx7: { front: [0.06, 2.5, 0.09, 0], rear: [0.11, 2.5, 0.05, 0], bottom: [0.08, 0.024] },
+  fc: { front: [0.08, 2.5, 0.09, 1], rear: [0.1, 1.5, 0.09, 0], bottom: [0.055, 0.009] },
+  sil80: { front: [0.09, 0.8, 0.03, 1], rear: [0.145, 0.8, 0.05, 1], bottom: [0.08, 0.046] },
+  gtr: { front: [0.09, 1.2, 0.07, 1], rear: [0.135, 1.2, 0.07, 1], bottom: [0.075, 0.049] },
+  kei: { front: [0.13, 0, 0, 0], rear: [0.18, 0, 0, 0], bottom: [0.115, 0.064] },
+  f1: { front: [0.075, 0, 0, 0], rear: [0.13, 0, 0, 0], bottom: [0.042, 0] },
+};
+const SQUASH = 0.012;                            // tyres flatten a little under a big hit
+const between = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = (a, b, v) => { const t = between((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/**
+ * Poses the body and wheels. squash and clearance come from the suspension: when squash passes clearance, the floor is on the road and the sparks start.
+ * dive = nose down, lean = left side up (radians), already smoothed. lift = extra drop from elsewhere, in metres.
+ */
+export function pose(id, model, squash, clearance, dive, lean, extra = 0) {
+  const c = STANCE[id], { body, wheels } = model, q = squash / clearance, used = q <= 0 ? 0 : 1 - (1 - Math.min(1, q)) ** 1.5, deep = ramp(0.45, 1, q);      // used: 0 = level, 1 = nothing left. It slows down towards the end, like a rubber stop
+  const drop = q < 0 ? 0.045 * Math.tanh(q * 1.3) : c.bottom[0] * used, calm = 1 - 0.85 * deep; let down = drop + extra, nose = dive * calm - c.bottom[1] * deep, roll = lean * calm;
+  // no corner may go past its limit. If one would, the whole pose is eased back, softly
+  let most = 0; for (const w of wheels) { w.home ??= w.pivot.position.clone(); const need = down + nose * w.home.z - roll * w.home.x, [limit] = w.front ? c.front : c.rear; most = Math.max(most, need / limit); }
+  if (most > 0.7) { const k = (0.7 + 0.3 * Math.tanh((most - 0.7) / 0.3)) / most, free = 1 - deep, scale = k * free + Math.min(1, 1 / most) * deep; down *= scale; nose *= scale; roll *= scale; }
+  body.position.y = -down - SQUASH * deep; body.rotation.x = nose; body.rotation.z = roll;
+  for (const w of wheels) {                     // real suspension pulls a wheel inwards as it's pushed up, which is what keeps the tyre behind the bodywork
+    const [, rate, max, camber] = w.front ? c.front : c.rear, squashed = Math.max(0, down + nose * w.home.z - roll * w.home.x), tuck = Math.min(max, squashed * rate), side = Math.sign(w.home.x);
+    w.pivot.rotation.order = "ZYX"; w.pivot.position.set(w.home.x - side * tuck, w.home.y - SQUASH * deep, w.home.z); w.pivot.rotation.z = side * tuck * camber;
+  }
+}

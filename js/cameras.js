@@ -30,12 +30,12 @@ export function buildCameras(camera) {
     next() { view = (view + 1) % VIEWS.length; snap = true; try { localStorage.setItem("camera", view); } catch {} return VIEWS[view]; },
     /** How wide the picture is for this camera, before speed is added. */
     get wide() { return [0, 5, 12, 0][view]; },
-    follow(s, car, id, dt, backwards, shake, rattle = 0) {
+    follow(s, car, id, dt, backwards, shake, rattle = 0, jolt = 0) {
       const mode = view + (backwards ? "b" : ""); if (mode !== was) { snap = true; was = mode; }
       const turn = backwards ? -1 : 1, speed = Math.abs(s.speed);
       if (view === 3) { a.set(s.x, s.y + 40, s.z + 30); b.set(s.x, s.y, s.z); }
       else if (view === 2) {                                                   // fixed to the car, so it tilts with the road
-        const [up, out] = NOSE[id]; car.updateMatrixWorld(); const k = car.scale.x; a.set(0, up / k, (backwards ? -out * 1.35 : out) / k).applyMatrix4(car.matrixWorld); b.set(0, (up - 0.5) / k, turn * 22 / k).applyMatrix4(car.matrixWorld); keepInside(a, s, -0.75, 0.55); camera.position.copy(a); camera.position.y += (Math.random() - 0.5) * (0.05 * shake + 0.085 * rattle); camera.lookAt(b); camera.rotateZ((Math.random() - 0.5) * 0.008 * rattle); pos.copy(a); look.copy(b); return;
+        const [up, out] = NOSE[id]; car.updateMatrixWorld(); const k = car.scale.x; a.set(0, up / k, (backwards ? -out * 1.35 : out) / k).applyMatrix4(car.matrixWorld); b.set(0, (up - 0.5) / k, turn * 22 / k).applyMatrix4(car.matrixWorld); keepInside(a, s, -0.75, 0.55); camera.position.copy(a); camera.position.y += (Math.random() - 0.5) * (0.05 * shake + 0.085 * rattle) - 0.15 * jolt; camera.lookAt(b); camera.rotateZ((Math.random() - 0.5) * 0.008 * rattle); pos.copy(a); look.copy(b); return;
       } else {
         const close = view === 1, dir = s.h + (close && speed > 5 ? 0.45 * s.angle : 0), fx = Math.sin(dir) * turn, fz = Math.cos(dir) * turn, back = close ? 6.8 + speed * 0.035 : 11.5 + speed * 0.07;      // the close one swings towards where you're sliding
         const ax = s.x + fx * 6, az = s.z + fz * 6; a.set(s.x - fx * back, 0, s.z - fz * back); a.y = Math.max(s.y + (close ? 2.9 : 5.8), groundHeight(a.x, a.z) + (close ? 1.9 : 3.5)); b.set(ax, s.y + (close ? 1.5 : 1.4) + (groundHeight(ax, az) - groundHeight(s.x, s.z)) * 0.7, az); keepInside(a, s, close ? -0.5 : 0, close ? 1.5 : 3);
@@ -43,7 +43,7 @@ export function buildCameras(camera) {
       if (snap || pos.distanceTo(a) > 60) { pos.copy(a); look.copy(b); lastA.copy(a); lastB.copy(b); snap = false; }
       const close = view === 1; chase(pos, lastA, a, close ? 9 : 5.5, dt); chase(look, lastB, b, close ? 14 : 9, dt); if (dt > 0) { lastA.copy(a); lastB.copy(b); }
       trail(eye, pos, a, view === 3 ? 99 : close ? 2.5 : 4); trail(aimAt, look, b, view === 3 ? 99 : close ? 2 : 3); if (view < 2) keepInside(eye, s, view === 1 ? -0.4 : 0.2, view === 1 ? 1.3 : 2.5);
-      camera.position.copy(eye); camera.position.y += (Math.random() - 0.5) * (0.16 * shake + (view === 1 ? 0.045 : 0.03) * rattle); camera.lookAt(aimAt);
+      camera.position.copy(eye); camera.position.y += (Math.random() - 0.5) * (0.16 * shake + (view === 1 ? 0.045 : 0.03) * rattle) - (view === 1 ? 0.09 : 0.06) * jolt; camera.lookAt(aimAt);
     },
   };
 }

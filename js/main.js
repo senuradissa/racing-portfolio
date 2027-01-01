@@ -11,6 +11,7 @@ import { buildGauge } from "./gauges.js";
 import { VIEWS, buildCameras, placeTvCameras, filmFrom, poseAt } from "./cameras.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
+import { pose } from "./stance.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
@@ -233,7 +234,9 @@ function autopilot() {
 
 // ---------- kerbs ----------
 // Each side of the car has its own count of how far it has rolled along a kerb. Every time it passes another ridge there's one thump.
-const RIDGE = 1.25, rolled = { 1: 0, [-1]: 0 }, KERB_FEEL = { f1: 1.5, kei: 0.5 }, calm = matchMedia("(prefers-reduced-motion: reduce)"); let rattle = 0;
+const RIDGE = 1.25, rolled = { 1: 0, [-1]: 0 }, KERB_FEEL = { f1: 1.5, kei: 0.5 }, calm = matchMedia("(prefers-reduced-motion: reduce)"); let rattle = 0, grounded = false, hitAt = -9, hitHard = 0;
+/** The knock the camera gets when the car bottoms out: down, then back up, gone in a third of a second. */
+const jolt = () => { const t = clock - DT + left - hitAt; return t < 0 || t > 0.5 || calm.matches ? 0 : hitHard * Math.exp(-9 * t) * Math.sin(24 * t); };
 /** Is this spot on a painted kerb? */
 function onKerb(x, z) { const n = nearest(x, z), p = pts[n.i], out = (x - p.x) * p.tz - (z - p.z) * p.tx, side = Math.sign(out); return Math.abs(out) > HALF && Math.abs(out) < HALF + 1.35 && kerbAt(n.i, side); }
 function updateKerbs() {
@@ -266,6 +269,7 @@ function shown() {
 function tick() {
   if (moved()) cams.snap(); remember(); clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
+  if (s.scrape > 0 && !grounded && !s.air && Math.abs(s.speed) > 5 && clock - hitAt > 0.3) { const hard = THREE.MathUtils.clamp((s.squashV - 0.05) / 0.3, 0.2, 1); hitAt = clock; hitHard = hard; sound.play("bottom", carId, hard); pad.rumble(0.35 + 0.65 * hard, 0.3 + 0.4 * hard, 120); } grounded = s.scrape > 0;      // the floor has just met the road
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
   if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
@@ -290,7 +294,7 @@ function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
 function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) endTour(); }
 const camLook = new THREE.Vector3(), cams = buildCameras(camera);
-function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake, calm.matches ? 0 : rattle); }
+function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake, calm.matches ? 0 : rattle, jolt()); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null;
@@ -308,16 +312,15 @@ function playReplay(dt) {
 }
 // any key or tap ends it, except the very press that started it (t is still 0 then)
 for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
+let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0, lean = 0, dive = 0;
 function draw(dt) {
-  const { car, body, wheels, tail } = model, s = shown(), ease = k => 1 - (1 - k) ** (dt * 60);            // ease: the same softness at any frame rate
+  const { car, wheels, tail } = model, s = shown(), ease = k => 1 - (1 - k) ** (dt * 60);            // ease: the same softness at any frame rate
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
-  body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), ease(0.15));
+  lean = THREE.MathUtils.lerp(lean, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), ease(0.15));
   const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
   car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), ease(0.25)); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), ease(0.25));
-  body.position.y = -THREE.MathUtils.clamp(s.squash * 1.6, -0.12, 0.24);                         // the body sinks and rises on its springs
   const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
-  body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, ease(0.12));                // nose dips under braking, lifts under power
+  dive = THREE.MathUtils.lerp(dive, -push * 0.0022, ease(0.12)); pose(carId, model, s.squash, CARS[carId].feel.clearance, dive, lean);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
   tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); under.visible = !s.air;

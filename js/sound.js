@@ -87,6 +87,11 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
     },
     /** A tyre crossing one ridge of a kerb. side: 1 = left. hard: 0-1, from the speed. */
     kerb(car, side, hard) { const [hz, length, knock, slap, slapHz] = KERB[car] ?? ROAD_CAR, k = 0.45 + 0.55 * hard, vary = 0.94 + Math.random() * 0.12; thump({ hz: hz * vary, length, loud: knock * k, slap: slap * k, slapHz: slapHz * vary, pan: -side * 0.55 }); },
+    /** The floor hitting the road. hard: 0-1. A deep knock, a slap, and a smaller echo as the body bounces back. */
+    bottom(car, hard) {
+      const [hz, length, slap, slapHz] = { f1: [82, 0.14, 0.5, 2100], kei: [50, 0.3, 0.16, 520] }[car] ?? [60, 0.22, 0.3, 850], k = 0.35 + 0.65 * hard;
+      thump({ hz, fall: 0.5, length, loud: 0.85 * k, slap: slap * k, slapHz }); thump({ hz: hz * 1.5, fall: 0.6, length: length * 0.5, loud: 0.22 * k, slap: slap * 0.4 * k, slapHz: slapHz * 0.8, at: length * 0.75 });
+    },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(out.gain, v * VOLUME, 0.05); },
