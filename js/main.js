@@ -340,10 +340,13 @@ const camLook = new THREE.Vector3(), free = buildFreeLook(() => !tour && !replay
 function moveCamera(dt, s) { free.update(dt, pad.stick, Math.abs(s.speed) > 1.5); if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, settings.shake ? shake : 0, calm.matches || !settings.shake ? 0 : rattle, settings.shake ? jolt() : 0, calm.matches || !settings.shake || carId !== "f1" ? 0 : bounce.at(Math.min(1, left / DT))); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
-let replay = null, tvShots = null;
+let replay = null, tvShots = null; const tvWork = placeTvCameras(world.trees);
+/** Work out the replay's cameras in spare moments, so the first replay starts without a pause. enough = when to stop for now. */
+function planTv(enough) { while (!tvShots && !enough()) { const step = tvWork.next(); if (step.done) tvShots = step.value; } }
+const spare = window.requestIdleCallback ?? (f => setTimeout(() => f({ timeRemaining: () => 4 }), 60)), planLater = () => spare(time => { planTv(() => time.timeRemaining() < 3); if (!tvShots) planLater(); });
 function startReplay() {
   if (replay || tour || paused()) return; if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
-  letGo(); tvShots ??= placeTvCameras(world.trees); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
+  letGo(); planTv(() => false); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
 }
 function endReplay() { if (!replay) return; Object.assign(s, replay.saved); replay = null; drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
 /** Move the car along the recorded lap. The real car's position is put back afterwards. */
@@ -425,7 +428,7 @@ function frame(now) {
   if (replay && !paused()) playReplay(dt);
   if (!paused() && !replay) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
   if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
-  draw(paused() ? 0 : dt);
+  draw(paused() ? 0 : dt); picture.rehearse();
   requestAnimationFrame(frame);
 }
 
@@ -443,4 +446,4 @@ drawOnce(scene);
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 // laps from before the cars had realistic speeds can't be compared with new ones, so they're kept aside and best times start fresh
 try { if (!localStorage.getItem("speeds-2")) { localStorage.setItem("speeds-2", "1"); if (Object.keys(CARS).some(id => localStorage.getItem("spa-best-" + id))) setTimeout(() => say("The cars now have realistic speeds, so best laps start fresh", 5000), 2500); } } catch {}
-prev = performance.now(); draw(0.016); requestAnimationFrame(frame);
+prev = performance.now(); draw(0.016); requestAnimationFrame(frame); setTimeout(planLater, 3000);

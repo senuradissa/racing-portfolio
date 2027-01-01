@@ -145,6 +145,7 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
   const glow = new Glow(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1), last = new OutputPass(), none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; glow.compositeMaterial.uniforms.bloomRadius.value = 0.55;
   last.uniforms.tGlow = { value: none }; last.material.fragmentShader = last.material.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse, tGlow;").replace("texture2D( tDiffuse, vUv );", "texture2D( tDiffuse, vUv ); vec4 glow = texture2D( tGlow, vUv ); gl_FragColor.rgb += glow.rgb * glow.a;");
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(last);
+  let unseen = null; const hidden = new THREE.PerspectiveCamera();
   const nothing = new THREE.Object3D(), settle = () => renderer.compile(nothing, camera, scene), waiting = () => renderer.info.programs.filter(p => !p.isReady()).length;      // three.js draws shadows before it counts the lights, so tell it about a change straight away
   return {
     composer, level: 1, wanted: 1,           // starts on Medium
@@ -165,6 +166,13 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
       const ratio = level === 2 ? Math.min(devicePixelRatio, 2) : fine * (level === 1 ? 0.85 : 0.7);
       renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight);
       if (level < 2) glow.setSize(innerWidth * ratio / 2, innerHeight * ratio / 2);              // it's blurry anyway, so a smaller glow looks the same
+    },
+    /** Graphics cards put off the last bit of work until something is first drawn, which made a hitch at the first spark or the first look at a landmark. So draw everything once, very small and out of sight, a few things after each picture. */
+    rehearse() {
+      if (!unseen) { const LAYER = 9; unseen = []; scene.traverse(o => { if (o.isLight) o.layers.enable(LAYER); else if (o.material) unseen.push(o); }); hidden.copy(camera); hidden.layers.set(LAYER); } if (!unseen.length) return;
+      const few = unseen.splice(0, 3), back = []; for (const o of few) { back.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; o.layers.enable(9); for (let p = o; p; p = p.parent) { if (p !== o) back.push([p, p.visible, p.frustumCulled]); p.visible = true; } }
+      const tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...small, samples: composer.readBuffer.samples }), shadows = renderer.shadowMap; shadows.autoUpdate = false; renderer.setRenderTarget(tiny); renderer.render(scene, hidden); renderer.setRenderTarget(null); shadows.autoUpdate = true; tiny.dispose();
+      for (const o of few) o.layers.disable(9); for (const [o, visible, culled] of back.reverse()) { o.visible = visible; o.frustumCulled = culled; }
     },
     draw() { composer.render(); },
   };

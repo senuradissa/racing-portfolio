@@ -62,16 +62,16 @@ const SHOTS = 17;
 function blocked(from, to, near) {
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, flat = dx * dx + dz * dz; for (const t of near) { const k = Math.max(0, Math.min(1, ((t.x - from.x) * dx + (t.z - from.z) * dz) / flat)), px = from.x + dx * k - t.x, pz = from.z + dz * k - t.z, y = from.y + dy * k - t.y; if (y < t.tall && px * px + pz * pz < t.r * t.r) return true; } return false;
 }
-/** Picks a good spot for each stretch of track: just behind the barrier, up on a mast, with a clear view of the road. Worked out once, the first time. */
-export function placeTvCameras(trees) {
+/** Picks a good spot for each stretch of track: just behind the barrier, up on a mast, with a clear view of the road. Takes 0.4 s in total, so it stops for breath at every yield and can be spread over many pictures. */
+export function* placeTvCameras(trees) {
   const solid = [...trees.map(t => ({ x: t.x, y: t.y, z: t.z, r: 2.35 * t.s + 0.5, tall: 9.4 * t.s })), ...PLACES.filter(p => p.garage === undefined).map(p => ({ x: p.x, y: groundHeight(p.x, p.z), z: p.z, r: 11, tall: 20 }))], shots = []; let lastSide = 1;
   for (let n = 0; n < SHOTS; n++) {
     const from = Math.round(n * N / SHOTS), to = Math.round((n + 1) * N / SHOTS), watch = []; for (let i = from; i <= to; i += 12) { const p = pts[i % N]; watch.push({ x: p.x, y: p.y + 1, z: p.z }); } let best = null;
-    for (const at of [0.35, 0.5, 0.65, 0.8]) for (const side of [1, -1]) for (const out of [0.9, 2]) for (const up of [3.6, 5.6, 8]) {
+    for (const at of [0.35, 0.5, 0.65, 0.8]) for (const side of [1, -1]) for (const out of [0.9, 2]) { yield; for (const up of [3.6, 5.6, 8]) {
       const i = Math.round(from + (to - from) * at) % N, p = pts[i], o = side * (wallAt(i, side) + out), x = p.x + p.tz * o, z = p.z - p.tx * o, y = Math.max(groundHeight(x, z), p.y) + up;
       if (nearest(x, z).dist < wallAt(i, side) + out - 0.3 || pitGap(x, z) < 2 || standAt(x, z, 1)) continue; const near = solid.filter(t => Math.hypot(t.x - x, t.z - z) < 130); if (near.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 0.4 && y - t.y < t.tall)) continue;
       const eye = { x, y, z }, seen = watch.filter(w => !blocked(eye, w, near)).length / watch.length, score = seen * 10 + (side !== lastSide ? 0.5 : 0) - Math.abs(up - 5) * 0.06; if (!best || score > best.score) best = { ...eye, side, score, seen, from, to };
-    }
+    } }
     if (best) { lastSide = best.side; shots.push(best); }
   }
   return shots;
