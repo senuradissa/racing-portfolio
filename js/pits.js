@@ -30,6 +30,7 @@ function board(w, h, draw) {
 const words = (text, back, ink) => (g, w, h) => { g.fillStyle = back; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.font = `800 ${h * 0.62}px "Segoe UI", system-ui, sans-serif`; g.fillText(text, w / 2, h * 0.54, w * 0.9); };
 
 export function buildPits(scene) {
+  const still = [];                          // groups that main.js can hide when they're far away
   const clear = r => p => outsideTrack(p.x - p.tz * r(p), p.z + p.tx * r(p)) > 0, onRoad = p => { let m = Infinity; for (const q of pts) m = Math.min(m, (q.x - p.x) ** 2 + (q.z - p.z) ** 2); return m < (HALF - LANE) ** 2; };
   scene.add(strip(() => -LANE, p => p.right, 0.045, "#5a5f6b", SURFACE.road, p => !onRoad(p)));
   scene.add(strip(p => p.right, p => p.right + 1.6, 0.02, GRASS, SURFACE.grass, clear(p => p.right + 1)), strip(() => -LANE - 1.6, () => -LANE, 0.02, GRASS, SURFACE.grass, clear(() => -LANE - 1)));
@@ -62,7 +63,7 @@ export function buildPits(scene) {
   for (const x of [-1.9, 1.9]) block(0.1, 1.4, 0.12, x, 6.3, -1.62, dark, upstairs);
   const lines = [], spills = [], lineMat = new THREE.MeshLambertMaterial({ vertexColors: true }), spillMat = new THREE.MeshBasicMaterial({ map: glow, color: "#5b6478", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
   frames.forEach((f, n) => {
-    const g = new THREE.Group(); g.position.copy(f.position); g.rotation.copy(f.rotation); scene.add(g);
+    const g = new THREE.Group(); g.position.copy(f.position); g.rotation.copy(f.rotation); scene.add(g); still.push(g);
     if (n !== MINE) { const s = board(1.1, 0.8, words(String(n + 1), "#14161c", "#f4efe6")); s.position.set(0, 4.4, 1.2); g.add(s); }
     // the box painted on the ground
     const c = paint.set(TEAM[n]); for (const [w, d, x, z] of [[0.14, 5.6, -W / 2 + 0.5, 3.4], [0.14, 5.6, W / 2 - 0.5, 3.4], [W - 1, 0.14, 0, 6.2]]) { const q = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.08, z).applyMatrix4(f.matrix).toNonIndexed(); q.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat(), 3)); lines.push(new THREE.Mesh(q, lineMat)); }
@@ -72,7 +73,7 @@ export function buildPits(scene) {
 
   // the pit wall, with two team desks (none by your garage, or it blocks the camera), and signs on the way in
   for (const n of [1, 5]) {
-    const p = garageAt(n), g = new THREE.Group(), x = p.x + p.tz * 5, z = p.z - p.tx * 5; g.position.set(x, land(x, z).y, z); g.rotation.y = Math.atan2(p.tz, -p.tx); scene.add(g);
+    const p = garageAt(n), g = new THREE.Group(), x = p.x + p.tz * 5, z = p.z - p.tx * 5; g.position.set(x, land(x, z).y, z); g.rotation.y = Math.atan2(p.tz, -p.tx); scene.add(g); still.push(g);
     const add = (w, h, d, y, zz, mat) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(0, y, zz); b.castShadow = true; g.add(b); };
     add(4.4, 1.2, 1.1, 0.6, 0, dark); add(4.6, 0.12, 1.7, 2.9, 0, new THREE.MeshLambertMaterial({ color: TEAM[n] })); for (const s of [-2.1, 2.1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.1), dark); b.position.set(s, 1.5, 0); g.add(b); }
     const screens = board(3.8, 0.7, (q, w, h) => { q.fillStyle = "#0c0e14"; q.fillRect(0, 0, w, h); ["#3ec4bc", "#ffd166", "#b26bff", "#e1263c"].forEach((k, i) => { q.fillStyle = k; for (let r = 0; r < 5; r++) q.fillRect(w * i / 4 + 12, 14 + r * 21, 40 + (i * 37 + r * 53) % 90, 9); }); }); screens.position.set(0, 1.75, 0.3); g.add(screens);
@@ -80,6 +81,6 @@ export function buildPits(scene) {
   const sign = (j, right, w, h, y, draw) => { const p = pit[j], x = p.x - p.tz * right, z = p.z + p.tx * right, s = board(w, h, draw); s.position.set(x, land(x, z).y + y, z); s.rotation.y = Math.atan2(-p.tx, -p.tz); scene.add(s); const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, y + 0.5, 0.14), dark); post.position.set(x + p.tx * 0.12, s.position.y - y / 2, z + p.tz * 0.12); scene.add(post); };
   const limit = (g, w, h) => { g.fillStyle = "#14161c"; g.fillRect(0, 0, w, h); g.beginPath(); g.arc(w / 2, h / 2, h * 0.42, 0, 7); g.fillStyle = "#f4efe6"; g.fill(); g.lineWidth = h * 0.12; g.strokeStyle = "#e1263c"; g.stroke(); g.fillStyle = "#14161c"; g.font = `800 ${h * 0.42}px "Segoe UI", sans-serif`; g.fillText("80", w / 2, h * 0.53); };
   sign(18, LANE + 1, 3.4, 1.3, 3, words("PIT", "#1f6b3c", "#f4efe6")); sign(36, LANE + 1.2, 1.7, 1.7, 2.8, limit);
-  return { frame: frames[MINE], bays: BAYS.map(n => frames[n]) };
+  return { still, frame: frames[MINE], bays: BAYS.map(n => frames[n]) };
 }
 const glow = softDot([[0, 0.9], [0.5, 0.4], [1, 0]]);

@@ -10,7 +10,7 @@ import { buildLamps } from "./lamps.js";
 import { pit, pitGap } from "./pitlane.js";
 import { buildPits } from "./pits.js";
 import { buildTrackside, standAt, campAt } from "./trackside.js";
-import { joinMeshes } from "./build.js";
+import { joinMeshes, joinStill } from "./build.js";
 import { groundShade, layKerbs, layRoad, treeKinds, treeKind, treeColour, verge } from "./scenery.js";
 import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
 
@@ -122,7 +122,7 @@ export function buildWorld(scene, sky, started = () => {}) {
     const made = p.id === "hub" ? homeHub(g, live) : p.id === "fpga" ? fpgaBoard(g, live, (live.game = pixels(160, 100)).texture) : p.id === "f1" ? timingTower(g, live, (live.tower = screen(256, 768)).texture) : p.id === "jarvis" ? smartSpeaker(g, live) : p.id === "touge" ? tougePsp(g, live) : null;
     if (made) { label.position.set(...made.label); if (made.round) solids.push({ x: p.x, z: p.z, r: made.round }); else solid(...(made.solid || [6.4, 5.6])); }
     if (p.id === "pspi") {
-      const { pspi, screen: s } = buildPspi(); pspi.scale.setScalar(0.118); pspi.position.y = 5.9; g.add(pspi); live.pspi = s; live.turntable = pspi;
+      const { pspi, screen: s } = buildPspi(); joinStill(pspi); pspi.scale.setScalar(0.118); pspi.position.y = 5.9; g.add(pspi); live.pspi = s; live.turntable = pspi;
       const drum = (r0, r1, h, y, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 32), m); c.position.y = y; c.castShadow = c.receiveShadow = true; g.add(c); };
       drum(4.6, 5, 0.7, 0.35, dark); drum(3.6, 3.6, 0.2, 0.8, mat(p.color)); drum(1.6, 2.2, 0.8, 1.3, dark);   // the stand
       label.position.set(0, 11.7, 0); solids.push({ x: p.x, z: p.z, r: 10 });   // a circle, so it never swings into the car
@@ -135,7 +135,7 @@ export function buildWorld(scene, sky, started = () => {}) {
     }
   }
 
-  started(); live.pits = buildPits(scene); started(); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live); started();
+  started(); live.pits = buildPits(scene); live.still = [...live.pits.still, start]; started(); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live); started();
 
   // trees
   const spots = [];

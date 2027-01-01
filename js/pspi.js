@@ -59,11 +59,12 @@ function frontPrint() {
 }
 
 /** A small picture for the top of a button. */
+let sheet = null;                            // every label shares one big picture, so the graphics card can draw them all in one go
 function cap(draw, w, h, px = 128) {
-  const c = document.createElement("canvas"); c.width = px * w / h; c.height = px; const g = c.getContext("2d");
-  g.strokeStyle = g.fillStyle = "#f0f0f3"; g.lineWidth = 8; g.lineJoin = "round"; g.textAlign = "center"; g.textBaseline = "middle"; g.translate(c.width / 2, px / 2); draw(g);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  const W = Math.ceil(px * w / h), GAP = 8; if (!sheet) { const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1024; const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; sheet = { canvas, g: canvas.getContext("2d"), x: GAP, y: GAP, tall: 0, material: new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }) }; }
+  const { canvas: { width: S }, g } = sheet; if (sheet.x + W + GAP > S) { sheet.x = GAP; sheet.y += sheet.tall + GAP; sheet.tall = 0; } const { x, y } = sheet; sheet.x += W + GAP; sheet.tall = Math.max(sheet.tall, px);
+  g.save(); g.beginPath(); g.rect(x, y, W, px); g.clip(); g.strokeStyle = g.fillStyle = "#f0f0f3"; g.lineWidth = 8; g.lineJoin = "round"; g.textAlign = "center"; g.textBaseline = "middle"; g.translate(x + px * w / h / 2, y + px / 2); draw(g); g.restore();
+  const shape = new THREE.PlaneGeometry(w, h), uv = shape.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * px * w / h) / S, 1 - (y + (1 - uv.getY(i)) * px) / S); if (y + px > S) console.warn("The PSPi label sheet is full"); return new THREE.Mesh(shape, sheet.material);
 }
 
 /**

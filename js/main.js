@@ -17,7 +17,7 @@ import { STOPS, buildGuide } from "./guide.js";
 import { buildFreeLook } from "./freelook.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
-import { changesOften } from "./build.js";
+import { changesOften, drawOnce, joinStill } from "./build.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp, softDot } from "./look.js";
 
 const $ = id => document.getElementById(id);
@@ -45,7 +45,7 @@ function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = 
 const bounce = buildBounce();                                  // the F1 car's porpoising
 function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.popups.lens.color); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
-  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= CARS[k].build().car; const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
+  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
 function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
@@ -381,6 +381,8 @@ function draw(dt) {
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
   beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
+  for (const q of world.still) q.visible = Math.hypot(q.position.x - camera.position.x, q.position.z - camera.position.z) < LOOK.fogFar + 12;
+  for (const k in parked) parked[k].visible = Math.hypot(parked[k].position.x - camera.position.x, parked[k].position.z - camera.position.z) < 260;
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt, s); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
@@ -436,6 +438,7 @@ if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({
 if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
 { let seen = false; try { seen = sessionStorage.getItem("toured") === "1"; sessionStorage.setItem("toured", "1"); } catch {} if (query.has("tour") || (!query.size && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
+drawOnce(scene);
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 // laps from before the cars had realistic speeds can't be compared with new ones, so they're kept aside and best times start fresh
