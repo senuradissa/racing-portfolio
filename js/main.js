@@ -186,8 +186,19 @@ function tick() {
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
 }
+// ---------- opening flight: over La Source, past the pits, and down behind the car. Any key, tap or click skips it ----------
+let tour = null;
+function startTour() {
+  const V = (...p) => new THREE.Vector3(...p), fx = Math.sin(s.h), fz = Math.cos(s.h), chase = V(s.x - fx * 11.5, s.y + 5.8, s.z - fz * 11.5), look = V(s.x + fx * 6, s.y + 1.4, s.z + fz * 6);
+  tour = { t: 0, long: 8.5, path: new THREE.CatmullRomCurve3([V(-352, 62, 205), V(-318, 42, 162), V(-276, 31, 138), V(-236, 27, 117), V(s.x - fx * 30, s.y + 15, s.z - fz * 30), chase], false, "centripetal"), aim: new THREE.CatmullRomCurve3([V(-262, 24, 95), V(-256, 24, 90), V(-250, 23, 88), V(-228, 21, 93), V(s.x, s.y + 2, s.z), look], false, "centripetal") };
+  document.body.classList.add("touring"); $("intro").hidden = false; $("intro").querySelector("small").textContent = touchy ? "Tap to start" : "Press any key to start";
+}
+function endTour() { if (!tour) return; tour = null; snapCam = true; document.body.classList.remove("touring"); $("intro").style.opacity = 0; setTimeout(() => { $("intro").hidden = true; }, 500); }
+addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
+function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) { camPos.copy(camera.position); endTour(); snapCam = false; } }
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(); let snapCam = true;
 function moveCamera(dt) {
+  if (tour) return flyTour(dt);
   const fx = Math.sin(s.h), fz = Math.cos(s.h);
   if (overhead) { a.set(s.x, s.y + 40, s.z + 30); b.set(s.x, s.y, s.z); }
   else { const back = 11.5 + Math.abs(s.speed) * 0.07; const cx = s.x - fx * back, cz = s.z - fz * back, ax = s.x + fx * 6, az = s.z + fz * 6;
@@ -233,7 +244,7 @@ function draw(dt) {
   picture.draw();
 }
 function updateUi() {
-  if (!query.has("demo")) updateTips();
+  if (!query.has("demo") && !tour) updateTips();
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
@@ -268,6 +279,8 @@ if (query.has("top")) overhead = true;
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("open")) { tick(); openPlace(place); }
+// once per visit, and not for anyone who has asked their computer for less movement
+{ let seen = false; try { seen = sessionStorage.getItem("toured") === "1"; sessionStorage.setItem("toured", "1"); } catch {} if (query.has("tour") || (!query.size && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.renderTarget1); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 prev = performance.now(); draw(0.016); requestAnimationFrame(frame);
