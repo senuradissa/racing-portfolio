@@ -5,7 +5,7 @@ const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9
 
 /** actions: what each button does, by name. Returns {drive, read(), rumble(), connected}. */
 export function buildPad(actions) {
-  const drive = { gas: 0, brake: 0, left: 0, right: 0, drift: 0, look: 0 }; let before = [], connected = false, buzzed = 0, device = null;
+  const drive = { gas: 0, brake: 0, left: 0, right: 0, drift: 0, look: 0 }; let before = [], muted = [], connected = false, buzzed = 0, device = null;
   const rest = () => { for (const k in drive) drive[k] = 0; };
   return {
     drive, get connected() { return connected; }, get kind() { return /playstation|dualsense|dualshock|054c/i.test(device?.id || "") ? "ps" : "xbox"; },
@@ -13,8 +13,9 @@ export function buildPad(actions) {
       device = null; for (const p of navigator.getGamepads?.() || []) if (p && p.connected && p.mapping === "standard") { device = p; break; }
       if (!device) { if (connected) { connected = false; rest(); before = []; actions.change?.(false); } return; }
       if (!connected) { connected = true; before = device.buttons.map(b => b.pressed); actions.change?.(true); }
-      const down = n => device.buttons[n]?.pressed || false, value = n => { const v = device.buttons[n]?.value || 0; return v > 0.04 ? v : 0; }, steer = down(B.left) ? -1 : down(B.right) ? 1 : curve(device.axes[0] || 0);
-      if (actions.menuOpen()) rest(); else Object.assign(drive, { gas: value(B.rt), brake: value(B.lt), left: Math.max(0, -steer), right: Math.max(0, steer), drift: down(B.a) ? 1 : 0, look: down(B.rs) ? 1 : 0 });
+      const down = n => device.buttons[n]?.pressed || false, value = n => { const v = device.buttons[n]?.value || 0; return v > 0.04 ? v : 0; }, held = n => down(n) && !muted[n], steer = held(B.left) ? -1 : held(B.right) ? 1 : curve(device.axes[0] || 0);
+      const inMenu = actions.menuOpen(); muted = device.buttons.map((b, n) => b.pressed && (inMenu || muted[n] || false));      // a button pressed in a menu does nothing to the car until you let go of it
+      if (inMenu) rest(); else Object.assign(drive, { gas: value(B.rt), brake: value(B.lt), left: Math.max(0, -steer), right: Math.max(0, steer), drift: held(B.a) ? 1 : 0, look: down(B.rs) ? 1 : 0 });
       for (const [name, n] of Object.entries(B)) if (down(n) && !before[n]) actions.press(name); else if (!down(n) && before[n]) actions.release?.(name);
       before = device.buttons.map(b => b.pressed);
     },

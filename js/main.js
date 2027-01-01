@@ -13,6 +13,7 @@ import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { buildBounce, pose } from "./stance.js";
 import { buildSettings, change, settings } from "./settings.js";
+import { STOPS, buildGuide } from "./guide.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
@@ -127,6 +128,7 @@ $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("pane
 // ---------- jump menu ----------
 /** Put the car in front of a project. The lap doesn't count, because you skipped part of it. */
 function jumpTo(p) {
+  endGuide();
   Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
   Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
   Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); cams.snap();
@@ -159,7 +161,7 @@ const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", K
 addEventListener("keydown", e => {
   if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (KEYS[e.code]) { if (e.code === "Space" && document.activeElement?.matches("a,button")) document.activeElement.blur(); input[KEYS[e.code]] = 1; e.preventDefault(); return; }
-  if (e.repeat) return;
+  if (e.repeat) return; if (guide.on && ["KeyR", "KeyF", "KeyQ", "KeyT"].includes(e.code)) endGuide("You're driving"); if (guide.on && e.code === "Escape") return endGuide("You're driving");
   if (e.code === "KeyE") { if (BOX.manual && !(place && Math.abs(s.speed) < 1.5)) changeGear(1); else openPlace(place); e.preventDefault(); }
   if (e.code === "KeyQ" && BOX.manual) changeGear(-1);
   if (e.code === "KeyX") useGearbox(!BOX.manual, true);
@@ -207,6 +209,20 @@ function showGear() {
 }
 for (const b of document.querySelectorAll("#touch [data-shift]")) b.addEventListener("pointerdown", e => { e.preventDefault(); changeGear(+b.dataset.shift); });
 
+// ---------- show me around ----------
+const GUIDE_BUTTONS = [["Previous", () => { closePanel(); guide.previous(); }], ["Next", () => { closePanel(); if (!guide.next()) endGuide("That's everything. It's all yours"); }], ["Stop the tour", () => { closePanel(); endGuide("You're driving"); }]], closePanel = () => { if ($("panel").open) $("panel").close(); };
+const guide = buildGuide({ cornering: () => FEEL.cornering, brakes: () => FEEL.brake, place: i => { startAt(i); }, arrive: p => { openPlace(p); $("p-guide").querySelectorAll("button")[1].focus(); }, show: g => {
+  document.body.classList.toggle("guided", g.on); $("guide").hidden = $("p-guide").hidden = !g.on; if (!g.on) return; const p = STOPS[g.at], last = g.at === STOPS.length - 1;
+  $("guide").querySelector("b").textContent = p.title; $("guide").querySelector("span").textContent = `${g.state === "stopped" ? "Stopped at" : "Next stop"} · ${g.at + 1} of ${STOPS.length}`; for (const box of [$("guide"), $("p-guide")]) { const [back, on] = box.querySelectorAll("button"); back.disabled = g.at === 0; on.textContent = last && g.state === "stopped" ? "Finish" : "Next"; on.disabled = last && g.state !== "stopped"; }
+} });
+for (const box of [$("guide"), $("p-guide")]) box.append(...GUIDE_BUTTONS.map(([text, go]) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick: e => { go(); e.currentTarget?.blur?.(); } })));
+/** Puts the car on the track with the clock stopped. Nothing that happens on the tour counts as a lap or a drift. */
+function startAt(i) { placeOnTrack(s, i); noLap(); cams.snap(); }
+function noLap() { Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""]; Object.assign(drift, newDrift()); }
+function startGuide() { if (tour) endTour(); if (replay) endReplay(); for (const id of ["menu", "settings", "panel"]) if ($(id).open) $(id).close(); letGo(); locked = false; race = null; $("lights").hidden = true; setLights(0); guide.manual = BOX.manual; BOX.manual = false; $("shifter").hidden = true; guide.start(); say(touchy ? "Sit back. Touch the controls to take over" : "Sit back. Press any driving key to take over", 3200); }
+function endGuide(text) { if (!guide.on) return; guide.stop(); noLap(); if (guide.manual) { BOX.manual = true; $("shifter").hidden = false; } fitGear(s); if (text) say(text, 2200); }
+$("menu-guide").onclick = startGuide; $("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
+
 // ---------- settings ----------
 const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => settings[name] ? 0 : 1, set: i => change(name, i === 0) });
 const settingsBox = buildSettings($("settings"), [
@@ -230,7 +246,7 @@ const pad = buildPad({
   press(b) {
     if (replay) return endReplay(); if (tour) return endTour(); sound.wake(); const box = openDialog();
     if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) { const at = document.activeElement; if (d[0] && at?.type === "range") { at.value = +at.value + d[0] * 10; at.dispatchEvent(new Event("input")); } else moveFocus(...d); } else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
-    if (BOX.manual && (b === "lb" || b === "rb")) return changeGear(b === "rb" ? 1 : -1); if (b === "x") return openPlace(place);
+    if (guide.on && b === "b") return endGuide("You're driving"); if (BOX.manual && (b === "lb" || b === "rb")) return changeGear(b === "rb" ? 1 : -1); if (b === "x") return openPlace(place);
     const code = { y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH", up: "KeyT" }[b]; if (code) press(code);
   },
 });
@@ -290,6 +306,7 @@ function shown() {
 }
 function tick() {
   if (moved()) cams.snap(); remember(); clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
+  if (guide.on) { if (drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.2 || drive.right > 0.2 || drive.drift) endGuide("You're driving"); else Object.assign(drive, guide.steer(s, DT)); }
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
   if (s.scrape > 0 && !grounded && !s.air && Math.abs(s.speed) > 5 && clock - hitAt > 0.3) { const hard = THREE.MathUtils.clamp((s.squashV - 0.05) / 0.3, 0.2, 1); hitAt = clock; hitHard = hard; sound.play("bottom", carId, hard); pad.rumble(0.35 + 0.65 * hard, 0.3 + 0.4 * hard, 120); } grounded = s.scrape > 0;      // the floor has just met the road
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
@@ -300,7 +317,7 @@ function tick() {
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
-  updateDrift(); updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
+  if (!guide.on) { updateDrift(); updateLap(); } updateRace(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
   ended.x = s.x; ended.z = s.z; ended.h = s.h;
@@ -377,11 +394,11 @@ function draw(dt) {
 }
 function updateUi() {
   showDrift();
-  if (!query.has("demo") && !tour) updateTips();
+  if (!query.has("demo") && !tour && !guide.on) updateTips();
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
-  $("prompt").hidden = !place || paused() || (BOX.manual && Math.abs(s.speed) >= 1.5); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
+  $("prompt").hidden = !place || paused() || guide.on || (BOX.manual && Math.abs(s.speed) >= 1.5); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
   drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
   drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
