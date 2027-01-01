@@ -170,6 +170,7 @@ function buildF1() {
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; parts.add(new THREE.CylinderGeometry(0.013, 0.013, 0.012, 8), carbon, x * (w + 0.004), Math.sin(a) * 0.16, Math.cos(a) * 0.16, 0, 0, Math.PI / 2); }       // small bolts, so you can see it turning
     parts.add(new THREE.RingGeometry(0.29, 0.31, 36), yellow, x * (w + 0.004), 0, 0, 0, x * Math.PI / 2, 0); parts.finish(roll); wheels.push({ pivot, roll, front: z > 0 });
   }
+  for (const part of body.children) part.position.y -= 0.012;            // real ones run as low as they dare
   car.scale.setScalar(1.2);
   return { car, body, wheels, tail };
 }

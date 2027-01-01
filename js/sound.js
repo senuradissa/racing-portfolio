@@ -68,7 +68,8 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
   }
 
   return {
-    /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, close = the bonnet camera */
+    skims: true,
+    /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, skim 0-1 = the F1 car's floor brushing the road, close = the bonnet camera */
     set(c) {
       const fresh = pulses && !c.silent && choose(c.car) === "new"; if (pulses) { const car = fresh ? c.car : null; if (fresh || told !== car) pulses.port.postMessage({ car, rpm: c.rpm, gas: c.gas, shifting: c.shifting }); told = car; }
       speedChime(c.car === "ae86" ? c.kmh : 0, c.close);
@@ -82,7 +83,7 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
       to(whistle.frequency, 2200 + boost * 5200, 0.05); to(air.gain, t * boost * boost * 0.5, 0.05);
       const v = Math.min(1, c.speed / 44); to(wind.g.gain, v * v * 0.28); to(wind.f.frequency, 350 + v * 900);
       const s = c.grass ? 0 : c.slide; to(squeal.g.gain, s * 1.5, 0.06); to(squeal2.g.gain, s * 0.9, 0.06); to(squeal.f.frequency, 900 + v * 320 + Math.random() * 60); to(squeal2.f.frequency, 1450 + v * 420 + Math.random() * 80);
-      to(rumble.g.gain, c.grass ? Math.min(1, c.speed / 12) * 1.1 : 0); to(scrape.g.gain, Math.max(c.scrape * 0.7, c.wall > 0.2 ? c.wall * 0.5 : 0), 0.02);
+      to(rumble.g.gain, c.grass ? Math.min(1, c.speed / 12) * 1.1 : 0); to(scrape.g.gain, Math.max(c.scrape * 0.7, c.wall > 0.2 ? c.wall * 0.5 : 0, (c.skim || 0) * 0.16), c.skim ? 0.008 : 0.02);
       if (c.wall > 0.3 && !bumped) tone(120, 0.22, Math.min(0.9, c.wall * 1.2), "sine", 38); bumped = c.wall > 0.12;       // a thump, once per hit
     },
     /** A tyre crossing one ridge of a kerb. side: 1 = left. hard: 0-1, from the speed. */
