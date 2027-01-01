@@ -19,6 +19,7 @@ export const CARS = {
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
     cornering: 15, downforce: 0,             // how hard the tyres can turn the car. downforce = extra at top speed
     brakeShare: 0.8, gasShare: 0.35,         // how much of that grip full brake or full throttle uses up
+    fade: 0.28, keep: 0.9,                   // how the throttle works a slide at speed. Explained under the list of cars
     power: 1.2, kick: 0.75,                 // how much rear grip full throttle / full brake uses up. Higher = the tail lets go sooner
     slideGrip: 2.0, maxAngle: 0.85,          // grip once it's sliding, and the biggest drift angle (0.75 = 43 degrees)
     weight: 0.35,                            // how much rear grip is lost when braking tips the weight onto the front wheels
@@ -30,21 +31,21 @@ export const CARS = {
   rx7: { name: "RX-7 (FD style)", build: buildRx7, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {   // light and sharp, and it loves to rotate
     topSpeed: 37, brake: 16.5, reverse: 9, coast: 2.4,
     pedal: 5.5, turn: 3.1, calm: 22,
-    cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.08, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
+    cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.14, fade: 0.28, keep: 0.7, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
     weight: 0.3, clearance: 0.08, spring: 110, damper: 12,
     grip: 7.2, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   fc: { name: "RX-7 (FC style)", build: buildFc, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {       // calm and precise. It slides when you ask, and only as much as you ask
     topSpeed: 36, brake: 16, reverse: 9, coast: 2.5,
     pedal: 5.2, turn: 2.95, calm: 23,
-    cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
+    cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1.08, fade: 0.28, keep: 0.7, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
     weight: 0.26, clearance: 0.082, spring: 108, damper: 12,
     grip: 7, driftGrip: 1.3, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   sil80: { name: "Sil-Eighty", build: buildSil80, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // the big-angle one: long, lazy slides that carry their speed
     topSpeed: 35, brake: 15, reverse: 9, coast: 2.5,
     pedal: 5, turn: 3, calm: 21,
-    cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
+    cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, fade: 0.28, keep: 0.8, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
     weight: 0.36, clearance: 0.082, spring: 100, damper: 11,
     grip: 6.6, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
@@ -59,20 +60,24 @@ export const CARS = {
   kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
     topSpeed: 17.5, brake: 10.5, reverse: 6, coast: 2.2,
     pedal: 4, turn: 3.1, calm: 15,
-    cornering: 11, downforce: 0, brakeShare: 0.75, gasShare: 0.25, power: 0.7, kick: 0.7, slideGrip: 1.9, maxAngle: 0.6, carry: 0.75,
+    cornering: 11, downforce: 0, brakeShare: 0.75, gasShare: 0.25, power: 0.85, fade: 0.35, keep: 0.6, kick: 0.7, slideGrip: 1.9, maxAngle: 0.6, carry: 0.75,
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
   f1: { name: "F1 car (2025 style)", build: buildF1, headlights: false, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, feel: {
     topSpeed: 44, brake: 23, reverse: 12, coast: 4,
-    pedal: 6, turn: 2.7, calm: 25,
-    cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,
+    pedal: 6, turn: 3, calm: 32,
+    cornering: 23, downforce: 1.15, brakeShare: 0.7, gasShare: 0.35, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,
     weight: 0.1, clearance: 0.06, spring: 100, damper: 11,
     grip: 7.5, driftGrip: 1.7, grassGrip: 4.2, grassSpeed: 23,
     gravity: 24, hills: 0.7,
   } },
 };
-for (const c of Object.values(CARS)) c.feel.awd ??= 0;                   // how much the front wheels help: 0 = rear-wheel drive
+for (const c of Object.values(CARS)) {
+  const f = c.feel; f.awd ??= 0;                                         // how much the front wheels help: 0 = rear-wheel drive
+  f.fade ??= 0.45;                                                       // how much of its shove the back loses at speed. Lower = the gas can still break the tail loose in a fast corner
+  f.keep ??= 0;                                                          // spinning wheels let the engine rev up to where it's strong: how much harder it pulls in a slide
+}
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
 export const BOX = { manual: false, drive: DRIVE.ae86 };                  // manual = you change gear yourself
 const built = {};                            // each car is made once, then reused
@@ -224,7 +229,7 @@ export function step(s, input, dt) {
     if (!BOX.manual) { const g = autoGear(d, s.gear, kmh); if (g > s.gear) s.shift = d.shift; s.gear = g; }
     if (input.gas) {
       let pull = fwd < 0 ? d.pull(0, 0) : d.pull(s.gear, kmh); if (s.shift > 0) pull = Math.min(pull, -0.4);                    // no push while the gears are changing
-      if (pull > 0) pull *= (1 - 0.3 * s.loose * (1 - F.awd)) * s.gas * (limit < 99 ? Math.max(0, 1 - (Math.max(0, fwd) / limit) ** 2) : 1);
+      if (pull > 0) pull *= (1 - 0.3 * s.loose * (1 - F.awd) + F.keep * s.loose * Math.min(1, Math.abs(s.angle) * 4)) * s.gas * (limit < 99 ? Math.max(0, 1 - (Math.max(0, fwd) / limit) ** 2) : 1);
       fwd += pull * 3.6 / KMH * PACE * dt;
     }
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
@@ -247,7 +252,7 @@ export function step(s, input, dt) {
 
     // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
     const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2)));
-    const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - 0.45 * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
+    const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - F.fade * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
     const rear = 1 - F.weight * s.load;                                                // grip the back has left once the weight has moved forwards
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
     if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now

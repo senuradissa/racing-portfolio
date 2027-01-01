@@ -63,8 +63,7 @@ export function makeSounds(ctx, choose = () => "new") {
   const chimeOut = gain(0, out), BARS = [1047, 831], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
   function strike(hz, t) { for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.32, 0.3], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
   function speedChime(kmh, close, gas) {
-    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.45 : 1) * (0.11 + 0.15 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out
-                  // stays on until 101, so it can't flicker at the limit
+    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.45 : 1) * (0.11 + 0.15 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
