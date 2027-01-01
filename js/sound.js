@@ -1,5 +1,7 @@
 // All the sound, made from scratch with the browser's own audio tools. There are no sound files.
-// An engine is just a note: how fast the engine spins sets the pitch, and the mix of harmonics gives each engine its voice.
+// The engines are built from single firing pulses in engine-worklet.js. The simpler voices below are the older ones: an engine as one note with a mix
+// of harmonics. The yellow RX-7 still uses its old voice, and they all do in a browser that can't run the new ones.
+const KEEPS_OLD_VOICE = ["rx7"];
 
 const VOICES = {
   // harmonics = loudness of each multiple of the engine's cycle. A 4-cylinder fires 4 times a cycle, a V6 fires 6 times
@@ -21,7 +23,7 @@ const VOICES = {
 const VOLUME = 0.55;
 
 /** Builds every sound on an audio context. set() is called once a frame with what the car is doing. */
-export function makeSounds(ctx) {
+export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "old" : "new") {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -14; limiter.ratio.value = 8; limiter.connect(ctx.destination);      // stops loud moments from crackling
   const out = gain(VOLUME, limiter);
@@ -39,22 +41,25 @@ export function makeSounds(ctx) {
     const notes = [0, 9].map(cents => { const o = ctx.createOscillator(); o.setPeriodicWave(wave); o.detune.value = cents; o.connect(gain(0.5, rough)); o.start(); return o; });
     engines[id] = { ...v, notes, muffler, level };
   }
+  let pulses = null, told = null; const pulseLevel = gain(0.86, out); ctx.audioWorklet?.addModule(new URL("./engine-worklet.js", import.meta.url)).then(() => { pulses = new AudioWorkletNode(ctx, "engine", { numberOfInputs: 0, outputChannelCount: [1] }); pulses.connect(pulseLevel); }).catch(() => {});
   const to = (param, value, time = 0.04) => param.setTargetAtTime(value, ctx.currentTime, time);
   const tone = (hz, length, loud, type = "square", end = hz) => { const o = ctx.createOscillator(), g = gain(0, out), t = ctx.currentTime; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(end, t + length); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(g); o.start(t); o.stop(t + length); };
   const whistle = ctx.createOscillator(), air = gain(0, out); whistle.type = "sine"; whistle.connect(air); whistle.start(); let boost = 0;
   const buzzer = ctx.createOscillator(), buzz = gain(0, out); buzzer.type = "square"; buzzer.frequency.value = 2050; buzzer.connect(buzz); buzzer.start();
   let bumped = false;
 
+
   return {
-    /** c: car id, rpm, gas 0-1, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting */
+    /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, close = the bonnet camera */
     set(c) {
+      const fresh = pulses && !c.silent && choose(c.car) === "new"; if (pulses) { const car = fresh ? c.car : null; if (fresh || told !== car) pulses.port.postMessage({ car, rpm: c.rpm, gas: c.gas, shifting: c.shifting }); told = car; }
       for (const [id, e] of Object.entries(engines)) {
-        if (id !== c.car) { to(e.level.gain, 0); continue; }
+        if (id !== c.car || fresh || c.silent) { to(e.level.gain, 0); continue; }
         for (const n of e.notes) to(n.frequency, c.rpm / 120, 0.02);                          // one engine cycle takes two turns
         to(e.muffler.frequency, 350 + c.rpm * 0.1 + c.gas * e.open, 0.05); to(e.level.gain, (c.shifting ? 0.25 : 1) * (0.32 + 0.68 * c.gas) * VOICES[id].level, 0.03);
       }
       to(buzz.gain, c.car === "rx7" && c.rpm > 7200 ? 0.045 : 0, 0.004);                       // the RX-7's redline warning
-      const t = VOICES[c.car].turbo || 0, want = c.gas * Math.min(1, c.rpm / 5500); boost += (want - boost) * (want > boost ? 0.05 : 0.2); if (t && c.shifting && boost > 0.5) { tone(2600, 0.18, t * 1.3, "sawtooth", 700); boost *= 0.4; }       // the whoosh when you change gear
+      const t = fresh ? 0 : VOICES[c.car]?.turbo || 0, want = c.gas * Math.min(1, c.rpm / 5500); boost += (want - boost) * (want > boost ? 0.05 : 0.2); if (t && c.shifting && boost > 0.5) { tone(2600, 0.18, t * 1.3, "sawtooth", 700); boost *= 0.4; }       // the whoosh when you change gear
       to(whistle.frequency, 2200 + boost * 5200, 0.05); to(air.gain, t * boost * boost * 0.5, 0.05);
       const v = Math.min(1, c.speed / 44); to(wind.g.gain, v * v * 0.28); to(wind.f.frequency, 350 + v * 900);
       const s = c.grass ? 0 : c.slide; to(squeal.g.gain, s * 1.5, 0.06); to(squeal2.g.gain, s * 0.9, 0.06); to(squeal.f.frequency, 900 + v * 320 + Math.random() * 60); to(squeal2.f.frequency, 1450 + v * 420 + Math.random() * 80);
