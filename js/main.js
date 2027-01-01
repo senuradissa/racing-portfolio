@@ -43,7 +43,7 @@ try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch 
 const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
 const bounce = buildBounce();                                  // the F1 car's porpoising
-function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.popups.lens.color); model.car.add(rig); scene.add(model.car);
+function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
   Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }

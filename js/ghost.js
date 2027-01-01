@@ -6,13 +6,13 @@ const GAP = 0.1, key = id => "spa-ghost2-" + id;      // seconds between notes
 const round = v => Math.round(v * 100) / 100;
 export function buildGhost(scene) {
   const material = new THREE.MeshBasicMaterial({ color: "#5ec8ff", transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
-  let notes = [], best = null, model = null, shown = true; try { shown = localStorage.getItem("ghost") !== "off"; } catch {}
+  const made = {}; let notes = [], best = null, model = null, shown = true; try { shown = localStorage.getItem("ghost") !== "off"; } catch {}
   return {
     /** Get ready for a different car: load its ghost and build its shape. */
-    use(id) {
+    use(id) {                                // each ghost is made once, then reused
       if (model) scene.remove(model); best = null; notes = [];
       try { const g = JSON.parse(localStorage.getItem(key(id))); if (g && g.gap === GAP && g.path.length > 40 && g.path.length % 4 === 0 && g.path.every(Number.isFinite)) best = g; } catch {}
-      model = CARS[id].build().car; model.traverse(o => { if (o.isMesh) { o.material = material; o.castShadow = false; } }); model.visible = false; scene.add(model);
+      if (!made[id]) { made[id] = CARS[id].build().car; made[id].traverse(o => { if (o.isMesh) { o.material = material; o.castShadow = false; } }); } model = made[id]; model.visible = false; scene.add(model);
     },
     start() { notes = []; },
     /** Called every step of a lap. t = seconds since the line. */
