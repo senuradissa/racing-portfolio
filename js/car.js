@@ -8,7 +8,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildKei } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildKei } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -56,6 +56,13 @@ export const CARS = {
     cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 2.5, maxAngle: 0.36, carry: 0.96, awd: 0.75,
     weight: 0.26, clearance: 0.085, spring: 115, damper: 13,
     grip: 7, driftGrip: 1.6, grassGrip: 4, grassSpeed: 23, gravity: 24, hills: 0.4,
+  } },
+  devilz: { name: "Devil Z (S30 style)", build: buildDevilZ, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // frightening power in an old, light body. Calm in a straight line, but it bites if you're greedy with the gas
+    topSpeed: 40, brake: 15, reverse: 9, coast: 2.5,
+    pedal: 4.8, turn: 2.8, calm: 22,
+    cornering: 15.8, downforce: 0.12, brakeShare: 0.8, gasShare: 0.36, power: 1.24, fade: 0.28, keep: 0.5, kick: 0.72, slideGrip: 2.2, maxAngle: 0.74, carry: 0.88,
+    weight: 0.34, clearance: 0.08, spring: 104, damper: 11,
+    grip: 6.7, driftGrip: 1.2, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.5,
   } },
   kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
     topSpeed: 17.5, brake: 10.5, reverse: 6, coast: 2.2,

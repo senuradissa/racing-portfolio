@@ -229,6 +229,15 @@ export function buildGtr() {
   return done(c, m.wheels, 1.25);
 }
 
+// ---------- midnight blue Fairlady Z ----------
+/** The Devil Z: a 1970s Fairlady Z with far more power than it should have. The body is S.K.'s model. */
+export function buildDevilZ() {
+  if (!MODELS.devilz) return homemadeHachiroku();
+  const c = start(), { k, body } = c, m = modelCar("devilz", c.car, body, { paint: ["#0b1663", "shiny"], trim: ["#0e0f13", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], core: ["#6f747e", "metal"], clear: ["#dfe6ee", "shiny"], amber: ["#ef7d1a", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], lip: ["#d3d7dd", "metal"], rim: ["#17181c", "shiny"], disc: ["#8a8d93", "metal"], rubber: ["#191a1e", "dull"], still: ["#4a4d54", "shiny"] }, k);
+  label(body, 0.3, 0.15, 64, 0, 0.598, -2.036, Math.PI, plate("53-68", "#f4f4ee", "#1f6b3c"));
+  return done(c, m.wheels, 1.25);
+}
+
 // ---------- the tofu truck ----------
 /** A tiny delivery truck with crates of tofu in the back. 660 cc of fury. */
 export function buildKei() {

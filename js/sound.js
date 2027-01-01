@@ -16,6 +16,7 @@ const VOICES = {
   // a straight six: smooth, deep, with a turbo whistling over it
   gtr: { harmonics: { 1: 0.06, 3: 0.55, 6: 1, 9: 0.3, 12: 0.6, 18: 0.35, 24: 0.16 }, open: 2800, growl: 1.9, level: 0.3, turbo: 0.09 },
   // three tiny cylinders doing their best
+  devilz: { harmonics: { 1: 0.1, 3: 0.8, 6: 1, 9: 0.45, 12: 0.5, 18: 0.25, 24: 0.1 }, open: 2400, growl: 2.6, level: 0.32, turbo: 0.11 },
   kei: { harmonics: { 1: 0.25, 2: 0.2, 3: 1, 4: 0.3, 6: 0.6, 9: 0.45, 12: 0.2, 15: 0.15 }, open: 1500, growl: 1.2, level: 0.3 },
   // a turbo V6: lower and throatier than the old V10s, with the turbo singing over it
   f1: { harmonics: { 1: 0.05, 3: 0.7, 6: 1, 9: 0.45, 12: 0.6, 15: 0.2, 18: 0.35, 24: 0.2, 30: 0.1 }, open: 5200, growl: 2, level: 0.24, turbo: 0.12 },

@@ -9,7 +9,7 @@ import { PLACES } from "./projects.js";
 
 export const VIEWS = ["Chase", "Close chase", "Bonnet", "Overhead"];
 // where the bonnet camera sits on each car: [height, forwards]
-const NOSE = { ae86: [1.02, 2.3], rx7: [0.95, 2.25], fc: [0.98, 2.3], sil80: [1.0, 2.35], gtr: [1.02, 2.4], kei: [1.3, 2.1], f1: [1.22, 1.0] };
+const NOSE = { ae86: [1.02, 2.3], rx7: [0.95, 2.25], fc: [0.98, 2.3], sil80: [1.0, 2.35], gtr: [1.02, 2.4], devilz: [1.0, 2.2], kei: [1.3, 2.1], f1: [1.22, 1.0] };
 /** How far outside the barriers a spot is, counting the pit lane as inside. The pits get extra room because of the garage roofs. */
 const outside = (x, z) => { const t = outsideTrack(x, z); return t < -0.5 ? t : Math.min(t, pitGap(x, z) + 1.4); };
 /** Pulls a camera back towards the car until it's inside the barriers, and keeps it above the ground. */

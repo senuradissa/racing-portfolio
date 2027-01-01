@@ -9,10 +9,12 @@ The engine model in `js/drivetrain.js` works in real units. `PACE` (2.8) then ma
 | RX-7 FC Infini III | 215 PS, 275 Nm | about 1,256 kg | about 6.7 s (200 PS version) | 6.8 s | 230 km/h (200 PS version) | 240 km/h | 0.40 s |
 | Sil-Eighty (180SX) | 205 PS, 275 Nm | about 1,200 kg | 6.6 s | 6.6 s | 230 km/h | 233 km/h | 0.45 s |
 | GT-R R32 | 280 PS, 353 Nm | 1,430 kg | 5.6 to 5.7 s | 5.9 s | 251 km/h | 252 km/h | 0.45 s |
+| Devil Z (S30) | 600 PS, 650 Nm | about 1,150 kg (guess) | none | 4.7 s | none, "over 300" in the story | 320 km/h | 0.38 s |
 | Kei truck | 50 PS | about 720 kg | none | 23 s | 105 to 115 km/h | 120 km/h | 0.85 s |
 | F1, 2025 | about 1,000 PS | 800 kg with driver | about 2.6 s | 2.6 s | 340 km/h and up | 342 km/h | 0.11 s |
 
 **Estimated, because no good source was found:** shift times, drag, launch grip, the shape of each torque curve, the AE86's short 5.125 final drive, the FC's gear ratios (taken from its sister car), the truck's gears, and the F1 car's gears and power.
+The Devil Z is from a story too (Wangan Midnight). Fans agree on a 3.1 litre twin-turbo L28 with about 600 horsepower ([Car Throttle](https://www.carthrottle.com/post/hL0KGt/), [Giant Bomb](https://giantbomb.com/wiki/Objects/Devil_Z)). Its weight, gears, torque curve and drag are my guesses.
 The AE86's race engine is from a story. Sources agree on about 240 PS, and the 11,000 rpm limit is the one fans quote.
 
 A real F1 gearbox changes gear almost instantly. The game's is slower on purpose, because it felt right.
