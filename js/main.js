@@ -371,9 +371,9 @@ function planTv(enough) { while (!tvShots && !enough()) { const step = tvWork.ne
 const spare = window.requestIdleCallback ?? (f => setTimeout(() => f({ timeRemaining: () => 4 }), 60)), planLater = () => spare(time => { planTv(() => time.timeRemaining() < 3); if (!tvShots) planLater(); });
 function startReplay() {
   if (replay || tour || paused()) return; if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
-  letGo(); planTv(() => false); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
+  letGo(); planTv(() => false); flames.quiet(); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
 }
-function endReplay() { if (!replay) return; Object.assign(s, replay.saved); replay = null; drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
+function endReplay() { if (!replay) return; Object.assign(s, replay.saved); replay = null; flames.quiet(); drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
 /** Move the car along the recorded lap. The real car's position is put back afterwards. */
 function playReplay(dt) {
   clock += dt; if (lap.running) { lap.start += dt; lap.marks = lap.marks.map(m => m + dt); } replay.t += dt; if (replay.t > replay.best.path.length / 4 * replay.best.gap - 0.15) return endReplay();
@@ -416,7 +416,7 @@ function draw(dt) {
   moveCamera(dt, s); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
   const gasNow = locked ? drive.gas : s.gas, slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
-  gearbox(engine, s, gasNow, revving, !!replay, dt); showGear(); if (replay && dt > 0) { if (engine.gear > wasGear && s.gas > 0.45) fire(); wasGear = engine.gear; }
+  gearbox(engine, s, gasNow, revving, !!replay, dt); showGear(); if (locked || tour || paused() || s.speed < 5) flames.quiet(); else flames.overrun(dt, s.gas, engine.rpm / BOX.drive.redline, !calm.matches, (bang, strong) => sound.play("pop", bang, strong)); if (replay && dt > 0) { if (engine.gear > wasGear && s.gas > 0.45) fire(); wasGear = engine.gear; }
   const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }

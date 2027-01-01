@@ -103,6 +103,8 @@ export function makeSounds(ctx, choose = () => "new") {
       const k = loud * strong, vary = 0.92 + Math.random() * 0.16; thump({ hz: low * vary, fall: 0.42, length: 0.13, loud: 0.62 * k, slap: 1.25 * k, slapHz: high * vary, at: wait }); thump({ hz: high * 0.5 * vary, fall: 0.3, length: 0.035, loud: 0.3 * k, slap: 0.9 * k, slapHz: high * 2.1, at: wait });
       for (let n = 0, t = wait + 0.05; n < 3; n++) { t += 0.022 + Math.random() * 0.04; if (Math.random() < 0.65 * strong) thump({ hz: low * 1.9, fall: 0.5, length: 0.03, loud: 0.13 * k, slap: 0.5 * k * (1 - n * 0.22), slapHz: high * (1.1 + Math.random() * 0.7), at: t }); }
     },
+    /** One small pop from the exhaust when you lift off. A lighter, drier version of the bang, and never quite the same twice. */
+    pop([loud, low, high], strong) { const k = (0.37 + 1.11 * loud) * strong ** 0.7, vary = 0.8 + Math.random() * 0.45; thump({ hz: low * 1.35 * vary, fall: 0.45, length: 0.055 + 0.03 * strong, loud: 0.34 * k, slap: 0.75 * k, slapHz: high * 0.85 * vary }); },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },
