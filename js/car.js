@@ -48,11 +48,12 @@ export const CARS = {
     weight: 0.36, clearance: 0.082, spring: 100, damper: 11,
     grip: 6.6, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
-  gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, feel: {       // all four wheels pull, so it's planted and hard to spin, but heavy to turn in
+  gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, feel: {       // heavy in front, so it runs wide if you rush it. Lift, brake or pull the handbrake to swing the tail, then get back on the power: all four wheels drag it out
+    plough: 0.26, flick: 4.2, hold: 0.75,     // plough = how much turning it loses when rushed, flick = how readily lifting off swings the tail, hold = how soon a slide ends on the power (only the GT-R has these)
     topSpeed: 39, brake: 16, reverse: 9, coast: 2.8,
     pedal: 4.6, turn: 2.55, calm: 19,
-    cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 3, maxAngle: 0.48, carry: 0.9, awd: 0.75,
-    weight: 0.2, clearance: 0.085, spring: 115, damper: 13,
+    cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 2.5, maxAngle: 0.36, carry: 0.96, awd: 0.75,
+    weight: 0.26, clearance: 0.085, spring: 115, damper: 13,
     grip: 7, driftGrip: 1.6, grassGrip: 4, grassSpeed: 23, gravity: 24, hills: 0.4,
   } },
   kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
@@ -181,7 +182,7 @@ export function gearbox(g, s, gas, spin, replaying, dt) {
   g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 16)); return g;
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0 });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0, plough: 0, foot: 0 });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -235,16 +236,22 @@ export function step(s, input, dt) {
     const v = Math.abs(fwd), asked = F.turn * Math.min(1, v / 7) / (1 + Math.max(0, v - 8) / F.calm);
     const used = Math.min(0.95, Math.max(input.brake ? F.brakeShare * s.brake : 0, input.gas ? F.gasShare * s.gas : 0));
     const tyres = F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2) * (s.onTrack ? 1 : 0.55) * Math.sqrt(1 - used * used);
-    const rate = Math.min(asked, tyres * (input.drift ? 1.8 : 1) / Math.max(v, 1));
+    let rate = Math.min(asked, tyres * (input.drift ? 1.8 : 1) / Math.max(v, 1));
+    // A heavy nose: go in too fast, or squeeze on too much power mid-corner, and the front tyres slide wide. Ease off and it tucks back in.
+    if (F.plough) {
+      const ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, rushed = Math.abs(s.steer) * Math.max(s.gas * ease(9, 17, v), 0.75 * ease(20, 30, v)) * (1 - Math.min(1, s.loose * 2.5));
+      s.plough += (rushed - s.plough) * Math.min(1, dt * (rushed > s.plough ? 3.5 : 7)); s.foot += (s.gas - s.foot) * Math.min(1, dt * (s.gas > s.foot ? 6 : 1.8)); rate *= 1 - F.plough * s.plough;
+    }
 
     // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
     const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2)));
-    const pushing = Math.max(F.power * s.gas * (1 - 0.45 * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
+    const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - 0.45 * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
     const rear = 1 - F.weight * s.load;                                                // grip the back has left once the weight has moved forwards
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
     if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
     else if (demand > 1 && v > 5) s.loose += (demand - 1) * 16 * dt;
-    else s.loose -= (sideways && s.gas > 0.5 ? 0.3 + 1.6 * F.awd : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
+    else if (F.plough && s.foot - s.gas > 0.3 && Math.abs(s.steer) > 0.5 && v > 11 && !s.air) s.loose += F.flick * (s.foot - s.gas) * dt;      // lifting off mid-corner throws the weight forwards and the tail comes round
+    else s.loose -= (sideways && s.gas > 0.5 ? F.hold ?? 0.3 + 1.6 * F.awd : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
     s.loose = Math.max(0, Math.min(1, s.loose));
 
     // Turning the car. While it slides, the driven wheels also push the tail further round, until maxAngle.

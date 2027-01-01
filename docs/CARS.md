@@ -26,3 +26,9 @@ A real F1 gearbox changes gear almost instantly. The game's is slower on purpose
 - GT-R: [Nissan](https://www.nissan-global.com/EN/HERITAGE/skyline_gt-r_1989.html) (weight), [Motor Matchup](https://www.motormatchup.com/catalog/Nissan/Skyline-GT_R/1993/R32) (gears), [evo](https://www.evo.co.uk/nissan/gtr/21164/nissan-skyline-gt-r-r32-review-history-prices-and-specs) and [Encycarpedia](https://www.encycarpedia.com/se/nissan/89-skyline-gtr-r32) (performance)
 - Kei truck: [Japan's transport ministry](https://www.mlit.go.jp/common/000033680.pdf) (weight), [Oiwa Garage](https://oiwagarage.co/pages/kei-truck-guide-tips-maintenance-specs) (top speed)
 - F1: [Formula 1](https://www.formula1.com/en/latest/article/from-smaller-cars-to-a-bigger-budget-cap-12-rule-changes-you-need-to-know-about-in.56uUTFhB0z5j3iZfhC0rGP) (weight), [Autosport](https://www.autosport.com/f1/news/how-fast-is-an-f1-car-top-speeds-of-f1-indycar-motogp-and-more-4980734/4980734) (speed)
+
+## Why the GT-R handles the way it does
+
+The real R32 is rear-wheel drive until the back tyres slip, then a clutch sends up to half the power forward ([ATTESA](https://en.wikipedia.org/wiki/ATTESA), [DSPORT](https://dsportmag.com/the-tech/education/attesa-explained-understanding-nissans-electronic-torque-split-technology/2/)). In Initial D, Nakazato's car is quick but heavy in front, and it loses when it's rushed and runs wide ([Best Car](https://bestcarweb.jp/initiald/533205/2), [Initial D wiki](https://initiald.fandom.com/wiki/First_Stage_-_Act_9)).
+
+So in the game it runs wide if you go in too fast or use too much power mid-corner, and tucks in when you lift. Throttle alone won't make it slide. Lifting off, braking into the corner or the handbrake will, and then all four wheels pull it out in a shallow drift.
