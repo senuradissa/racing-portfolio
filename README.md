@@ -2,7 +2,7 @@
 
 **[Play it here](https://senuradissa.github.io/racing-portfolio/)** (best on a computer with a keyboard)
 
-My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track: a smart home hub, an FPGA racing game, a rebuilt PSP, an F1 dashboard, a voice assistant, a PSP launcher, a self-driving car and two hackathon projects. Park in the glowing ring in front of one to read about it, or press M to jump straight there.
+My portfolio as a 3D racing game. You drive a lap of Spa-Francorchamps at night, and each of my projects is a landmark beside the track: a smart home hub, an FPGA racing game, a rebuilt PSP, an F1 dashboard, a voice assistant, a PSP launcher, a self-driving car, a snowplow robot and two hackathon projects. Park in the glowing ring in front of one to read about it, or press M to jump straight there.
 
 ![A white AE86 drifting through a corner at night](docs/drift.png)
 
