@@ -26,7 +26,7 @@ export const PLACES = [
     text: "\"Mom, can we have Jarvis?\" \"We have Jarvis at home.\"\n\nA voice assistant that runs on local AI models.",
     links: [["Write-up", SITE + "blog/jarvis.html"], ["Code", GH + "senuradissa/Mom-we-have-Jarvis-at-home"]] },
   { id: "touge", title: "Touge Launcher", spot: [1650, 905], color: "#b26bff",
-    tag: "C · PSP-1000 · Homebrew", image: "images/touge.png", video: "images/touge.mp4",
+    tag: "C · PSP-1000 · Homebrew", image: "images/touge.webp", video: "images/touge.mp4",
     caption: "Running in the PPSSPP emulator, with made-up games. Car artwork drawn from a photo by Tokumeigakarinoaoshima on Wikimedia Commons, CC BY-SA 4.0.",
     text: "A game launcher I made for a real PSP-1000, with an Initial D theme. A car drives along a mountain road as you pick a game, a cup of water shows the battery, and starting a game sends the car on a downhill run.\n\nIt also has a second look with a library, plays music from the memory stick, and lets you set the processor speed for each game.",
     links: [["Code", GH + "senuradissa/touge-launcher"]] },

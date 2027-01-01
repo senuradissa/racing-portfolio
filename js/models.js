@@ -1,11 +1,11 @@
 // Car bodies made by other artists, used with credit (see models/CREDITS.md). The game adds the paint, the number plates and everything that moves.
 import * as THREE from "three";
 
-/** A .car file is a short description followed by lists of points, directions and triangles. Positions are in tenths of a millimetre. */
+/** A .car file is zipped to save download time. Inside is a short description followed by lists of points, directions and triangles. Positions are in tenths of a millimetre. */
 async function load(id) {
   try {
     const answer = await fetch(new URL(`../models/${id}.car`, import.meta.url)); if (!answer.ok) throw new Error(answer.status);
-    const file = await answer.arrayBuffer(), size = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))); let at = 4 + size;
+    const file = await new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), size = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))); let at = 4 + size;
     const take = (Type, count) => { const list = new Type(file, at, count); at += Math.ceil(list.byteLength / 4) * 4; return list; };
     for (const p of head.parts) { p.spots = take(Int16Array, p.points * 3); p.facing = take(Int8Array, p.points * 3); p.faces = take(p.big ? Uint32Array : Uint16Array, p.corners); }
     return head;
