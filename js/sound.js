@@ -26,7 +26,7 @@ const VOLUME = 0.55;
 export function makeSounds(ctx, choose = () => "new") {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -14; limiter.ratio.value = 8; limiter.connect(ctx.destination);      // stops loud moments from crackling
-  const all = gain(VOLUME, limiter), motor = gain(1, all), out = gain(1, all);           // motor = engines and turbos, out = every other sound. Each has its own volume slider
+  const all = gain(VOLUME, limiter), duck = gain(1, all), motor = gain(1, duck), out = gain(1, all);           // motor = engines and turbos, out = every other sound. Each has its own volume slider
   const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   /** Noise through a filter: a high narrow one squeals, a low one rumbles, a wide one is wind. */
   const noise = (type, hz, q) => { const n = ctx.createBufferSource(); n.buffer = hiss; n.loop = true; n.start(0, Math.random()); const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; n.connect(f); const g = gain(0, out); f.connect(g); return { f, g }; };
@@ -61,8 +61,9 @@ export function makeSounds(ctx, choose = () => "new") {
   // Japanese cars had to have one until 1986: a little hammer hit two metal bars, one after the other, above about 105 km/h. Each bar rings with
   // overtones that don't line up, which is what makes it sound like metal. The notes and the timing are my best guess, as I found no measurements.
   // It has its own switch in the settings, so the effects slider doesn't change it.
-  const chimeOut = gain(0, all), BARS = [1047, 831], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
-  function strike(hz, t) { for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.42, 0.4], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
+  // The notes are high because the engine is quiet up there, and the engine dips for a moment under each hit (duck), so the chime is always clear.
+  const chimeOut = gain(0, all), BARS = [2093, 1661], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
+  function strike(hz, t) { duck.gain.setTargetAtTime(0.45, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.16, 0.09); for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.42, 0.4], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
   function speedChime(kmh, close, gas) {
     const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.1 : 1) * (0.5 + 0.5 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
