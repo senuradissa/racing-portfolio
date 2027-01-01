@@ -89,8 +89,8 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 }
 @media (max-width: 700px){ #help{ display: none; } #timing{ width: 158px; font-size: 13px; } }
 
-#panel, #menu{ margin: auto; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; border: 0; border-radius: 12px; padding: 0; background: var(--ink); color: var(--paper); touch-action: auto; }
-#panel::backdrop, #menu::backdrop{ background: rgba(20,22,28,.55); }
+#panel, #menu, #settings{ margin: auto; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; border: 0; border-radius: 12px; padding: 0; background: var(--ink); color: var(--paper); touch-action: auto; }
+#panel::backdrop, #menu::backdrop, #settings::backdrop{ background: rgba(20,22,28,.55); }
 #panel img{ display: block; width: 100%; max-height: 300px; object-fit: cover; }
 #panel video{ display: block; width: 100%; aspect-ratio: 640 / 362; background: #000; }
 #p-caption{ padding: 8px 28px 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
@@ -127,3 +127,14 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 @media (pointer: coarse){ #speed #shifter{ right: 100%; bottom: 0; margin: 0 2px 0 0; padding: 4px 8px; flex-direction: column; gap: 0; font-size: 11px; } }
 .seq{ display: none; } .sequential .seq{ display: inline; }
 #touch .shift{ display: none; } .sequential #touch .shift{ display: flex; flex-direction: column; gap: 10px; margin-left: auto; } #touch .shift button{ width: 60px; height: 60px; font-size: 28px; }
+/* settings */
+#settings{ width: min(520px, calc(100vw - 32px)); padding: 24px 28px 28px; }
+#settings h2{ font-size: 24px; margin: 4px 0 12px; }
+#settings .row{ display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 12px; padding: 10px 0; min-height: 56px; border-top: 1px solid #2b303b; }
+#settings .row:first-child{ border-top: 0; }
+#settings input[type=range]{ width: 100%; height: 32px; accent-color: var(--red); } #settings output{ min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+#settings .choice{ grid-column: 2 / 4; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+#settings .choice button{ border: 0; border-radius: 6px; background: #262a34; color: var(--paper); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 14px; min-height: 44px; }
+#settings .choice button[aria-pressed=true]{ background: var(--red); color: #fff; }
+#settings :focus-visible, #menu :focus-visible{ outline: 2px solid var(--teal); outline-offset: 2px; }
+@media (max-width: 460px){ #settings{ padding: 20px 18px; } #settings .row{ grid-template-columns: 1fr auto; } #settings .row > span{ grid-column: 1 / 3; } #settings .choice{ grid-column: 1 / 3; justify-content: flex-start; } }

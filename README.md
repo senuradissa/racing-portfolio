@@ -21,6 +21,7 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | B (hold) | Look back |
 | T | Watch your best lap, filmed by trackside TV cameras |
 | L | Pop-up headlights up or down (AE86 and both RX-7s) |
+| O | Settings: volumes, speed chime, camera shake, gearbox and graphics |
 | X | Automatic or sequential gearbox |
 | Q, E | Shift down and up, in sequential mode. Parked at a project, E still opens it |
 | H | Ghost car on or off |
@@ -78,6 +79,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | `js/models.js`, `models/` | Loads the car models made by other artists |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
 | `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
+| `js/settings.js` | The settings window, and remembering your choices |
 | `js/stance.js` | How each car's body and wheels move on the suspension |
 | `js/scenery.js` | Worn tarmac, kerbs, ground colours and tree shapes |
 | `js/world.js`, `js/landmarks.js`, `js/trackside.js` | Forest and ground, project buildings, grandstands and signs |

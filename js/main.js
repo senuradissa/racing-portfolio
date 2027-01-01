@@ -12,6 +12,7 @@ import { VIEWS, buildCameras, placeTvCameras, filmFrom, poseAt } from "./cameras
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { buildBounce, pose } from "./stance.js";
+import { buildSettings, change, settings } from "./settings.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
@@ -110,7 +111,7 @@ function updateLap() {
 function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; }
 
 // ---------- project panel ----------
-const paused = () => $("panel").open || $("menu").open, letGo = () => { for (const k in input) input[k] = 0; };
+const paused = () => $("panel").open || $("menu").open || $("settings").open, letGo = () => { for (const k in input) input[k] = 0; };
 function openPlace(p) {
   if (!p || paused()) return; letGo();
   $("p-title").textContent = p.title; $("p-tag").textContent = p.tag; $("p-text").textContent = p.text;
@@ -163,6 +164,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyQ" && BOX.manual) changeGear(-1);
   if (e.code === "KeyX") useGearbox(!BOX.manual, true);
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
+  if (e.code === "KeyO") { openSettings(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
@@ -174,7 +176,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
 // the row of buttons in the menu presses the same keys, so phones can use them too
-for (const b of document.querySelectorAll("#extras button")) b.onclick = () => { $("menu").close(); dispatchEvent(new KeyboardEvent("keydown", { code: b.dataset.press })); };
+for (const b of document.querySelectorAll("#extras [data-press]")) b.onclick = () => { $("menu").close(); dispatchEvent(new KeyboardEvent("keydown", { code: b.dataset.press })); };
 addEventListener("keyup", e => { if (KEYS[e.code]) input[KEYS[e.code]] = 0; });
 addEventListener("blur", () => { for (const k in input) input[k] = 0; });
 // steering pad: how far your thumb is from the middle is how far the wheels turn
@@ -205,18 +207,29 @@ function showGear() {
 }
 for (const b of document.querySelectorAll("#touch [data-shift]")) b.addEventListener("pointerdown", e => { e.preventDefault(); changeGear(+b.dataset.shift); });
 
+// ---------- settings ----------
+const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => settings[name] ? 0 : 1, set: i => change(name, i === 0) });
+const settingsBox = buildSettings($("settings"), [
+  ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
+  ["AE86 speed chime", "choice", toggle("chime")], ["Camera shake", "choice", toggle("shake")],
+  ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
+  ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.level + 1, set: i => { autoQuality = i === 0; if (i) picture.resize(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
+]);
+function openSettings() { if (replay || tour) return; if ($("menu").open) $("menu").close(); if (!paused()) { letGo(); settingsBox.open(); } }
+$("open-settings").onclick = openSettings; $("menu-settings").onclick = openSettings;
+
 // ---------- controller ----------
-const press = code => dispatchEvent(new KeyboardEvent("keydown", { code })), openDialog = () => $("panel").open ? $("panel") : $("menu").open ? $("menu") : null;
+const press = code => dispatchEvent(new KeyboardEvent("keydown", { code })), openDialog = () => $("settings").open ? $("settings") : $("panel").open ? $("panel") : $("menu").open ? $("menu") : null;
 /** Move the highlight to the nearest button in that direction. */
 function moveFocus(dx, dy) {
-  const all = [...openDialog().querySelectorAll("button, a[href]")].filter(e => e.offsetParent), mid = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, now = all.includes(document.activeElement) ? document.activeElement : null; if (!now) { all[0]?.focus(); return; }
+  const all = [...openDialog().querySelectorAll("button, a[href], input")].filter(e => e.offsetParent), mid = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, now = all.includes(document.activeElement) ? document.activeElement : null; if (!now) { all[0]?.focus(); return; }
   const [x, y] = mid(now); let best = null, least = Infinity; for (const e of all) { const [ex, ey] = mid(e), along = (ex - x) * dx + (ey - y) * dy, side = Math.abs((ex - x) * dy) + Math.abs((ey - y) * dx); if (e !== now && along > 4 && along + side * 2.5 < least) { least = along + side * 2.5; best = e; } } best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
 }
 const pad = buildPad({
   menuOpen: paused, change: on => say(on ? "Controller connected" : "Controller disconnected"),
   press(b) {
     if (replay) return endReplay(); if (tour) return endTour(); sound.wake(); const box = openDialog();
-    if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) moveFocus(...d); else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
+    if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) { const at = document.activeElement; if (d[0] && at?.type === "range") { at.value = +at.value + d[0] * 10; at.dispatchEvent(new Event("input")); } else moveFocus(...d); } else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
     if (BOX.manual && (b === "lb" || b === "rb")) return changeGear(b === "rb" ? 1 : -1); if (b === "x") return openPlace(place);
     const code = { y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH", up: "KeyT" }[b]; if (code) press(code);
   },
@@ -303,7 +316,7 @@ function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
 function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) endTour(); }
 const camLook = new THREE.Vector3(), cams = buildCameras(camera);
-function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake, calm.matches ? 0 : rattle, jolt(), calm.matches || carId !== "f1" ? 0 : bounce.at(Math.min(1, left / DT))); }
+function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, settings.shake ? shake : 0, calm.matches || !settings.shake ? 0 : rattle, settings.shake ? jolt() : 0, calm.matches || !settings.shake || carId !== "f1" ? 0 : bounce.at(Math.min(1, left / DT))); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null;
