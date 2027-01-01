@@ -4,7 +4,7 @@ import { nearest, pts, HALF, N } from "./track.js";
 import { pit, nearPit } from "./pitlane.js";
 
 // The order you'd pass them in, starting in the pits with About Me
-const ORDER = ["about", "fpga", "hub", "pspi", "touge", "jarvis", "f1"];
+const ORDER = ["about", "bill", "fpga", "hub", "pspi", "nightwatch", "touge", "ecolo", "jarvis", "f1"];
 export const STOPS = ORDER.map(id => PLACES.find(p => p.id === id)).filter(Boolean);
 const PIT_IN = 2946, PIT_OUT = 318, FASTEST = 29;
 const soft = t => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };

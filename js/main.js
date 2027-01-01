@@ -146,10 +146,10 @@ function jumpTo(p) {
 function openMenu() { if (!paused()) { looked = true; letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
 $("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
 $("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
-$("menu").addEventListener("keydown", e => { const p = ALL[+e.key - 1]; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
+$("menu").addEventListener("keydown", e => { const p = /^\d$/.test(e.key) ? ALL[(+e.key + 9) % 10] : null; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
 $("places").append(...ALL.map((p, i) => {
   const li = document.createElement("li"), go = document.createElement("button"), read = document.createElement("button"); go.className = "go"; go.style.setProperty("--c", p.color);
-  go.append(Object.assign(document.createElement("b"), { textContent: `${i + 1}. ${p.title}` }), Object.assign(document.createElement("span"), { textContent: p.tag }));
+  go.append(Object.assign(document.createElement("b"), { textContent: `${(i + 1) % 10}. ${p.title}` }), Object.assign(document.createElement("span"), { textContent: p.tag }));
   read.textContent = "Read"; read.setAttribute("aria-label", "Read about " + p.title);
   go.onclick = () => { $("menu").close(); jumpTo(p); }; read.onclick = () => { $("menu").close(); openPlace(p); }; li.append(go, read); return li;
 }));

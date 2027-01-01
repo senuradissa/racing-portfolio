@@ -14,7 +14,7 @@ import { buildPits } from "./pits.js";
 import { buildTrackside, standAt, campAt } from "./trackside.js";
 import { joinMeshes, joinStill } from "./build.js";
 import { groundShade, layKerbs, layRoad, treeKinds, treeKind, treeColour, verge } from "./scenery.js";
-import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
+import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp, parliament, nightCity, robotCar } from "./landmarks.js";
 
 export const EDGE = AKINA ? 640 : 560;                     // drive further out than this and you are put back on the track
 export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
@@ -124,7 +124,7 @@ export function buildWorld(scene, sky, started = () => {}) {
     beam.position.set(0, 42, -6); g.add(beam);       // a beam of light, so you can spot the projects from far away
     const solid = (hw, hd, x = 0, z = 0) => solids.push({ x: p.x + x, z: p.z + z, hw, hd, a: p.a });
 
-    const made = p.id === "hub" ? homeHub(g, live) : p.id === "fpga" ? fpgaBoard(g, live, (live.game = pixels(160, 100)).texture) : p.id === "f1" ? timingTower(g, live, (live.tower = screen(256, 768)).texture) : p.id === "jarvis" ? smartSpeaker(g, live) : p.id === "touge" ? tougePsp(g, live) : null;
+    const made = p.id === "hub" ? homeHub(g, live) : p.id === "fpga" ? fpgaBoard(g, live, (live.game = pixels(160, 100)).texture) : p.id === "f1" ? timingTower(g, live, (live.tower = screen(256, 768)).texture) : p.id === "jarvis" ? smartSpeaker(g, live) : p.id === "touge" ? tougePsp(g, live) : p.id === "bill" ? parliament(g, live) : p.id === "nightwatch" ? nightCity(g, live) : p.id === "ecolo" ? robotCar(g, live) : null;
     if (made) { label.position.set(...made.label); if (made.round) solids.push({ x: p.x, z: p.z, r: made.round }); else solid(...(made.solid || [6.4, 5.6])); }
     if (p.id === "pspi") {
       const { pspi, screen: s } = buildPspi(); joinStill(pspi); pspi.scale.setScalar(0.118); pspi.position.y = 5.9; g.add(pspi); live.pspi = s; live.turntable = pspi;
