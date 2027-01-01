@@ -64,8 +64,9 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
   // overtones that don't line up, which is what makes it sound like metal. The notes and the timing are my best guess, as I found no measurements.
   const chimeOut = gain(0, out), BARS = [1047, 831], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
   function strike(hz, t) { for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.32, 0.3], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
-  function speedChime(kmh, close) {
-    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? close ? 0.075 : 0.042 : 0, chiming ? 0.01 : 0.12);               // stays on until 101, so it can't flicker at the limit
+  function speedChime(kmh, close, gas) {
+    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.45 : 1) * (0.11 + 0.15 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out
+                  // stays on until 101, so it can't flicker at the limit
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
@@ -74,7 +75,7 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
     /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, skim 0-1 = the F1 car's floor brushing the road, close = the bonnet camera */
     set(c) {
       const fresh = pulses && !c.silent && choose(c.car) === "new"; if (pulses) { const car = fresh ? c.car : null; if (fresh || told !== car) pulses.port.postMessage({ car, rpm: c.rpm, gas: c.gas, shifting: c.shifting }); told = car; }
-      speedChime(c.car === "ae86" && !c.noChime ? c.kmh : 0, c.close);
+      speedChime(c.car === "ae86" && !c.noChime ? c.kmh : 0, c.close, c.gas);
       for (const [id, e] of Object.entries(engines)) {
         if (id !== c.car || fresh || c.silent) { to(e.level.gain, 0); continue; }
         for (const n of e.notes) to(n.frequency, c.rpm / 120, 0.02);                          // one engine cycle takes two turns
