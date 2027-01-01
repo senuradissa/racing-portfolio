@@ -119,10 +119,21 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   const glow = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(new OutputPass());
+  const nothing = new THREE.Object3D(), settle = () => renderer.compile(nothing, camera, scene), waiting = () => renderer.info.programs.filter(p => !p.isReady()).length;      // three.js draws shadows before it counts the lights, so tell it about a change straight away
   return {
-    composer, level: 1,                      // starts on Medium
+    composer, level: 1, wanted: 1,           // starts on Medium
+    lights(level) { light.moon.castShadow = level > 0; lamps.use([2, 3, 6][level]); },
+    /** Change level without a freeze. Each level has its own number of lights, so the graphics card needs new programs. Get them ready a few at a time while you keep driving, then switch. */
+    async change(level) {
+      this.wanted = level; const list = new Map(); scene.traverse(o => { if (o.material) for (const m of [o.material].flat()) list.set(m.uuid + !!o.isInstancedMesh + o.receiveShadow, o); });
+      for (const o of list.values()) {
+        const had = renderer.info.programs.length, target = renderer.getRenderTarget(); this.lights(level); renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, camera, scene); this.lights(this.level); settle(); renderer.setRenderTarget(target);
+        if (renderer.info.programs.length > had) do await new Promise(r => setTimeout(r, 30)); while (waiting() > 2); if (this.wanted !== level) return;
+      }
+      while (waiting()) await new Promise(r => setTimeout(r, 30)); if (this.wanted === level) this.resize(level);
+    },
     resize(level = this.level) {
-      this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; light.moon.castShadow = level > 0; lamps.use([2, 3, 6][level]);
+      if (arguments.length) this.wanted = level; this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; this.lights(level); settle();
       const smooth = [0, 2, 4][level]; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }      // smoother edges cost more
       const fine = matchMedia("(pointer: coarse)").matches ? Math.min(devicePixelRatio, 2) * 0.65 : 1;      // phone screens pack in far more dots
       const ratio = level === 2 ? Math.min(devicePixelRatio, 2) : fine * (level === 1 ? 0.85 : 0.7);

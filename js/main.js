@@ -175,7 +175,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyC") say("Camera: " + cams.next());
   if (e.code === "KeyL") { if (model.popups) popups.up = !popups.up; say(!model.popups ? "This car has no pop-ups" : popups.up ? "Pop-ups up" : "Pop-ups down"); }
   if (e.code === "KeyT") startReplay();
-  if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
+  if (e.code === "KeyG") { autoQuality = false; picture.change((picture.wanted + 2) % 3); say("Graphics: " + QUALITY[picture.wanted]); try { localStorage.setItem("graphics", picture.wanted); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
 // the row of buttons in the menu presses the same keys, so phones can use them too
@@ -230,7 +230,7 @@ const settingsBox = buildSettings($("settings"), [
   ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
   ["AE86 speed chime", "choice", toggle("chime")], ["Camera shake", "choice", toggle("shake")],
   ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
-  ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.level + 1, set: i => { autoQuality = i === 0; if (i) picture.resize(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
+  ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.wanted + 1, set: i => { autoQuality = i === 0; if (i) picture.change(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
 ]);
 function openSettings() { if (replay || tour) return; if ($("menu").open) $("menu").close(); if (!paused()) { letGo(); settingsBox.open(); } }
 $("open-settings").onclick = openSettings; $("menu-settings").onclick = openSettings;
@@ -412,7 +412,7 @@ function watchSpeed(now) {
   if (document.hidden || took > 500 || now - from > 3000) { from = now; frames = late = 0; return; }
   frames++; if (took > 22) late++; if (now - from < 2000) return;
   slow = late > frames * 0.6 ? slow + 1 : 0; from = now; frames = late = 0;
-  if (slow >= 3 && picture.level > 0) { slow = 0; picture.resize(picture.level - 1); say("Graphics turned down to run smoother"); }
+  if (slow >= 3 && picture.level > 0 && picture.wanted === picture.level) { slow = 0; picture.change(picture.level - 1); say("Graphics turned down to run smoother"); }
 }
 let prev = performance.now();
 function frame(now) {
