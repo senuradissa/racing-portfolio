@@ -117,3 +117,5 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #extras button{ flex: 1; white-space: nowrap; border: 0; border-radius: 6px; background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; padding: 10px 14px; min-height: 44px; }
 .close{ position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 17px; cursor: pointer; }
 .fallback{ position: fixed; inset: 40% 20px auto; text-align: center; color: var(--paper); font-size: 18px; }
+#credits { margin: 14px 0 0; font-size: 12px; opacity: .7; }
+#credits a { color: inherit; }

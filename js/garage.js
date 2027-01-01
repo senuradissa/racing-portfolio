@@ -1,8 +1,9 @@
-// The road cars, built from code: a body shell with real wheel arches, a glass cabin with pillars, and wheels. No logos.
+// The road cars. The AE86 and the truck are built from code. The RX-7 and GT-R use other artists' models, loaded by models.js. No logos.
 // Everything is in metres with the ground at 0. +z is the front, +x is the car's left.
 import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
 import { bright } from "./look.js";
+import { MODELS, modelCar } from "./models.js";
 
 // ---------- tools ----------
 const paint = (color, e) => new THREE.MeshStandardMaterial({ color, roughness: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide, ...e });
@@ -75,7 +76,7 @@ const done = (c, wheelList, scale) => { const tail = new THREE.Mesh(new THREE.Bo
 
 // ---------- painted cars ----------
 /*
- * The AE86, RX-7 and GT-R are each one smooth body with a picture painted on it, measured from photos of real ones.
+ * The AE86 is one smooth body with a picture painted on it, measured from photos of real ones.
  * The picture has four parts: the side, the top, the front and the back. Only half of the last three is drawn, because cars are symmetrical.
  */
 const PX = 300, SIDE = [4.7, 1.42], HALF = 0.95, MIDZ = 2.25;             // pixels in a metre, and how many metres each part covers
@@ -171,54 +172,23 @@ export function buildHachiroku() {
 }
 
 // ---------- yellow RX-7, FD style ----------
-/** Keisuke's RX-7: the early Type R in yellow. One long curve from nose to tail, with a smoked band of lights across the back. */
+/** Keisuke's RX-7: the early FD Type R in yellow. The body is Jiaxing's model. */
 export function buildRx7() {
-  const c = start(), { k, shop, box, both, body } = c, yellow = "#f5b800", A = [[1.2125, 0.35, 0.31], [-1.2125, 0.352, 0.31]], skinPaint = paint(yellow, { roughness: 0.28 });
-  const b = { keys: [0.72, 0.02, -0.55], arches: A, sill: 0.17, flare: 0.012, wrap: [0.46, 0.36], power: 2.5, crown: 2, soft: true,
-    noseAt: [[0.17, 1.98], [0.24, 2.08], [0.34, 2.12], [0.44, 2.1], [0.52, 2.04], [0.58, 1.96], [0.62, 1.88]], tailAt: [[0.17, -2.02], [0.26, -2.11], [0.42, -2.155], [0.56, -2.14], [0.66, -2.085], [0.78, -2.035], [0.85, -1.98]],
-    belt: line([[2.1, 0.56], [1.75, 0.635], [1.45, 0.72], [1.15, 0.765], [0.75, 0.77], [0.2, 0.765], [-0.4, 0.79], [-0.9, 0.835], [-1.25, 0.855], [-1.7, 0.835], [-2.1, 0.79]], true), rail: line([[2.1, 0.575], [1.7, 0.66], [1.3, 0.755], [0.76, 0.805], [0.36, 0.985], [0.02, 1.115], [-0.3, 1.155], [-0.65, 1.135], [-1.05, 1.045], [-1.45, 0.945], [-1.75, 0.885], [-2.1, 0.83]], true), mid: line([[2.1, 0.59], [1.7, 0.675], [1.3, 0.745], [0.78, 0.83], [0.4, 1.04], [0.02, 1.19], [-0.3, 1.226], [-0.65, 1.205], [-1.05, 1.115], [-1.45, 1.0], [-1.75, 0.92], [-2.1, 0.85]], true),
-    sillW: line([[1.9, 0.74], [1.2, 0.8], [0, 0.79], [-1.2, 0.81], [-1.9, 0.72]], true), lowW: line([[1.9, 0.735], [1.55, 0.83], [1.2, 0.872], [0.55, 0.835], [-0.3, 0.835], [-1.2, 0.878], [-1.6, 0.845], [-1.95, 0.75]], true), beltW: line([[1.9, 0.63], [1.5, 0.745], [1.2, 0.785], [0.6, 0.765], [-0.3, 0.77], [-1.1, 0.79], [-1.6, 0.735], [-1.95, 0.64]], true), railW: line([[1.9, 0.52], [1.3, 0.62], [0.76, 0.66], [0.02, 0.52], [-0.4, 0.49], [-0.9, 0.51], [-1.4, 0.56], [-1.95, 0.55]], true) };
-  const p = painter().all(yellow), win = [[0.5, 0.81], [0.14, 1.03], [-0.14, 1.115], [-0.42, 1.115], [-0.6, 1.02], [-0.64, 0.87], [-0.56, 0.825]];
-  p.fill("side", win, GLASS, "glass", 0.07).line("side", win, 0.022, TRIM, "dull", 0.07, true); p.fill("side", [[-0.5, 0.84], [-0.47, 1.08], [-0.6, 1.0], [-0.625, 0.86]], TRIM, "dull", 0.04);
-  p.line("side", [[0.62, 0.78], [0.66, 0.55], [0.56, 0.24]], 0.008, GAP).line("side", [[-0.6, 0.83], [-0.66, 0.6], [-0.56, 0.36], [-0.46, 0.24]], 0.008, GAP).line("side", [[1.62, 0.66], [1.55, 0.5], [1.58, 0.4]], 0.006, "#b98a00"); p.fill("side", [[0.76, 0.5], [0.62, 0.46], [0.66, 0.3], [0.8, 0.27]], "#1b1c20", "dull", 0.02); p.box("side", 0.98, 0.9, 0.6, 0.632, "#ef7d1a", "lamp", 0.012); p.box("side", 1.86, 1.68, 0.43, 0.465, "#ef9a1a", "lamp", 0.014).box("side", -1.72, -1.9, 0.42, 0.455, "#c11a1f", "lamp", 0.014); p.disc("side", -1.45, 0.7, 0.07, "#dfa700", "paint").disc("side", -1.45, 0.7, 0.064, yellow, "paint");
-  p.fill("side", [[-1.72, 0.7], [-1.84, 0.785], [-2.3, 0.8], [-2.3, 0.63], [-1.86, 0.635]], "#140c0f", "glass", 0.03); p.box("side", 2.2, -2.2, 0, 0.19, TRIM, "dull");
-  p.fill("top", [[0.755, 0], [0.72, 0.62], [0.06, 0.475], [0.03, 0]], GLASS, "glass").line("top", [[0.755, 0], [0.72, 0.635], [0.05, 0.49], [0.02, 0]], 0.03, TRIM); p.fill("top", [[-0.62, -0.2], [-0.62, 0.36], [-0.86, 0.475], [-1.36, 0.5], [-1.56, 0.34], [-1.6, -0.2]], GLASS, "glass", 0.13).line("top", [[-0.6, -0.2], [-0.6, 0.37], [-0.85, 0.49], [-1.37, 0.515], [-1.58, 0.35], [-1.62, -0.2]], 0.03, TRIM, "dull", 0.13, true);
-  p.line("top", [[1.83, 0], [1.8, 0.3], [1.56, 0.66], [0.8, 0.67]], 0.008, "#a87e00"); p.fill("top", [[1.77, 0.36], [1.73, 0.6], [1.42, 0.655], [1.4, 0.36]], "#2a2316", "dull", 0.05);
-  p.fill("front", [[-0.2, 0.245], [0.5, 0.25], [0.44, 0.375], [-0.2, 0.39]], "#0b0b0d", "dull", 0.03).fill("front", [[0.55, 0.235], [0.74, 0.25], [0.72, 0.325], [0.56, 0.32]], "#0b0b0d", "dull", 0.02).fill("front", [[0.39, 0.425], [0.66, 0.43], [0.67, 0.49], [0.41, 0.5]], "#3b3f45", "lamp", 0.03).fill("front", [[0.405, 0.435], [0.64, 0.44], [0.65, 0.48], [0.42, 0.49]], "#e6ebf0", "lamp", 0.025); p.box("front", 0, 1, 0, 0.215, "#1c1d21", "dull");
-  p.fill("back", [[-0.2, 0.69], [0.3, 0.69], [0.37, 0.615], [0.98, 0.62], [0.98, 0.79], [-0.2, 0.79]], "#140c0f", "glass", 0.03).fill("back", [[0.4, 0.635], [0.57, 0.635], [0.57, 0.735], [0.36, 0.735]], "#a5151b", "lamp", 0.015).fill("back", [[0.58, 0.635], [0.7, 0.66], [0.69, 0.725], [0.58, 0.735]], "#c9611a", "lamp", 0.015); p.box("back", 0.3, 0.58, 0.43, 0.475, "#b3161c", "lamp", 0.018).box("back", 0.32, 0.4, 0.437, 0.468, "#e9e4dc", "lamp", 0.01).box("back", 0, 0.24, 0.29, 0.44, "#c99700").box("back", 0, 1, 0, 0.225, TRIM, "dull").line("back", [[0, 0.585], [0.9, 0.585]], 0.006, "#a87e00");
-  const made = carBody(b, p.material(), k.dark);
-  // pop-ups raised: a curved lid with one round-cornered lamp each
-  both(q => { shop.add(loft([[1.655, 0.105, 0.66, 0.745], [1.6, 0.135, 0.65, 0.775], [1.5, 0.14, 0.66, 0.785], [1.36, 0.12, 0.7, 0.765]].map(s => [...s, q * 0.5]), 3.2, 18), skinPaint); shop.add(loft([[1.668, 0.088, 0.674, 0.736], [1.655, 0.095, 0.668, 0.742]].map(s => [...s, q * 0.5]), 3, 18), k.lens); });
-  both(q => { shop.add(loft([[0.52, 0.05, 0.815, 0.89], [0.45, 0.085, 0.805, 0.915], [0.36, 0.08, 0.815, 0.91]].map(s => [...s, q * 0.865]), 2.4, 14), skinPaint); box(0.1, 0.035, 0.07, q * 0.775, 0.815, 0.43, skinPaint); });
-  // the low one-piece spoiler, joined to the boot at both ends
-  { const arch = e => 0.93 - 0.02 * e * e - 0.085 * Math.max(0, (e - 0.62) / 0.38) ** 1.6, blade = (top, v0) => panel((u, v) => { const x = (u - 0.5) * 2, e = Math.abs(x), chord = 0.2 - 0.05 * e, rise = 0.022 * Math.sin(v * Math.PI) * top; return [x * 0.63, arch(e) + rise + v * 0.018 - (top < 0 ? 0.012 : 0), -1.85 + 0.12 * e ** 2 - v * chord + v0]; }, 30, 5); shop.add(blade(1, 0), skinPaint); shop.add(blade(-0.3, 0), skinPaint); }
-  both(q => shop.add(made.lamp(-1, made.square(q * 0.385, q * 0.565, 0.64, 0.73)), k.glow)); shop.add(new THREE.CylinderGeometry(0.046, 0.046, 0.14, 16, 1, true), k.chrome, -0.5, 0.225, -2.02, Math.PI / 2); shop.add(new THREE.CircleGeometry(0.042, 14), k.dark, -0.5, 0.225, -2.07, 0, Math.PI);
-  label(body, 0.33, 0.165, 64, 0, 0.37, -2.166, Math.PI, plate("13-950", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.14, 64, 0, 0.385, 2.135, 0, plate("13-950", "#f4f4ee", "#1f6b3c"), -0.05); const silver = paint("#c9ccd1", { roughness: 0.3, metalness: 0.45 });
-  return finishCar(c, b, made, wheels(c.car, [[-0.755, 1.2125, 0.31, 0.225, 0.215], [0.755, 1.2125, 0.31, 0.225, 0.215], [-0.76, -1.2125, 0.31, 0.235, 0.215], [0.76, -1.2125, 0.31, 0.235, 0.215]], k, spoked(5, silver, silver, k, 0.075, 0.04)), 1.25);
+  if (!MODELS.rx7) return buildHachiroku();
+  const c = start(), { k, body } = c, yellow = "#f6bd00", m = modelCar("rx7", c.car, body, { paint: [yellow, "shiny"], trim: ["#101114", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], clear: ["#dfe6ee", "shiny"], amber: ["#ef7d1a", "shiny"], red: ["#7a1216", "shiny"], smoke: ["#12090c", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], rim: ["#c9ccd1", "metal"], rubber: ["#191a1e", "dull"] }, k);
+  c.box(1.36, 0.3, 0.01, 0, 0.28, 1.74, k.dark); c.box(1.5, 0.2, 0.01, 0, 0.68, -1.72, k.dark);                         // so you can't see inside through the openings
+  label(body, 0.33, 0.165, 64, 0, 0.42, 2.064, 0, plate("13-950", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.165, 64, 0, 0.42, -2.176, Math.PI, plate("13-950", "#f4f4ee", "#1f6b3c"));
+  return done(c, m.wheels, 1.25);
 }
 
 // ---------- black GT-R, R32 style ----------
-/** Nakazato's GT-R: broad shoulders, a thick rear pillar, four round lights and the big wing. */
+/** Nakazato's GT-R in black. The body is Blue3D's model. */
 export function buildGtr() {
-  const c = start(), { k, shop, box, both, body } = c, black = "#17191f", A = [[1.3075, 0.368, 0.325], [-1.3075, 0.368, 0.325]], skinPaint = paint(black, { roughness: 0.25 }), edge = "#3c404b";
-  const b = { keys: [0.88, 0.22, 0, -0.6, -0.86, -1.44, -1.56], arches: A, sill: 0.2, flare: 0.024, wrap: [0.3, 0.2], power: 3, crown: 2.6,
-    noseAt: [[0.2, 2.03], [0.26, 2.1], [0.4, 2.135], [0.54, 2.13], [0.58, 2.1], [0.6, 2.05], [0.68, 2.01], [0.71, 1.98]], tailAt: [[0.2, -2.28], [0.3, -2.37], [0.48, -2.4], [0.55, -2.385], [0.585, -2.34], [0.8, -2.31], [0.9, -2.27]],
-    belt: line([[2.05, 0.69], [1.7, 0.735], [1.3, 0.785], [0.86, 0.835], [0, 0.86], [-0.8, 0.885], [-1.3, 0.905], [-2.0, 0.905], [-2.3, 0.885]], true), rail: line([[2.05, 0.7], [1.3, 0.8], [0.9, 0.85], [0.22, 1.225], [0.02, 1.265], [-0.6, 1.275], [-0.86, 1.245], [-1.44, 0.985], [-1.58, 0.935], [-2.0, 0.925], [-2.3, 0.905]]), mid: line([[2.05, 0.725], [1.3, 0.845], [0.92, 0.895], [0.24, 1.27], [0.02, 1.32], [-0.6, 1.33], [-0.86, 1.295], [-1.44, 1.03], [-1.58, 0.965], [-2.0, 0.955], [-2.3, 0.925]]),
-    sillW: line([[2.0, 0.78], [1.3, 0.84], [0, 0.835], [-1.3, 0.85], [-2.3, 0.77]], true), lowW: line([[2.0, 0.79], [1.3, 0.868], [0.6, 0.845], [-0.5, 0.848], [-1.3, 0.875], [-1.9, 0.85], [-2.3, 0.79]], true), beltW: line([[2.0, 0.72], [1.3, 0.795], [0.8, 0.785], [-0.5, 0.79], [-1.3, 0.815], [-1.9, 0.78], [-2.3, 0.73]], true), railW: line([[2.0, 0.69], [0.9, 0.72], [0.22, 0.565], [-0.6, 0.55], [-0.86, 0.555], [-1.44, 0.63], [-1.58, 0.69], [-2.3, 0.68]]) };
-  const p = painter().all(black), door = [[0.76, 0.865], [0.2, 1.205], [0.02, 1.238], [-0.315, 1.245], [-0.38, 0.883]], rear = [[-0.465, 0.886], [-0.4, 1.243], [-0.58, 1.24], [-0.94, 0.935], [-0.9, 0.895]];
-  for (const w of [door, rear]) p.fill("side", w, "#232a33", "glass", 0.022).line("side", w, 0.018, "#050608", "dull", 0.022, true); p.line("side", [[1.9, 0.7], [0.86, 0.828], [0, 0.852], [-1.3, 0.897], [-2.2, 0.89]], 0.007, edge, "paint");
-  p.line("side", [[0.8, 0.84], [0.8, 0.5], [0.72, 0.3]], 0.008, "#050608").line("side", [[-0.42, 0.87], [-0.46, 0.55], [-0.42, 0.3]], 0.008, "#050608").line("side", [[0.92, 0.5], [-0.92, 0.52]], 0.012, edge, "paint").line("side", [[0.92, 0.285], [-0.92, 0.285]], 0.01, edge, "paint").box("side", -0.25, -0.38, 0.775, 0.81, "#33363f", "dull", 0.008); for (const [z, , y] of A) p.arc(z, y, 0.382, 0.012, edge, "paint"); p.fill("side", [[2.2, 0.6], [1.72, 0.625], [1.74, 0.695], [2.2, 0.695]], "#ef7d1a", "lamp"); p.line("side", [[1.68, 0.58], [2.2, 0.575]], 0.007, edge).line("side", [[-1.7, 0.57], [-2.5, 0.575]], 0.007, edge).box("side", -2.26, -2.5, 0.63, 0.77, "#24262d", "dull");
-  p.fill("top", [[0.93, 0], [0.885, 0.69], [0.25, 0.535], [0.23, 0]], "#1c232b", "glass").line("top", [[0.935, 0], [0.89, 0.7], [0.24, 0.55], [0.22, 0]], 0.025, "#050608"); p.fill("top", [[-0.9, 0], [-0.9, 0.5], [-1.42, 0.575], [-1.47, 0]], "#1c232b", "glass", 0).line("top", [[-0.88, 0], [-0.885, 0.52], [-1.43, 0.595], [-1.49, 0]], 0.022, "#050608").line("top", [[2.0, 0.6], [0.96, 0.66]], 0.008, edge, "paint").line("top", [[1.62, 0], [1.62, 0.6]], 0.004, edge, "paint").line("top", [[-1.6, 0], [-1.6, 0.66], [-2.26, 0.66]], 0.008, "#050608");
-  p.fill("front", [[0, 0.605], [0.33, 0.605], [0.33, 0.69], [0, 0.69]], "#050608", "dull").line("front", [[0, 0.635], [0.33, 0.635]], 0.01, edge).line("front", [[0, 0.663], [0.33, 0.663]], 0.01, edge).fill("front", [[0.345, 0.602], [0.63, 0.602], [0.66, 0.69], [0.345, 0.685]], "#dfe6ec", "lamp", 0.01).fill("front", [[0.645, 0.602], [1, 0.6], [1, 0.69], [0.67, 0.69]], "#ef7d1a", "lamp"); p.line("front", [[0, 0.585], [1, 0.585]], 0.008, "#050608").fill("front", [[-0.2, 0.3], [0.42, 0.3], [0.45, 0.43], [-0.2, 0.43]], "#050608", "dull", 0.015).box("front", 0, 0.38, 0.325, 0.405, "#6b707a", "dull"); for (let i = 0; i < 6; i++) p.line("front", [[0, 0.33 + i * 0.014], [0.38, 0.33 + i * 0.014]], 0.005, "#15171c");
-  p.fill("front", [[0.53, 0.345], [0.73, 0.345], [0.73, 0.435], [0.53, 0.435]], "#050608", "dull", 0.01).box("front", 0.55, 0.72, 0.38, 0.388, edge).fill("front", [[0.48, 0.235], [0.72, 0.245], [0.7, 0.275], [0.48, 0.268]], "#050608", "dull").line("front", [[0, 0.225], [1, 0.235]], 0.008, edge, "paint");
-  p.box("back", 0, 1, 0.575, 0.592, "#050608", "dull").fill("back", [[0.29, 0.615], [0.8, 0.615], [0.8, 0.785], [0.29, 0.785]], "#2a2d35", "dull", 0.05).line("back", [[0, 0.8], [0.28, 0.8]], 0.006, "#050608").box("back", 0.475, 0.545, 0.67, 0.73, "#b45a1c", "lamp").box("back", 0.25, 0.33, 0.36, 0.45, "#dcd9d2", "lamp", 0.008).line("back", [[0, 0.285], [0.9, 0.285]], 0.008, edge, "paint"); for (const x of [0.385, 0.64]) p.disc("back", x, 0.7, 0.085, "#050608", "dull").disc("back", x, 0.7, 0.074, "#a5151b").disc("back", x, 0.7, 0.03, "#d8402c");
-  const made = carBody(b, p.material(), k.dark);
-  both(q => { shop.add(made.lamp(1, made.square(q * 0.39, q * 0.59, 0.618, 0.672)), k.lens); for (const x of [0.385, 0.64]) shop.add(made.lamp(-1, made.ring(q * x, 0.7, 0.034, 0.07), 24, 2), k.glow); box(0.14, 0.1, 0.13, q * 0.9, 0.93, 0.56, skinPaint); box(0.11, 0.035, 0.06, q * 0.81, 0.885, 0.57, skinPaint); box(0.05, 0.085, 1.78, q * 0.845, 0.225, 0, skinPaint); });
-  // the wing: a wide blade that curves down into its two stands
-  shop.add(panel((u, v) => { const x = (u - 0.5) * 2, e = Math.abs(x), d = Math.max(0, (e - 0.86) / 0.14); return [x * 0.735, 1.1 - 0.135 * d ** 2 + 0.02 * v, -2.06 - v * 0.27]; }, 30, 3), skinPaint); shop.add(panel((u, v) => { const x = (u - 0.5) * 2, e = Math.abs(x), d = Math.max(0, (e - 0.86) / 0.14); return [x * 0.735, 1.1 - 0.135 * d ** 2 + 0.02 - 0.05 * v, -2.33 + 0.02 * v]; }, 30, 1), skinPaint); both(q => box(0.05, 0.14, 0.2, q * 0.69, 0.985, -2.17, skinPaint, 0.15));
-  shop.add(new THREE.CylinderGeometry(0.056, 0.056, 0.16, 18, 1, true), k.chrome, -0.47, 0.215, -2.29, Math.PI / 2); shop.add(new THREE.CircleGeometry(0.052, 16), k.dark, -0.47, 0.215, -2.35, 0, Math.PI);
-  label(body, 0.33, 0.165, 64, 0, 0.405, -2.412, Math.PI, plate("13-328", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.14, 64, 0, 0.465, 2.146, 0, plate("13-328", "#f4f4ee", "#1f6b3c")); const alloy = paint("#7d828c", { roughness: 0.3, metalness: 0.5 });
-  return finishCar(c, b, made, wheels(c.car, [[-0.77, 1.3075, 0.325, 0.225, 0.225], [0.77, 1.3075, 0.325, 0.225, 0.225], [-0.775, -1.3075, 0.325, 0.225, 0.225], [0.775, -1.3075, 0.325, 0.225, 0.225]], k, spoked(5, alloy, alloy, k, 0.085, 0.04)), 1.25);
+  if (!MODELS.gtr) return buildHachiroku();
+  const c = start(), { k, body } = c, m = modelCar("gtr", c.car, body, { paint: ["#17191f", "shiny"], trim: ["#0c0d10", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], clear: ["#dfe6ee", "shiny"], amber: ["#ef7d1a", "shiny"], red: ["#3a0a0d", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], rim: ["#8d9098", "metal"], disc: ["#8a8d93", "metal"], rubber: ["#191a1e", "dull"], still: ["#a01a1a", "shiny"] }, k);
+  c.box(1.5, 0.34, 0.01, 0, 0.38, 1.88, k.dark); c.box(0.9, 0.12, 0.01, 0, 0.62, 1.88, k.dark); c.shop.add(panel((u, v) => { const x = (u - 0.5) * 0.66; return [x, 0.655 + v * 0.09, -2.249 + x * x * 0.07]; }, 12, 1), paint("#101216", { roughness: 0.3 }));      // a plain panel between the lamps
+  label(body, 0.33, 0.165, 64, 0, 0.52, 2.276, 0, plate("13-328", "#f4f4ee", "#1f6b3c")); label(body, 0.3, 0.15, 64, 0, 0.47, -2.286, Math.PI, plate("13-328", "#f4f4ee", "#1f6b3c"));
+  return done(c, m.wheels, 1.25);
 }
 
 // ---------- the tofu truck ----------
