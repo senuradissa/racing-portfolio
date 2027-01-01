@@ -5,6 +5,7 @@ import { land } from "./height.js";
 import { wallAt } from "./walls.js";
 import { pitGap } from "./pitlane.js";
 import { PLACES } from "./projects.js";
+import { AKINA } from "./maps.js";
 import { changesOften, workshop } from "./build.js";
 import { bright, softDot } from "./look.js";
 
@@ -16,10 +17,10 @@ const CORNERS = [["La Source", sliceAt(40, 892), true], ["Eau Rouge", sliceAt(30
 // grandstands: middle slice, side (1 = left), length, rows
 const STANDS = [[58, 1, 42, 9], [back(CORNERS[1][1], 20), -1, 26, 7], [back(CORNERS[9][1], 95), 1, 30, 7]];
 
-const spot = (i, side, out) => { const p = pts[(i + N) % N], o = side * out; return { x: p.x + p.tz * o, z: p.z - p.tx * o, y: p.y, p, turn: Math.atan2(-p.tz * side, p.tx * side) }; };      // turn = facing the road
+const spot = (i, side, out) => { const p = pts[((i % N) + N) % N], o = side * out; return { x: p.x + p.tz * o, z: p.z - p.tx * o, y: p.y, p, turn: Math.atan2(-p.tz * side, p.tx * side) }; };      // turn = facing the road
 const standFrames = STANDS.map(([i, side, long, rows]) => ({ ...spot(i, side, wallAt(i, side) + 2.6), long, rows, deep: rows * 1.05 + 1 }));
 /** Is this spot taken by a grandstand? Trees ask before they grow. */
-export const standAt = (x, z, gap) => standFrames.some(f => { const dx = x - f.x, dz = z - f.z, c = Math.cos(f.turn), s = Math.sin(f.turn), a = dx * c - dz * s, b = dx * s + dz * c; return Math.abs(a) < f.long / 2 + gap && b < gap && b > -f.deep - gap; });
+export const standAt = (x, z, gap) => !AKINA && standFrames.some(f => { const dx = x - f.x, dz = z - f.z, c = Math.cos(f.turn), s = Math.sin(f.turn), a = dx * c - dz * s, b = dx * s + dz * c; return Math.abs(a) < f.long / 2 + gap && b < gap && b > -f.deep - gap; });
 const free = (x, z, room) => pitGap(x, z) > room && !standAt(x, z, room) && PLACES.every(p => Math.hypot(p.x - x, p.z - z) > 15 && Math.hypot(p.zx - x, p.zz - z) > 8);
 
 export function buildTrackside(scene, live) {
@@ -73,4 +74,4 @@ export function buildTrackside(scene, live) {
   const t = new THREE.CanvasTexture(sheet); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const words = new THREE.BufferGeometry(); words.setAttribute("position", new THREE.Float32BufferAttribute(signs.pos, 3)); words.setAttribute("uv", new THREE.Float32BufferAttribute(signs.uv, 2)); words.computeVertexNormals(); const sign = new THREE.Mesh(words, flat("#ffffff", { map: t, emissiveMap: t, emissive: "#5a5a5a" })); sign.receiveShadow = true; scene.add(sign);
   return { tents, corners: CORNERS, rows: row };
 }
-export const campAt = (x, z) => { const c = spot(sliceAt(700, 222), 1, 52); return Math.hypot(x - c.x, (z - c.z) * 1.5) < 30; };
+export const campAt = (x, z) => { if (AKINA) return false; const c = spot(sliceAt(700, 222), 1, 52); return Math.hypot(x - c.x, (z - c.z) * 1.5) < 30; };

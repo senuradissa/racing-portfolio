@@ -1,10 +1,11 @@
 // Everything you can visit. spot = roughly where it stands, in pixels on the same Spa map as js/track.js.
-import { nearest, pts, toWorld } from "./track.js";
+import { N, nearest, pts, toWorld } from "./track.js";
 import { garageAt, BOXES } from "./pitlane.js";
+import { AKINA } from "./maps.js";
 const SITE = "https://senuradissa.github.io/";
 const GH = "https://github.com/";
 
-export const PLACES = [
+export const ALL = [
   { id: "hub", title: "Home Hub", spot: [1622, 262], color: "#ffd166",
     tag: "ESP32 · Raspberry Pi · Python · C++", image: "images/home-hub.png",
     text: "A bedroom light that comes on when the door opens after dark, and a health dashboard, both running on one Raspberry Pi.\n\nThe house here works like the real thing: it notices you arriving, and turns the light off once nobody's around.",
@@ -36,9 +37,13 @@ export const PLACES = [
     links: [["GitHub", GH + "senuradissa"], ["LinkedIn", "https://www.linkedin.com/in/senura-dissanayake-73113626a"], ["Full portfolio", SITE]] },
 ];
 
+/** The ones you can drive to on this map. Everything is at Spa, and Touge Launcher is also waiting at the bottom of Akina. */
+export const PLACES = AKINA ? ALL.filter(p => p.id === "touge") : ALL;
+
 // Stand each one the same distance from the track, facing it, with its parking ring in between.
 const AWAY = 30, PARK = 17;
 for (const p of PLACES) {
+  if (AKINA) { const t = pts[N - 62], side = -1, nx = t.tz * side, nz = -t.tx * side; Object.assign(p, { x: t.x + nx * 25, z: t.z + nz * 25, a: Math.atan2(-nx, -nz), zx: t.x + nx * 9, zz: t.z + nz * 9 }); continue; }
   if (p.garage !== undefined) {              // in the pits: the building is the garage, the ring is its pit box
     const g = garageAt(p.garage), at = r => [g.x - g.tz * r, g.z + g.tx * r], [x, z] = at(BOXES + 0.35), [zx, zz] = at(6.6); Object.assign(p, { x, z, a: Math.atan2(g.tz, -g.tx), zx, zz }); continue;
   }

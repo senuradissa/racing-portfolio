@@ -1,18 +1,22 @@
 // Street lamps. There are lots of lamps but only a few REAL lights, which hop to whichever lamps are nearest the car.
 // The rest are faked: a glowing bulb, and a soft orange patch painted on the road.
 import * as THREE from "three";
-import { pts, nearest, N } from "./track.js";
+import { pts, corner, nearest, wrap, N, START, FINISH } from "./track.js";
+import { AKINA } from "./maps.js";
 import { wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
 import { pitGap } from "./pitlane.js";
 import { LOOK, bright, softDot } from "./look.js";
 
+/** On the mountain there are only a few lamps: at the top, at the bottom, and one on the way into each tight bend. */
+function mountainLamps() { const at = []; for (let i = 20; i < N - 10; i++) { const last = at.at(-1) ?? -99, ends = i < START + 70 || i > FINISH - 20, k = Math.abs(corner(i)); if (ends ? i - last >= 36 : i - last > 62 && k > 0.058 && k >= Math.abs(corner(wrap(i + 1)))) at.push(i); } return at; }
 const EVERY = 34, REAL = 6, TALL = 7.6;     // a lamp every 34 slices of track (about 27 units), and how many are real lights
 export function buildLamps(scene) {
   const list = [], pos = [], uv = [], m = new THREE.Matrix4(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-  for (let k = 0; k * EVERY < N - EVERY / 2; k++) {
-    const i = k * EVERY, p = pts[i];
-    for (const side of k % 2 ? [1, -1] : [-1, 1]) {                       // take turns, but use the other side if there's no room
+  const where = AKINA ? mountainLamps() : Array.from({ length: Math.ceil((N - EVERY / 2) / EVERY) }, (_, k) => k * EVERY);
+  for (const [k, i] of where.entries()) {
+    const p = pts[i];
+    for (const side of (AKINA ? corner(i) < 0 : k % 2) ? [1, -1] : [-1, 1]) {                       // take turns, but use the other side if there's no room
       const w = wallAt(i, side), at = o => [p.x + p.tz * o * side, p.z - p.tx * o * side], [x, z] = at(w + 1), [hx, hz] = at(w - 1.8);
       if (nearest(x, z).dist < w + 0.4 || pitGap(x, z) < 0.6 || PLACES.some(q => Math.hypot(q.x - x, q.z - z) < 13)) continue;
       list.push({ i, side, w, x, z, y: p.y, hx, hz, angle: Math.atan2(hx - x, hz - z), d: 0 }); break;
@@ -26,7 +30,7 @@ export function buildLamps(scene) {
   list.forEach((l, n) => {
     m.compose(new THREE.Vector3(l.x, l.y, l.z), turn.setFromAxisAngle(UP, l.angle), one); for (const a of [pole, arm, bulb]) a.setMatrixAt(n, m); tips.push(l.hx, l.y + TALL - 0.2, l.hz);
     // the patch of light: a small sheet that follows the road, so it never sinks into a hill
-    const A = 6, B = 4, corner = (a, b) => { const p = pts[(l.i + (a - A / 2) * 4 + N) % N], o = l.side * Math.min(l.w - 2.5 + (b / B - 0.5) * 19, l.w); return [[p.x + p.tz * o, p.y + 0.1, p.z - p.tx * o], [a / A, b / B]]; };
+    const A = 6, B = 4, corner = (a, b) => { const p = pts[wrap(l.i + (a - A / 2) * 4)], o = l.side * Math.min(l.w - 2.5 + (b / B - 0.5) * 19, l.w); return [[p.x + p.tz * o, p.y + 0.1, p.z - p.tx * o], [a / A, b / B]]; };
     for (let a = 0; a < A; a++) for (let b = 0; b < B; b++) for (const [q, r] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { const [xyz, t] = corner(a + q, b + r); pos.push(...xyz); uv.push(...t); }
   });
   pole.castShadow = true; pole.frustumCulled = arm.frustumCulled = bulb.frustumCulled = false; scene.add(pole, arm, bulb);

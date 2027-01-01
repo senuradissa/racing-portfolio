@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
 import { BOX, CARS, FEEL, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
-import { kerbAt, nearest, pts, HALF, N } from "./track.js";
+import { kerbAt, nearest, progress, pts, wrap, HALF, LOOP, N, START as LINE } from "./track.js";
+import { AKINA, MAP, openMap } from "./maps.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
 import { buildGhost } from "./ghost.js";
@@ -15,12 +16,13 @@ import { buildBounce, pose } from "./stance.js";
 import { buildSettings, change, settings } from "./settings.js";
 import { STOPS, buildGuide } from "./guide.js";
 import { buildFreeLook } from "./freelook.js";
-import { PLACES } from "./projects.js";
+import { ALL, PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
 import { changesOften, drawOnce, joinStill } from "./build.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp, softDot } from "./look.js";
 
 const $ = id => document.getElementById(id);
+if (AKINA) { $("scene").setAttribute("aria-label", "A 3D version of Mount Akina, a mountain road in Japan. Drive from the top to the bottom."); document.title = "Mt. Akina | " + document.title; $("intro").querySelector("b").textContent = "Mt. Akina"; $("intro").querySelector("span").textContent = "The downhill, from the top of the pass to the lights of Ikaho"; $("intro-guide").hidden = true; $("intro-map").textContent = "Drive Spa"; $("timing").querySelector("span").textContent = "Run"; }
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
 
 // ---------- scene ----------
@@ -45,7 +47,7 @@ function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = 
 const bounce = buildBounce();                                  // the F1 car's porpoising
 function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
-  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, bay = all[Math.min(i, all.length - 1)], share = i >= all.length - 1 && Object.keys(CARS).length - 1 > all.length ? (i >= all.length ? 1.75 : -1.75) : 0; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // one more car than garages, so two share the last one
+  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays,  bay = all[Math.min(i, all.length - 1)], share = i >= all.length - 1 && Object.keys(CARS).length - 1 > all.length ? (i >= all.length ? 1.75 : -1.75) : 0; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // one more car than garages, so two share the last one
     c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
@@ -62,16 +64,17 @@ skids.frustumCulled = false; const dummy = new THREE.Object3D(); dummy.position.
 let skidAt = 0, skidDist = 0;
 
 // ---------- state ----------
-const s = newState(), START = N - 9; placeOnTrack(s, START);
+const s = newState(), START = LOOP ? N - 9 : LINE - 9; placeOnTrack(s, START);
 const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0, look: 0 }, drive = { ...input };      // input = keys and touch, drive = those plus the controller
 let clock = 0, locked = false, place = null, houseSeen = -99;
-const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
-const lapKey = () => "spa-best2-" + carId;                       // each car keeps its own best lap
+const CHECKS = 12, segAt = i => Math.max(-1, Math.min(LOOP ? CHECKS - 1 : CHECKS, Math.floor(progress(i) * CHECKS)));      // which twelfth of the lap a slice is in. On an open road -1 is before the start and 12 is past the finish
+const lap = { next: 0, seg: segAt(nearest(s.x, s.z).i), running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
+const lapKey = () => MAP + "-best2-" + carId;                       // each car keeps its own best lap
 function loadBest() { Object.assign(lap, { best: null, bestS: [null, null, null] }); try { const b = JSON.parse(localStorage.getItem(lapKey())); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {} }
 loadBest();
 
 // ---------- drift score ----------
-const drift = newDrift(), driftKey = () => "spa-drift-" + carId; let bestDrift = 0, driftShown = -9;
+const drift = newDrift(), driftKey = () => MAP + "-drift-" + carId; let bestDrift = 0, driftShown = -9;
 function loadDrift() { bestDrift = 0; Object.assign(drift, newDrift()); try { const v = +localStorage.getItem(driftKey()); if (v > 0 && v < 1e7) bestDrift = Math.round(v); } catch {} }
 loadDrift();
 function updateDrift() {
@@ -91,7 +94,7 @@ const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(
 const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
 function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
-  placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: CHECKS - 1, running: false, marks: [] }); sectorColours = ["", "", ""];
+  placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
   locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
@@ -105,14 +108,15 @@ function updateRace() {
 let sectorColours = ["", "", ""];
 function updateLap() {
   if (s.near.dist > HALF + 3 && !s.inPit) return;         // the line runs across the pit lane as well, so a lap through the pits counts
-  const seg = Math.min(CHECKS - 1, s.near.t * CHECKS | 0); if (seg === lap.seg) return;
-  const crossed = seg === 0 && lap.seg === CHECKS - 1; lap.seg = seg;
-  if (crossed) {
-    if (lap.running && lap.next === 0) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? "First lap: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
+  const seg = segAt(s.near.i); if (seg === lap.seg) return;
+  const begun = seg === 0 && lap.seg === (LOOP ? CHECKS - 1 : -1), done = lap.running && (LOOP ? begun && lap.next === 0 : seg === CHECKS && lap.next === CHECKS); lap.seg = seg;
+  if (begun || done) {
+    if (done) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? LOOP ? "First lap: " : "First run: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
+    if (!begun) { Object.assign(lap, { running: false, next: 0 }); return; }      // the bottom of the mountain
     ghost.start(); Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
-  } else if (lap.running && seg === lap.next) { lap.next = (lap.next + 1) % CHECKS; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
+  } else if (lap.running && seg === lap.next) { lap.next = LOOP ? (lap.next + 1) % CHECKS : lap.next + 1; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
 }
 function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; }
 
@@ -133,16 +137,17 @@ $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("pane
 // ---------- jump menu ----------
 /** Put the car in front of a project. The lap doesn't count, because you skipped part of it. */
 function jumpTo(p) {
+  if (!PLACES.includes(p)) return openMap("spa", p.id);                 // the projects are at Spa
   endGuide();
   Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
-  Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
+  Object.assign(lap, { running: false, next: 0, marks: [], seg: segAt(s.near.i) }); sectorColours = ["", "", ""];
   Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); cams.snap();
 }
 function openMenu() { if (!paused()) { looked = true; letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
 $("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
 $("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
-$("menu").addEventListener("keydown", e => { const p = PLACES[+e.key - 1]; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
-$("places").append(...PLACES.map((p, i) => {
+$("menu").addEventListener("keydown", e => { const p = ALL[+e.key - 1]; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
+$("places").append(...ALL.map((p, i) => {
   const li = document.createElement("li"), go = document.createElement("button"), read = document.createElement("button"); go.className = "go"; go.style.setProperty("--c", p.color);
   go.append(Object.assign(document.createElement("b"), { textContent: `${i + 1}. ${p.title}` }), Object.assign(document.createElement("span"), { textContent: p.tag }));
   read.textContent = "Read"; read.setAttribute("aria-label", "Read about " + p.title);
@@ -152,6 +157,7 @@ $("places").append(...PLACES.map((p, i) => {
 // ---------- first visit: two short tips, each shown until you've done it ----------
 const touchy = matchMedia("(pointer: coarse)").matches, tips = [
   { text: touchy ? "Hold Go to drive. Slide your thumb on the left pad to steer." : "Hold W to drive, and steer with A and D.", done: () => Math.abs(s.speed) > 9, most: 60 },
+  AKINA ? { text: touchy ? "Race to the bottom. Tap Projects, then Race start, to go again." : "Race to the bottom. Press R to go again from the top, or P to go back to Spa.", done: () => looked, most: 14 } :
   { text: touchy ? "Each beam of light is a project. Park in its ring, or tap Projects to jump there." : "Each beam of light is a project. Park in its ring and press E, or press M to jump there.", done: () => place !== null || looked, most: 14 },
 ];
 let tip = tips.length, tipFrom = 0, looked = false; try { if (!localStorage.getItem("been-here")) tip = 0; } catch {}
@@ -173,6 +179,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyO") { openSettings(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
+  if (e.code === "KeyP") openMap(AKINA ? "spa" : "akina");
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
@@ -209,8 +216,8 @@ let refused = -9;
 /** The little panel by the gauge in sequential mode: your gear, and when to shift. */
 function showGear() {
   if (!BOX.manual) return; const d = BOX.drive, box = $("shifter"), k = engine.rpm / d.redline, go = s.gas > 0.3, kmh = Math.max(0, s.speed) * 7;
-  const hint = clock - refused < 0.9 && clock >= refused ? "no" : go && s.gear < d.gears.length - 1 && kmh > d.up[s.gear] * 0.955 ? "up" : s.gear > 0 && go && d.pull(s.gear - 1, kmh) > d.pull(s.gear, kmh) * 1.15 && kmh < d.up[s.gear - 1] * 0.8 ? "down" : "";
-  const gear = s.speed < -0.5 ? "R" : String(s.gear + 1); if (box.dataset.now === gear + hint) return; box.dataset.now = gear + hint; box.className = hint; box.querySelector("b").textContent = gear; box.querySelector("span").textContent = { up: "▲ Shift up", down: "▼ Shift down", no: "Too fast", "": "Gear" }[hint];
+  const hint = clock - refused < 0.9 && clock >= refused ? "no" : s.neutral ? "" : go && s.gear < d.gears.length - 1 && kmh > d.up[s.gear] * 0.955 ? "up" : s.gear > 0 && go && d.pull(s.gear - 1, kmh) > d.pull(s.gear, kmh) * 1.15 && kmh < d.up[s.gear - 1] * 0.8 ? "down" : "";
+  const gear = s.speed < -0.5 ? "R" : s.neutral ? "N" : String(s.gear + 1); if (box.dataset.now === gear + hint) return; box.dataset.now = gear + hint; box.className = hint; box.querySelector("b").textContent = gear; box.querySelector("span").textContent = { up: "▲ Shift up", down: "▼ Shift down", no: "Too fast", "": "Gear" }[hint];
 }
 for (const b of document.querySelectorAll("#touch [data-shift]")) b.addEventListener("pointerdown", e => { e.preventDefault(); changeGear(+b.dataset.shift); });
 
@@ -223,16 +230,18 @@ const guide = buildGuide({ cornering: () => FEEL.cornering, brakes: () => FEEL.b
 for (const box of [$("guide"), $("p-guide")]) box.append(...GUIDE_BUTTONS.map(([text, go]) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick: e => { go(); e.currentTarget?.blur?.(); } })));
 /** Puts the car on the track with the clock stopped. Nothing that happens on the tour counts as a lap or a drift. */
 function startAt(i) { placeOnTrack(s, i); noLap(); cams.snap(); }
-function noLap() { Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""]; Object.assign(drift, newDrift()); }
-function startGuide() { if (tour) endTour(); if (replay) endReplay(); for (const id of ["menu", "settings", "panel"]) if ($(id).open) $(id).close(); letGo(); locked = false; race = null; $("lights").hidden = true; setLights(0); guide.manual = BOX.manual; BOX.manual = false; $("shifter").hidden = true; guide.start(); say(touchy ? "Sit back. Touch the controls to take over" : "Sit back. Press any driving key to take over", 3200); }
+function noLap() { Object.assign(lap, { running: false, next: 0, marks: [], seg: segAt(s.near.i) }); sectorColours = ["", "", ""]; Object.assign(drift, newDrift()); }
+function startGuide() { if (AKINA) return openMap("spa", "", "guide"); if (tour) endTour(); if (replay) endReplay(); for (const id of ["menu", "settings", "panel"]) if ($(id).open) $(id).close(); letGo(); locked = false; race = null; $("lights").hidden = true; setLights(0); guide.manual = BOX.manual; BOX.manual = false; $("shifter").hidden = true; guide.start(); say(touchy ? "Sit back. Touch the controls to take over" : "Sit back. Press any driving key to take over", 3200); }
 function endGuide(text) { if (!guide.on) return; guide.stop(); noLap(); if (guide.manual) { BOX.manual = true; $("shifter").hidden = false; } fitGear(s); if (text) say(text, 2200); }
-$("menu-guide").onclick = startGuide; $("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
+$("menu-guide").onclick = startGuide; $("intro-map").onclick = e => { e.stopPropagation(); openMap(AKINA ? "spa" : "akina"); }; $("menu-map").onclick = () => openMap(AKINA ? "spa" : "akina"); $("menu-map").querySelector("b").textContent = AKINA ? "Drive Spa" : "Drive Mt. Akina"; $("menu-map").querySelector("span").textContent = AKINA ? "Where the projects are" : "A downhill run on a Japanese mountain road";
+$("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
 
 // ---------- settings ----------
 const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => settings[name] ? 0 : 1, set: i => change(name, i === 0) });
 const settingsBox = buildSettings($("settings"), [
   ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
   ["AE86 speed chime", "choice", toggle("chime")], ["Camera shake", "choice", toggle("shake")],
+  ["Map", "choice", { names: ["Spa", "Mt. Akina"], get: () => AKINA ? 1 : 0, set: i => { if (i !== (AKINA ? 1 : 0)) openMap(i ? "akina" : "spa"); } }],
   ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
   ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.wanted + 1, set: i => { autoQuality = i === 0; if (i) picture.change(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
 ]);
@@ -260,9 +269,9 @@ const readInputs = () => { pad.read(); for (const k in drive) drive[k] = Math.ma
 
 // ---------- self-driving, for testing ----------
 function autopilot() {
-  const v = Math.abs(s.speed), aim = pts[(s.near.i + Math.round(7 + v * 0.45)) % N];
+  const v = Math.abs(s.speed), aim = pts[wrap(s.near.i + Math.round(7 + v * 0.45))];
   let d = Math.atan2(aim.x - s.x, aim.z - s.z) - s.h; d = Math.atan2(Math.sin(d), Math.cos(d));
-  let bend = 0; for (let i = 2; i < 12 + v * 1.4; i += 3) bend = Math.max(bend, Math.abs(pts[(s.near.i + i) % N].bend));
+  let bend = 0; for (let i = 2; i < 12 + v * 1.4; i += 3) bend = Math.max(bend, Math.abs(pts[wrap(s.near.i + i)].bend));
   const want = Math.min(50, Math.sqrt(0.85 * FEEL.cornering / Math.max(bend, 0.004)));
   input.left = Math.max(0, Math.min(1, d * 3)); input.right = Math.max(0, Math.min(1, -d * 3)); input.gas = v < want ? 1 : 0; input.brake = v > want + 2 ? 1 : 0;
 }
@@ -324,15 +333,20 @@ function tick() {
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   if (!guide.on) { updateDrift(); updateLap(); } updateRace(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
-  const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
+  const hub = PLACES[0]; if (hub.id === "hub" && Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
   ended.x = s.x; ended.z = s.z; ended.h = s.h;
 }
 // ---------- opening flight: over La Source, past the pits, and down behind the car. Any key, tap or click skips it ----------
 let tour = null;
 function startTour() {
   const V = (...p) => new THREE.Vector3(...p), fx = Math.sin(s.h), fz = Math.cos(s.h), chase = V(s.x - fx * 11.5, s.y + 5.8, s.z - fz * 11.5), look = V(s.x + fx * 6, s.y + 1.4, s.z + fz * 6);
-  tour = { t: 0, long: 8.5, path: new THREE.CatmullRomCurve3([V(-352, 62, 205), V(-318, 42, 162), V(-276, 31, 138), V(-236, 27, 117), V(s.x - fx * 30, s.y + 15, s.z - fz * 30), chase], false, "centripetal"), aim: new THREE.CatmullRomCurve3([V(-262, 24, 95), V(-256, 24, 90), V(-250, 23, 88), V(-228, 21, 93), V(s.x, s.y + 2, s.z), look], false, "centripetal") };
+  if (AKINA) tour = mountainTour(V, fx, fz, chase, look); else tour = { t: 0, long: 8.5, path: new THREE.CatmullRomCurve3([V(-352, 62, 205), V(-318, 42, 162), V(-276, 31, 138), V(-236, 27, 117), V(s.x - fx * 30, s.y + 15, s.z - fz * 30), chase], false, "centripetal"), aim: new THREE.CatmullRomCurve3([V(-262, 24, 95), V(-256, 24, 90), V(-250, 23, 88), V(-228, 21, 93), V(s.x, s.y + 2, s.z), look], false, "centripetal") };
   document.body.classList.add("touring"); $("intro").hidden = false; $("intro").querySelector("small").textContent = touchy ? "Tap to start" : "Press any key to start";
+}
+/** Akina's opening: in from above the valley, over the hairpins, and down behind the car. */
+function mountainTour(V, fx, fz, chase, look) {
+  const over = (k, up, out = 0) => { const p = pts[Math.round(k * (N - 1))]; return V(p.x + p.tz * out, p.y + up, p.z - p.tx * out); };
+  return { t: 0, long: 10, path: new THREE.CatmullRomCurve3([over(0.84, 95, 30), over(0.66, 75), over(0.42, 62), over(0.2, 50), V(s.x - fx * 30, s.y + 22, s.z - fz * 30), chase], false, "centripetal"), aim: new THREE.CatmullRomCurve3([over(0.7, 0), over(0.5, 0), over(0.25, 0), over(0.06, 0), V(s.x, s.y + 2, s.z), look], false, "centripetal") };
 }
 function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.classList.remove("touring"); $("intro").style.opacity = 0; setTimeout(() => { $("intro").hidden = true; }, 500); }
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
@@ -376,13 +390,13 @@ function draw(dt) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
-  world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows) w.material.color.copy(home ? WARM : UNLIT);
-  for (const move of world.moving) move(clock, id => { const p = PLACES.find(q => q.id === id); return Math.hypot(p.x - s.x, p.z - s.z) < 90; });
-  world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
-  world.halo.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
+  if (world.door) world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows ?? []) w.material.color.copy(home ? WARM : UNLIT);
+  for (const move of world.moving) move(clock, id => { const p = PLACES.find(q => q.id === id); return !!p && Math.hypot(p.x - s.x, p.z - s.z) < 90; });
+  if (world.turntable) world.turntable.rotation.y = clock * 0.35;                            // one turn every 18 seconds
+  world.halo?.scale.setScalar(1 + Math.sin(clock * 3) * 0.05); for (const p of PLACES) world.rings[p.id].scale.setScalar(p === place ? 1.12 : 1 + Math.sin(clock * 2.4) * 0.03);
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
-  spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
+  spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1]?.[0] ?? 130) - far) / 25, 0, 1);
   beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const q of world.still) q.visible = Math.hypot(q.position.x - camera.position.x, q.position.z - camera.position.z) < LOOK.fogFar + 12;
@@ -394,7 +408,7 @@ function draw(dt) {
   gearbox(engine, s, gasNow, revving, !!replay, dt); showGear();
   const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
-    gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
+    gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: carId === "f1" ? bounce.touch : 0, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
@@ -405,11 +419,11 @@ function draw(dt) {
 function updateUi() {
   showDrift();
   if (!query.has("demo") && !tour && !guide.on) updateTips();
-  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1;
+  const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
   $("prompt").hidden = !place || paused() || guide.on || (BOX.manual && Math.abs(s.speed) >= 1.5); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
-  drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
+  drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); if (AKINA) return; drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;      // the rest are the screens on the landmarks at Spa
   drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
   [["Now", lap.running ? clock - lap.start : null], ["Last", lap.last], ["Best", lap.best], ["S1", lap.bestS[0]], ["S2", lap.bestS[1]], ["S3", lap.bestS[2]]].forEach(([n, t], i) => { const y = 158 + i * 106; g.fillStyle = "#b9b4ab"; g.font = "600 32px 'Segoe UI', sans-serif"; g.fillText(n, 22, y); g.fillStyle = i === 2 ? "#b26bff" : "#f4efe6"; g.font = "700 46px 'Segoe UI', sans-serif"; g.fillText(t == null ? "–" : i < 3 ? fmt(t) : t.toFixed(3), 22, y + 46, 216); }); world.tower.texture.needsUpdate = true;
@@ -439,9 +453,10 @@ if (query.has("slice")) placeOnTrack(s, +query.get("slice") || 0);
 if (query.has("view") || query.has("top")) cams.view = query.has("top") ? 3 : Math.min(VIEWS.length - 1, +query.get("view") || 0);
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
+if (query.has("guide")) startGuide();
 if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
-{ let seen = false; try { seen = sessionStorage.getItem("toured") === "1"; sessionStorage.setItem("toured", "1"); } catch {} if (query.has("tour") || (!query.size && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
+{ let seen = false; try { seen = sessionStorage.getItem("toured-" + MAP) === "1"; sessionStorage.setItem("toured-" + MAP, "1"); } catch {} if (query.has("tour") || ((!query.size || query.toString() === "map=akina") && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
 drawOnce(scene);
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);

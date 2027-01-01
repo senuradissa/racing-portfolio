@@ -1,8 +1,9 @@
 // The ghost: your best lap, driven again by a see-through car. While you drive, your position is written down ten times a second.
 import * as THREE from "three";
 import { CARS } from "./car.js";
+import { MAP } from "./maps.js";
 
-const GAP = 0.1, key = id => "spa-ghost2-" + id;      // seconds between notes
+const GAP = 0.1, key = id => MAP + "-ghost2-" + id;      // seconds between notes
 const round = v => Math.round(v * 100) / 100;
 export function buildGhost(scene) {
   const material = new THREE.MeshBasicMaterial({ color: "#5ec8ff", transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });

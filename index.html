@@ -32,7 +32,7 @@
 
   <div id="vignette"></div>
   <div id="replay" hidden><b>Replay</b><span></span><small></small></div>
-  <div id="intro" hidden><b>Drive my portfolio</b><span>A night lap of Spa, past the things I've built</span><small></small><button id="intro-guide" type="button">Show me around</button></div>
+  <div id="intro" hidden><b>Drive my portfolio</b><span>A night lap of Spa, past the things I've built</span><small></small><button id="intro-guide" type="button">Show me around</button> <button id="intro-map" type="button">Drive Mt. Akina</button></div>
 
   <header id="top">
     <div class="name">Senura Dissanayake</div>
@@ -69,6 +69,7 @@
     <span><kbd>E</kbd> look at a project</span>
     <span><kbd>M</kbd> jump to a project</span>
     <span><kbd>R</kbd> race start</span>
+    <span><kbd>P</kbd> Spa or Akina</span>
     <span><kbd>V</kbd> change car</span>
     <span><kbd>C</kbd> camera</span>
     <span><kbd>B</kbd> look back</span>
@@ -95,10 +96,11 @@
     <button class="close" aria-label="Close">✕</button>
     <h2 id="menu-title">Jump to a project</h2>
     <button id="menu-guide" type="button"><b>Show me around</b><span>The car drives itself to each project</span></button>
+    <button id="menu-map" type="button"><b></b><span></span></button>
     <ul id="places"></ul>
     <p id="pad-help">Controller: right trigger to go, left trigger to brake, left stick to steer, A or ✕ to drift, X or □ to look at a project. Push the right stick to look around and press it to look back, and up on the D-pad for the replay. With the sequential gearbox the bumpers change gear, so race start and ghost are in this menu.</p>
-    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyT">Watch best lap</button><button data-press="KeyG">Graphics</button><button data-press="KeyX">Gearbox</button><button data-press="KeyL">Pop-up lights</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button><button id="menu-settings">Settings</button></div>
-    <p id="credits">Car models: <a href="https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9" target="_blank" rel="noopener">AE86</a> by Martin Trafas, <a href="https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43" target="_blank" rel="noopener">RX-7 FD</a> by Jiaxing, <a href="https://sketchfab.com/3d-models/toon-japan-mazda-rx-7-savanna-034a81d5824b4a3380b0a9b8907759fd" target="_blank" rel="noopener">RX-7 FC</a> by LePoint_BAT, <a href="https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396" target="_blank" rel="noopener">GT-R</a> by Blue3D and Sil-Eighty from <a href="https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a" target="_blank" rel="noopener">S13</a> by bagged_ls and <a href="https://sketchfab.com/3d-models/nissan-180sx-421f81d9ecd340708a87374b502765cd" target="_blank" rel="noopener">180SX</a> by SixSong, and <a href="https://sketchfab.com/3d-models/nissan-fairlady-z-s30-devil-z-b1e020da6262425684a94d530029550e" target="_blank" rel="noopener">Devil Z</a> by S.K., all changed, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyP">Spa or Akina</button><button data-press="KeyC">Camera</button><button data-press="KeyT">Watch best lap</button><button data-press="KeyG">Graphics</button><button data-press="KeyX">Gearbox</button><button data-press="KeyL">Pop-up lights</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button><button id="menu-settings">Settings</button></div>
+    <p id="credits">Car models: <a href="https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9" target="_blank" rel="noopener">AE86</a> by Martin Trafas, <a href="https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43" target="_blank" rel="noopener">RX-7 FD</a> by Jiaxing, <a href="https://sketchfab.com/3d-models/toon-japan-mazda-rx-7-savanna-034a81d5824b4a3380b0a9b8907759fd" target="_blank" rel="noopener">RX-7 FC</a> by LePoint_BAT, <a href="https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396" target="_blank" rel="noopener">GT-R</a> by Blue3D and Sil-Eighty from <a href="https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a" target="_blank" rel="noopener">S13</a> by bagged_ls and <a href="https://sketchfab.com/3d-models/nissan-180sx-421f81d9ecd340708a87374b502765cd" target="_blank" rel="noopener">180SX</a> by SixSong, and <a href="https://sketchfab.com/3d-models/nissan-fairlady-z-s30-devil-z-b1e020da6262425684a94d530029550e" target="_blank" rel="noopener">Devil Z</a> by S.K., all changed, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mt. Akina's road: shape © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, heights from the <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">Geospatial Information Authority of Japan</a>, both changed.</p>
   </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
@@ -126,6 +128,7 @@
   <script type="module">
     // one red light for each real step, then lights out. Each pause lets the browser show the new light
     const lights = document.querySelectorAll("#loading i"), pause = () => new Promise(r => setTimeout(r, 40));
+    if (new URLSearchParams(location.search).get("map") === "akina") document.querySelector("#loading span").textContent = "Building Mt. Akina…";
     const load = async () => {
       let n = 1; for (const file of ["../vendor/three.module.min.js", "track.js", "world.js", "main.js"]) { await import("./js/" + file); lights[n++].className = "on"; await pause(); }
       document.getElementById("loading").classList.add("done"); setTimeout(() => document.getElementById("loading").remove(), 700);

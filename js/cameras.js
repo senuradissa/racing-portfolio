@@ -1,6 +1,7 @@
 // The cameras: four to drive with, and the TV cameras that film the replay. None of them may end up inside a barrier, a tree or the ground.
 import * as THREE from "three";
-import { pts, nearest, N } from "./track.js";
+import { pts, nearest, wrap, N } from "./track.js";
+import { AKINA } from "./maps.js";
 import { groundHeight } from "./height.js";
 import { outsideTrack, wallAt } from "./walls.js";
 import { pitGap } from "./pitlane.js";
@@ -11,7 +12,7 @@ export const VIEWS = ["Chase", "Close chase", "Bonnet", "Overhead"];
 // where the bonnet camera sits on each car: [height, forwards]
 const NOSE = { ae86: [1.02, 2.3], rx7: [0.95, 2.25], fc: [0.98, 2.3], sil80: [1.0, 2.35], gtr: [1.02, 2.4], devilz: [1.0, 2.2], kei: [1.3, 2.1], f1: [1.22, 1.0] };
 /** How far outside the barriers a spot is, counting the pit lane as inside. The pits get extra room because of the garage roofs. */
-const outside = (x, z) => { const t = outsideTrack(x, z); return t < -0.5 ? t : Math.min(t, pitGap(x, z) + 1.4); };
+const outside = (x, z) => { const t = outsideTrack(x, z); if (AKINA) return t - 2.6; return t < -0.5 ? t : Math.min(t, pitGap(x, z) + 1.4); };
 /** Pulls a camera back towards the car until it's inside the barriers, and keeps it above the ground. */
 function keepInside(cam, s, room, clear) {
   if (outside(cam.x, cam.z) > room) { let lo = 0, hi = 1; for (let i = 0; i < 16; i++) { const k = (lo + hi) / 2; outside(s.x + (cam.x - s.x) * k, s.z + (cam.z - s.z) * k) > room ? hi = k : lo = k; } cam.x = s.x + (cam.x - s.x) * lo; cam.z = s.z + (cam.z - s.z) * lo; }
@@ -62,15 +63,17 @@ const SHOTS = 17;
 function blocked(from, to, near) {
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, flat = dx * dx + dz * dz; for (const t of near) { const k = Math.max(0, Math.min(1, ((t.x - from.x) * dx + (t.z - from.z) * dz) / flat)), px = from.x + dx * k - t.x, pz = from.z + dz * k - t.z, y = from.y + dy * k - t.y; if (y < t.tall && px * px + pz * pz < t.r * t.r) return true; } return false;
 }
+/** Does the mountain itself get in the way? */
+const buried = (a, b) => { for (const k of [0.2, 0.35, 0.5, 0.65, 0.8]) if (groundHeight(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k) > a.y + (b.y - a.y) * k) return true; return false; };
 /** Picks a good spot for each stretch of track: just behind the barrier, up on a mast, with a clear view of the road. Takes 0.4 s in total, so it stops for breath at every yield and can be spread over many pictures. */
 export function* placeTvCameras(trees) {
   const solid = [...trees.map(t => ({ x: t.x, y: t.y, z: t.z, r: 2.35 * t.s + 0.5, tall: 9.4 * t.s })), ...PLACES.filter(p => p.garage === undefined).map(p => ({ x: p.x, y: groundHeight(p.x, p.z), z: p.z, r: 11, tall: 20 }))], shots = []; let lastSide = 1;
   for (let n = 0; n < SHOTS; n++) {
-    const from = Math.round(n * N / SHOTS), to = Math.round((n + 1) * N / SHOTS), watch = []; for (let i = from; i <= to; i += 12) { const p = pts[i % N]; watch.push({ x: p.x, y: p.y + 1, z: p.z }); } let best = null;
+    const from = Math.round(n * N / SHOTS), to = Math.round((n + 1) * N / SHOTS), watch = []; for (let i = from; i <= to; i += 12) { const p = pts[wrap(i)]; watch.push({ x: p.x, y: p.y + 1, z: p.z }); } let best = null;
     for (const at of [0.35, 0.5, 0.65, 0.8]) for (const side of [1, -1]) for (const out of [0.9, 2]) { yield; for (const up of [3.6, 5.6, 8]) {
-      const i = Math.round(from + (to - from) * at) % N, p = pts[i], o = side * (wallAt(i, side) + out), x = p.x + p.tz * o, z = p.z - p.tx * o, y = Math.max(groundHeight(x, z), p.y) + up;
+      const i = wrap(Math.round(from + (to - from) * at)), p = pts[i], o = side * (wallAt(i, side) + out), x = p.x + p.tz * o, z = p.z - p.tx * o, y = Math.max(groundHeight(x, z), p.y) + up;
       if (nearest(x, z).dist < wallAt(i, side) + out - 0.3 || pitGap(x, z) < 2 || standAt(x, z, 1)) continue; const near = solid.filter(t => Math.hypot(t.x - x, t.z - z) < 130); if (near.some(t => Math.hypot(t.x - x, t.z - z) < t.r + 0.4 && y - t.y < t.tall)) continue;
-      const eye = { x, y, z }, seen = watch.filter(w => !blocked(eye, w, near)).length / watch.length, score = seen * 10 + (side !== lastSide ? 0.5 : 0) - Math.abs(up - 5) * 0.06; if (!best || score > best.score) best = { ...eye, side, score, seen, from, to };
+      const eye = { x, y, z }, seen = watch.filter(w => !blocked(eye, w, near) && !(AKINA && buried(eye, w))).length / watch.length, score = seen * 10 + (side !== lastSide ? 0.5 : 0) - Math.abs(up - 5) * 0.06; if (!best || score > best.score) best = { ...eye, side, score, seen, from, to };
     } }
     if (best) { lastSide = best.side; shots.push(best); }
   }

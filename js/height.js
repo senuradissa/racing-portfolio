@@ -1,6 +1,7 @@
 // How high is the ground at any place? The road, land, car, camera and trees all ask this one question.
 import { pts, N } from "./track.js";
 import { PLACES } from "./projects.js";
+import { AKINA } from "./maps.js";
 import { nearPit, pitGap } from "./pitlane.js";
 
 export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };   // 0 below a, 1 above b, a soft S in between
@@ -11,6 +12,16 @@ export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) /
  */
 const EVERY = 10, WINDOW = 90, X = Float64Array.from(pts, p => p.x), Y = Float64Array.from(pts, p => p.y), Z = Float64Array.from(pts, p => p.z);      // plain lists of numbers, because this runs millions of times while loading
 const COARSE = Int32Array.from({ length: N / EVERY }, (_, k) => k * EVERY), NEARBY = new Int32Array(N / EVERY + WINDOW * 2);
+/**
+ * The mountainside. Going only by the road's height, the land either side of it would be flat. So every 10th slice also knows which way the
+ * mountain slopes around it, worked out from all the road within reach, and its vote rises or falls that way once you're off the road.
+ */
+const SIDEWAYS = 1.9, STEEPEST = 0.62, SHOULDER = 8.5, lean = AKINA ? Array.from(COARSE, i => {
+  let w = 0, sx = 0, sz = 0, sy = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0; for (const j of COARSE) { const dx = X[j] - X[i], dz = Z[j] - Z[i], k = Math.exp(-(dx * dx + dz * dz) / 7200), y = Y[j] - Y[i]; w += k; sx += k * dx; sz += k * dz; sy += k * y; xx += k * dx * dx; zz += k * dz * dz; xz += k * dx * dz; xy += k * dx * y; zy += k * dz * y; }
+  xx -= sx * sx / w; zz -= sz * sz / w; xz -= sx * sz / w; xy -= sx * sy / w; zy -= sz * sy / w; const d = xx * zz - xz * xz + 1e4, p = pts[i]; let gx = (xy * zz - zy * xz) / d, gz = (zy * xx - xy * xz) / d;      // the flat sheet that fits the road best
+  const along = gx * p.tx + gz * p.tz; gx = (gx - along * p.tx) * SIDEWAYS; gz = (gz - along * p.tz) * SIDEWAYS; const g = Math.hypot(gx, gz) || 1, k = STEEPEST * Math.tanh(g / STEEPEST) / g; return [gx * k, gz * k];
+}) : null;
+const soften = AKINA ? [0, 1].map(c => lean.map((_, i) => { let s = 0; for (let k = -6; k <= 6; k++) s += lean[Math.max(0, Math.min(lean.length - 1, i + k))][c]; return s / 13; })) : null;
 function vote(x, z) {
   let sum = 0, votes = 0, near = Infinity, best = 0;
   for (let k = 0; k < COARSE.length; k++) { const i = COARSE[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz; if (d2 < near) { near = d2; best = i; } }      // quick look at every 10th slice
@@ -22,10 +33,11 @@ function vote(x, z) {
   }
   for (let k = 0; k < n; k++) {
     const i = list[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz, q = d2 + 4, w = (k < fine ? EVERY : 1) / (q * q * q * q * q);      // close slices count far more. Multiplying is much faster than ** 5
-    sum += w * Y[i]; votes += w; if (d2 < near) near = d2;
+    sum += w * (AKINA ? Y[i] + slopeAway(i, -dx, -dz, d2) : Y[i]); votes += w; if (d2 < near) near = d2;
   }
   return { y: sum / votes, dist: Math.sqrt(near) };
 }
+function slopeAway(i, dx, dz, d2) { if (d2 < SHOULDER * SHOULDER) return 0; const d = Math.sqrt(d2), g = i / EVERY | 0, k = 55 * Math.tanh((d - SHOULDER) / 55) / d; return (soften[0][g] * dx + soften[1][g] * dz) * k; }
 const rolling = (x, z) => (Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + Math.sin(x * 0.011 - z * 0.016)) * 4;
 function natural(x, z) {
   const v = vote(x, z);
@@ -34,16 +46,19 @@ function natural(x, z) {
 
 // flat pads, so buildings don't stand on a slope
 const pads = PLACES.map(p => ({ x: p.x, z: p.z, r: 9 }));
-for (const p of pads) p.y = natural(p.x, p.z).y;
+for (const p of pads) p.y = AKINA ? pts[N - 62].y : natural(p.x, p.z).y;
+/** The car park at the top of Akina, on whichever side has more room. side: 1 = left, from and to = slices, y = its height. */
+export const LOT = AKINA ? (() => { const room = s => { let m = Infinity; for (let i = 8; i < 72; i += 4) { const x = pts[i].x + pts[i].tz * s * 22, z = pts[i].z - pts[i].tx * s * 22; for (let j = 90; j < N; j += 5) m = Math.min(m, Math.hypot(pts[j].x - x, pts[j].z - z)); } return m; }; return { side: room(1) > room(-1) ? 1 : -1, from: 8, to: 68, y: pts[38].y }; })() : null;
+if (LOT) for (const i of [12, 25, 38, 51, 64]) pads.push({ x: pts[i].x + pts[i].tz * LOT.side * 14, z: pts[i].z - pts[i].tx * LOT.side * 14, r: 9, y: LOT.y });
 
 export function land(x, z) {
   const v = natural(x, z);
   for (const p of pads) {
     const d = Math.hypot(p.x - x, p.z - z); if (d > p.r + 14) continue;
-    v.y += (p.y - v.y) * (1 - smooth(p.r, p.r + 14, d)) * smooth(13, 19, v.dist);   // never bend the road itself
+    v.y += (p.y - v.y) * (1 - smooth(p.r, p.r + 14, d)) * (AKINA ? smooth(6.4, 8, v.dist) : smooth(13, 19, v.dist));   // never bend the road itself
   }
   // the pit lane has its own smooth height, so the ground between the two roads follows it
-  if (x > -330 && x < -170 && z > 50 && z < 140) {
+  if (!AKINA && x > -330 && x < -170 && z > 50 && z < 140) {
     v.pit = pitGap(x, z); const w = (1 - smooth(1, 13, v.pit)) * smooth(7.5, 11, v.dist); if (w > 0) v.y += (nearPit(x, z).y - v.y) * w;
   }
   return v;

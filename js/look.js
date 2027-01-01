@@ -4,12 +4,13 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { joinMeshes } from "./build.js";
+import { AKINA } from "./maps.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 // ---------- mist ----------
 // Mist lies in the lowest parts of the valley. Everything already fades into fog with distance, so the mist is a small addition to that fog:
 // the lower something is, and the further away, the more of it you see through mist. No extra shapes to draw, so it costs next to nothing.
-const MIST = { level: 6.5, colour: "0.155, 0.205, 0.335", strength: 0.5, dip: "-211.0, -20.0", dipLevel: 13.5 };      // dip = the bottom of Eau Rouge, a hollow of its own
+const MIST = { level: AKINA ? 1.5 : 6.5, colour: "0.155, 0.205, 0.335", strength: 0.5, dip: AKINA ? "9999.0, 9999.0" : "-211.0, -20.0", dipLevel: 13.5 };      // dip = the bottom of Eau Rouge, a hollow of its own
 THREE.ShaderChunk.fog_pars_vertex = THREE.ShaderChunk.fog_pars_vertex.replace("varying float vFogDepth;", "varying float vFogDepth;\n\tvarying vec3 vMist;");
 THREE.ShaderChunk.fog_vertex = THREE.ShaderChunk.fog_vertex.replace("vFogDepth = - mvPosition.z;", "vFogDepth = - mvPosition.z;\n\tvMist = cameraPosition + mvPosition.xyz * mat3( viewMatrix );");
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace("varying float vFogDepth;", "varying float vFogDepth;\n\tvarying vec3 vMist;");
@@ -20,7 +21,7 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("gl_Frag
 
 export const LOOK = {
   exposure: 1.2,                             // overall brightness, like a camera
-  moon: 1.5, skyLight: 0.75,                 // moon = the light that casts shadows, skyLight = soft light from everywhere
+  moon: AKINA ? 1.8 : 1.5, skyLight: AKINA ? 1 : 0.75,                 // moon = the light that casts shadows, skyLight = soft light from everywhere
   streetLamps: 150, headlights: 14,
   glow: 0.45,                                // how much bright things bleed light. 0 = off
   wet: 0.6,                                  // how rough the road is. 0.2 = soaking, 1 = bone dry
@@ -96,7 +97,7 @@ export function buildSky(scene) {
     h.position.set(Math.cos(a) * r, -8, Math.sin(a) * r); h.scale.set(95 + rnd() * 60, 32 + rnd() * 42 - (i % 3) * 6, 60); h.rotation.y = -a + Math.PI / 2; h.updateMatrix(); hills[i % 3].list.push(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8).toNonIndexed().applyMatrix4(h.matrix), hills[i % 3].m));
   }
   for (const h of hills) sky.add(joinMeshes(h.list));
-  scene.add(sky); scene.fog = new THREE.Fog("#1b2747", LOOK.fogNear, LOOK.fogFar); return sky;
+  scene.add(sky); scene.fog = new THREE.Fog(AKINA ? "#16203d" : "#1b2747", LOOK.fogNear, LOOK.fogFar); return sky;
 }
 
 // ---------- moonlight ----------

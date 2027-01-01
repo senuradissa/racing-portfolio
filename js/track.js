@@ -1,6 +1,8 @@
-// The circuit: a closed curve, plus "where am I on it?" lookups used for grip, lap timing and the maps.
+// The road: a curve, plus "where am I on it?" lookups used for grip, lap timing and the maps. Spa is a loop. Akina has a top and a bottom.
 import * as THREE from "three";
 import { SURFACE, worldPattern } from "./look.js";
+import { AKINA } from "./maps.js";
+import { ROAD } from "./akina.js";
 
 // Spa-Francorchamps, traced from a map that is 1600 pixels wide. Each one is [across, down, height]: pixels in that picture,
 // then metres above the lowest part of the lap (estimated). They are listed
@@ -27,22 +29,29 @@ const SCALE = 0.44, MIDDLE = [790, 505];    // world units per pixel, and the pi
 const HILLS = 0.4;                         // world units per metre of height. 0 = flat, 1 = mountains
 /** Map pixel -> place in the world: move the middle to (0, 0), then shrink. */
 export const toWorld = ([px, py]) => ({ x: (px - MIDDLE[0]) * SCALE, z: (py - MIDDLE[1]) * SCALE });
-export const HALF = 6.5;                    // half the track width
-export const N = 3000;                      // how many slices the track is cut into
+export const HALF = AKINA ? 5 : 6.5;         // half the track width
+export const LOOP = !AKINA;                  // does the end join up with the start?
 
-const curve = new THREE.CatmullRomCurve3(SPA.map(p => { const { x, z } = toWorld(p); return new THREE.Vector3(x, p[2] * HILLS, z); }), true, "centripetal");
-curve.arcLengthDivisions = 6000;
+const curve = new THREE.CatmullRomCurve3(AKINA ? ROAD.map(([x, z, y]) => new THREE.Vector3(x, y, z)) : SPA.map(p => { const { x, z } = toWorld(p); return new THREE.Vector3(x, p[2] * HILLS, z); }), LOOP, "centripetal");
+curve.arcLengthDivisions = LOOP ? 6000 : 9000;
 export const LENGTH = curve.getLength();
+export const N = LOOP ? 3000 : Math.round(LENGTH / 0.794 / 60) * 60;      // how many slices the track is cut into, each about 0.8 long
+/** A slice number that's always on the road: round and round on a loop, stopping at the ends of an open road. */
+export const wrap = LOOP ? i => ((i % N) + N) % N : i => Math.max(0, Math.min(N - 1, i));
+/** The slices where the clock starts and stops. On a loop they're the same line. */
+export const START = LOOP ? 0 : 84, FINISH = LOOP ? N : N - 140;
+/** How far through the lap or the run a slice is, from 0 to 1. Below 0 = not started, 1 or more = finished. */
+export const progress = i => (i - START) / (FINISH - START);
 export const pts = Array.from({ length: N }, (_, i) => {
-  const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N);
+  const u = i / (LOOP ? N : N - 1), p = curve.getPointAt(u), t = curve.getTangentAt(u);
   const flat = Math.hypot(t.x, t.z);          // direction seen from above, so hills don't affect the steering maths
   return { x: p.x, y: p.y, z: p.z, tx: t.x / flat, tz: t.z / flat, bend: 0, slope: 0 };
 });
 const rough = pts.map(p => p.y);            // smooth the heights a little, then work out how steep each slice is
-pts.forEach((p, i) => { let s = 0; for (let k = -12; k <= 12; k++) s += rough[(i + k + N) % N]; p.y = s / 25; });
-pts.forEach((p, i) => { p.slope = (pts[(i + 3) % N].y - pts[(i - 3 + N) % N].y) / (6 * LENGTH / N); });
+pts.forEach((p, i) => { let s = 0; for (let k = -12; k <= 12; k++) s += rough[wrap(i + k)]; p.y = s / 25; });
+pts.forEach((p, i) => { p.slope = (pts[wrap(i + 3)].y - pts[wrap(i - 3)].y) / (6 * LENGTH / N); });
 pts.forEach((p, i) => {                     // how sharply the track turns here (+ = left)
-  const a = pts[(i - 6 + N) % N], b = pts[(i + 6) % N];
+  const a = pts[wrap(i - 6)], b = pts[wrap(i + 6)];
   p.bend = (b.tx * a.tz - a.tx * b.tz) / (12 * LENGTH / N);
 });
 
@@ -62,8 +71,8 @@ export function nearest(x, z) {
 
 /** Is this part of a proper corner? Averaged, so a tiny wiggle doesn't count. */
 /** Is there a red and white kerb on this side of the track here? side: 1 = left, -1 = right. */
-export const kerbAt = (i, side) => { const c = corner((i % N + N) % N); return Math.abs(c) > 0.017 && Math.sign(c) === side; };
-export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[(i + k + N) % N].bend; return s / 21; };
+export const kerbAt = (i, side) => { if (AKINA) return false; const c = corner((i % N + N) % N); return Math.abs(c) > 0.017 && Math.sign(c) === side; };
+export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[wrap(i + k)].bend; return s / 21; };
 
 /** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece, and an offset can be a function of i. */
 export function ribbon(from, to, y, colour, material = SURFACE.paint) {
@@ -73,7 +82,7 @@ export function ribbon(from, to, y, colour, material = SURFACE.paint) {
   const v = (p, o) => { const most = Math.sign(o) === Math.sign(p.bend) ? Math.max(HALF + 1.3, 0.9 / (Math.abs(p.bend) + 1e-6)) : 1e9, k = Math.sign(o) * Math.min(Math.abs(o), most); return [p.x + p.tz * k, p.y + y, p.z - p.tx * k]; };
   const up = p => { const l = Math.hypot(1, p.slope); return [-p.slope * p.tx / l, 1 / l, -p.slope * p.tz / l]; };
   for (let i = 0; i < N; i++) {
-    const hex = colour(i); if (hex === null) continue;
+    const hex = colour(i); if (hex === null || (!LOOP && i === N - 1)) continue;
     const a = pts[i], b = pts[(i + 1) % N], next = (i + 1) % N; c.set(hex);
     const [a0, a1] = [start(i), stop(i)].sort((p, q) => p - q), [b0, b1] = [start(next), stop(next)].sort((p, q) => p - q);      // smallest first keeps the faces pointing up
     const A = v(a, a0), B = v(a, a1), C = v(b, b0), D = v(b, b1), n = up(a), m = up(b);

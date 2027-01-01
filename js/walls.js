@@ -1,25 +1,26 @@
 // The barriers. They keep you on the circuit: tight on the straights, further back where you might run wide or want to park.
 import * as THREE from "three";
 import { SURFACE } from "./look.js";
-import { pts, nearest, corner, HALF, N } from "./track.js";
+import { pts, nearest, corner, wrap, HALF, LOOP, N } from "./track.js";
+import { AKINA } from "./maps.js";
 import { PLACES } from "./projects.js";
 import { pitGap, pitHit } from "./pitlane.js";
 
-const TIGHT = 11, WIDE = 18;                // distance from the middle of the road
+const TIGHT = AKINA ? HALF + 1.7 : 11, WIDE = AKINA ? HALF + 2.9 : 18, PARKING = AKINA ? 14 : 18, LEAST = AKINA ? 1.5 : 2;      // distance from the middle of the road
 
 /** Distance to the barrier at every slice, for one side: 1 = left, -1 = right. */
 function distances(side) {
   const want = pts.map((p, i) => {
     const c = corner(i); let w = Math.abs(c) > 0.011 && Math.sign(c) === -side ? WIDE : TIGHT;            // outside of a corner
-    for (const q of PLACES) { if (q.garage !== undefined) continue; const dx = q.zx - p.x, dz = q.zz - p.z; if (Math.hypot(dx, dz) < 30 && (dx * p.tz - dz * p.tx) * side > 0) w = WIDE; }   // room to park
+    for (const q of PLACES) { if (q.garage !== undefined) continue; const dx = q.zx - p.x, dz = q.zz - p.z; if (Math.hypot(dx, dz) < 30 && (dx * p.tz - dz * p.tx) * side > 0) w = PARKING; }   // room to park
     return w;
   });
-  const spread = 22, soft = want.map((_, i) => { let s = 0; for (let k = -spread; k <= spread; k++) s += want[(i + k + N) % N]; return s / (spread * 2 + 1); });
+  const spread = 22, soft = want.map((_, i) => { let s = 0; for (let k = -spread; k <= spread; k++) s += want[wrap(i + k)]; return s / (spread * 2 + 1); });
   const room = (x, z) => { let m = Infinity; for (let j = 0; j < N; j += 3) { const dx = pts[j].x - x, dz = pts[j].z - z, q = dx * dx + dz * dz; if (q < m) m = q; } return Math.sqrt(m); };
   // pull the barrier in wherever it would end up nearer to some other bit of road than its own (tight bends, chicanes, hairpins)
-  const fit = soft.map((w, i) => { const p = pts[i]; if (i % 3) return Infinity; while (w > HALF + 2 && room(p.x + p.tz * w * side, p.z - p.tx * w * side) < w * 0.94) w -= 0.5; return w; });
-  const least = fit.map((_, i) => { let m = Infinity; for (let k = -9; k <= 9; k++) m = Math.min(m, fit[(i + k + N) % N]); return m; });
-  return least.map((_, i) => { let s = 0; for (let k = -9; k <= 9; k++) s += least[(i + k + N) % N]; return Math.max(HALF + 2, s / 19); });
+  const fit = soft.map((w, i) => { const p = pts[i]; if (i % 3) return Infinity; while (w > HALF + LEAST && room(p.x + p.tz * w * side, p.z - p.tx * w * side) < w * 0.94) w -= 0.5; return w; });
+  const least = fit.map((_, i) => { let m = Infinity; for (let k = -9; k <= 9; k++) m = Math.min(m, fit[wrap(i + k)]); return m; });
+  return least.map((_, i) => { let s = 0; for (let k = -9; k <= 9; k++) s += least[wrap(i + k)]; return Math.max(HALF + LEAST, s / 19); });
 }
 const left = distances(1), right = distances(-1);
 
@@ -28,11 +29,14 @@ export function wallHit(x, z, near, size) {
   const a = trackHit(x, z, near, size); if (!a) return null;
   const b = pitHit(x, z, size); return b && (a.depth < b.depth ? a : b);                    // being inside the track OR the pit lane is fine
 }
+/** On an open road, how far past either end of it is this spot? Below 0 = not past it. */
+const pastEnd = (x, z, i) => { if (LOOP || (i > 0 && i < N - 1)) return -Infinity; const p = pts[i]; return ((x - p.x) * p.tx + (z - p.z) * p.tz) * (i ? 1 : -1); };
 /** How far outside the track's own barriers a spot is. Below 0 = inside. */
 export function outsideTrack(x, z) {
-  const { i } = nearest(x, z), p = pts[i], off = (x - p.x) * p.tz - (z - p.z) * p.tx; return off > 0 ? off - left[i] : -off - right[i];
+  const { i } = nearest(x, z), p = pts[i], off = (x - p.x) * p.tz - (z - p.z) * p.tx; return Math.max(off > 0 ? off - left[i] : -off - right[i], pastEnd(x, z, i));
 }
 function trackHit(x, z, near, size) {
+  const end = pastEnd(x, z, near.i) + size; if (end > 0) { const p = pts[near.i], s = near.i ? -1 : 1; return { depth: end, nx: p.tx * s, nz: p.tz * s }; }
   const p = pts[near.i], off = (x - p.x) * p.tz - (z - p.z) * p.tx;                         // + = left of the road's middle
   const over = off > 0 ? off - (left[near.i] - size) : -off - (right[near.i] - size); if (over <= 0) return null;
   const s = off > 0 ? -1 : 1; return { depth: over, nx: p.tz * s, nz: -p.tx * s };

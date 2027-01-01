@@ -1,7 +1,9 @@
 // The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
-import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
-import { land, smooth } from "./height.js";
+import { pts, nearest, ribbon, corner, HALF, LOOP, N, START, FINISH } from "./track.js";
+import { AKINA } from "./maps.js";
+import { buildMountain, layBanks } from "./mountain.js";
+import { LOT, land, smooth } from "./height.js";
 import { buildWalls, wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
 import { buildPspi } from "./pspi.js";
@@ -14,7 +16,7 @@ import { joinMeshes, joinStill } from "./build.js";
 import { groundShade, layKerbs, layRoad, treeKinds, treeKind, treeColour, verge } from "./scenery.js";
 import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
 
-export const EDGE = 560;                     // drive further out than this and you are put back on the track
+export const EDGE = AKINA ? 640 : 560;                     // drive further out than this and you are put back on the track
 export const solids = [];                    // {x, z, r} circles and {x, z, hw, hd, a} boxes, a = angle
 export const props = [];                     // cones and tyres that fly when hit
 
@@ -51,12 +53,13 @@ function scatter(scene, geometry, material, items, shadows = true) {
 }
 /** Tufts of long grass along the verges and at the foot of the barriers. */
 function tufts(scene) {
-  const pos = [], col = [], o = new THREE.Object3D(), c = new THREE.Color(), COUNT = 7000;
+  const pos = [], col = [], o = new THREE.Object3D(), c = new THREE.Color(), COUNT = AKINA ? 4200 : 7000;
   for (let i = 0; i < 6; i++) for (const w of [0.06, -0.06]) { const a = i * 1.05, x = Math.cos(a), z = Math.sin(a), h = 0.35 + (i % 3) * 0.12; pos.push(x * 0.1 - z * w, 0, z * 0.1 + x * w, x * 0.1 + z * w, 0, z * 0.1 - x * w, x * 0.32, h, z * 0.32); col.push(0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 1, 1, 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
   const items = [];
   for (let tries = 0; items.length < COUNT && tries < COUNT * 4; tries++) {
     const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, k = corner(i), wall = wallAt(i, side); if (Math.abs(k) > 0.011 && Math.sign(k) === -side) continue;   // not in the gravel
+    if (AKINA) { const o2 = (wall + 0.4 + rnd() ** 2 * 5) * side, x = p.x + p.tz * o2, z = p.z - p.tx * o2; if (nearest(x, z).dist < Math.abs(o2) - 1 || (i < 80 && side === LOT.side)) continue; o.position.set(x, land(x, z).y - 0.05, z); o.rotation.y = rnd() * 6; o.scale.setScalar(0.8 + rnd() * 1.1); o.updateMatrix(); items.push({ x, z, matrix: o.matrix.clone(), color: c.set(GRASS).multiplyScalar(0.7 + rnd() * 0.6).clone() }); continue; }
     const off = rnd() < 0.5 ? wall - 0.15 - rnd() * 0.5 : HALF + 1.6 + rnd() * (wall - HALF - 1.8); if (off < HALF + 1.5) continue;
     const x = p.x + p.tz * off * side, z = p.z - p.tx * off * side; if (nearest(x, z).dist < HALF + 1.4 || pitGap(x, z) < 0.3) continue;
     o.position.set(x, p.y - 0.02, z); o.rotation.y = rnd() * 6; o.scale.setScalar(0.7 + rnd() * 0.9); o.updateMatrix(); items.push({ x, z, matrix: o.matrix.clone(), color: c.set(GRASS).multiplyScalar(0.8 + rnd() * 0.7).clone() });
@@ -71,8 +74,8 @@ export function buildWorld(scene, sky, started = () => {}) {
   const c = new THREE.Color(); live.sky = sky;   // follows the camera
   // land: a big sheet of squares, each corner lifted to the right height. Small squares by the track, bigger further out
   const lines = half => { const v = []; for (let a = -half; a <= half; a += 4) v.push(a); for (let a = half, s = 5; a < 1700; s *= 1.22) { a += s; v.push(a); v.unshift(-a); } return v; };
-  const gx = lines(440), gz = lines(284), land3 = [], index = [];
-  for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99)), z); }   // tucked just under the road and its verges
+  const gx = lines(AKINA ? 424 : 440), gz = lines(AKINA ? 376 : 284), land3 = [], index = [];
+  for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - (AKINA ? 1.7 * (1 - smooth(13.5, 18, v.dist)) : 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99))), z); }   // tucked just under the road and its verges
   for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals(); sheet.setAttribute("color", new THREE.Float32BufferAttribute(land3.flatMap((_, i) => i % 3 ? [] : groundShade(land3[i], land3[i + 2])), 3));
   const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; ground.renderOrder = 8; scene.add(ground);      // drawn after everything standing on it, so hidden parts of it cost nothing
@@ -83,23 +86,25 @@ export function buildWorld(scene, sky, started = () => {}) {
   layRoad(scene);
   const run = (i, s) => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s; };      // verges: gravel outside the corners, grass elsewhere
   const edge = s => i => { const p = pts[i], o = s * 13, near = p.x > -330 && p.x < -170 && p.z > 50 && pitGap(p.x + p.tz * o, p.z - p.tx * o) < 6; return s * (near ? wallAt(i, s) + 0.4 : HALF + 12); };      // stop at the barrier beside the pit lane
-  lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : verge(i, s), SURFACE.grass))); lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)));
+  if (AKINA) { layBanks(scene); paint.push(ribbon(-0.07, 0.07, 0.06, () => "#d99a2b")); }      // a solid orange line down the middle: no overtaking
+  else lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : verge(i, s), SURFACE.grass))); if (!AKINA) lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)));
   for (const s of [-1, 1]) {
-    paint.push(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
+    paint.push(ribbon(s * (HALF - (AKINA ? 0.36 : 0.4)), s * (HALF - (AKINA ? 0.18 : 0)), 0.06, () => "#f4efe6"));
   }
   lay(...paint); layKerbs(scene); started();
   // chequered line and gantry at the start
-  const p0 = pts[0], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
+  const p0 = pts[START], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
   start.position.set(p0.x, p0.y, p0.z); start.rotation.y = startAngle; scene.add(start);
   const squares = screen(12, 2); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) { squares.ctx.fillStyle = (i + j) % 2 ? "#14161c" : "#f4efe6"; squares.ctx.fillRect(i, j, 1, 1); } squares.texture.magFilter = THREE.NearestFilter; squares.texture.generateMipmaps = false; squares.texture.minFilter = THREE.LinearFilter;
   const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF / 3).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: squares.texture })); line.position.y = 0.09; line.receiveShadow = true; start.add(line);
+  if (!LOOP) { const q = pts[FINISH], end = line.clone(); end.position.set(q.x, q.y + 0.09, q.z); end.rotation.set(-Math.atan(q.slope), Math.atan2(q.tx, q.tz), 0, "YXZ"); scene.add(end); line.rotation.x = -Math.atan(p0.slope); }
   const dark = mat("#22252e");
-  for (const s of [-1, 1]) {
+  if (LOOP) for (const s of [-1, 1]) {
     box(start, 0.7, 7, 0.7, s * (HALF + 2.2), 3.5, 3, dark);
     solids.push({ x: p0.x + p0.tz * s * (HALF + 2.2) + p0.tx * 3, z: p0.z - p0.tx * s * (HALF + 2.2) + p0.tz * 3, r: 0.6 });
   }
-  box(start, HALF * 2 + 5, 1.7, 0.8, 0, 7.2, 3, dark);
-  live.lamps = Array.from({ length: 5 }, (_, i) => {
+  if (LOOP) box(start, HALF * 2 + 5, 1.7, 0.8, 0, 7.2, 3, dark);
+  live.lamps = Array.from({ length: LOOP ? 5 : 0 }, (_, i) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 14), new THREE.MeshBasicMaterial({ color: "#34221f" }));
     m.rotation.x = Math.PI / 2; m.position.set((i - 2) * 1.6, 7.2, 2.5); start.add(m); return m;
   });
@@ -135,14 +140,15 @@ export function buildWorld(scene, sky, started = () => {}) {
     }
   }
 
-  started(); live.pits = buildPits(scene); live.still = [...live.pits.still, start]; started(); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live); started();
+  started(); live.pits = AKINA ? buildMountain(scene, live) : buildPits(scene); live.still = [...live.pits.still, start]; started(); if (!AKINA) buildWalls(scene); live.streetLamps = buildLamps(scene); if (!AKINA) live.trackside = buildTrackside(scene, live); started();
 
   // trees
   const spots = [];
-  while (spots.length < 1900) {               // pick a bit of track, then step over the barrier into the forest
+  while (spots.length < (AKINA ? 2600 : 1900)) {               // pick a bit of track, then step over the barrier into the forest
     const i = Math.floor(rnd() * N), p = pts[i], side = rnd() < 0.5 ? -1 : 1, away = side * (wallAt(i, side) + 4.6 + rnd() ** 1.6 * 75), x = p.x + p.tz * away, z = p.z - p.tx * away;
     const n = nearest(x, z), q = pts[n.i], other = (x - q.x) * q.tz - (z - q.z) * q.tx > 0 ? 1 : -1; if (n.dist < wallAt(n.i, other) + 3.2) continue;
     if (PLACES.some(p => Math.hypot(p.x - x, p.z - z) < 17 || Math.hypot(p.zx - x, p.zz - z) < 17)) continue;
+    if (LOT && Math.hypot(x - pts[38].x - pts[38].tz * LOT.side * 14, z - pts[38].z + pts[38].tx * LOT.side * 14) < 32 && n.i < 90 && other === LOT.side) continue;
     if (pitGap(x, z) < 14 || standAt(x, z, 4.5) || campAt(x, z)) continue;
     spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 });      // behind the barrier, so the car never needs to check them
   }
@@ -157,7 +163,7 @@ export function buildWorld(scene, sky, started = () => {}) {
   const addProp = (mesh, x, z, r, y) => { y += land(x, z).y; mesh.position.set(x, y, z); mesh.castShadow = true; scene.add(mesh); props.push({ mesh, r, rest: y, home: [x, z], v: new THREE.Vector3(), spin: new THREE.Vector3(), awake: false }); };
   let gap = 0;
   pts.forEach((p, i) => {
-    if (gap-- > 0 || Math.abs(p.bend) < 0.04) return; gap = 5;
+    if (AKINA || gap-- > 0 || Math.abs(p.bend) < 0.04) return; gap = 5;
     const s = -Math.sign(p.bend) * (HALF + 4.5), m = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.5, 12), mat(i % 2 ? "#e1263c" : "#2a2d36"));
     const x = p.x + p.tz * s, z = p.z - p.tx * s; if (PLACES.some(q => Math.hypot(q.zx - x, q.zz - z) < 9) || nearest(x, z).dist < HALF + 3) return;
     addProp(m, x, z, 1, 0.75);
@@ -171,7 +177,7 @@ const SIZE = [hi[0] - lo[0], hi[1] - lo[1]], MID = [(hi[0] + lo[0]) / 2, (hi[1] 
 export function drawMap(ctx, w, h, car, game) {
   const pad = game ? 14 : 16, k = Math.min((w - pad) / SIZE[0], (h - pad) / SIZE[1]), X = x => w / 2 + (x - MID[0]) * k, Y = z => h / 2 + (z - MID[1]) * k;
   if (game) { ctx.fillStyle = "#2f7a3a"; ctx.fillRect(0, 0, w, h); } else ctx.clearRect(0, 0, w, h);
-  ctx.beginPath(); for (let i = 0; i < N; i += 8) ctx.lineTo(X(pts[i].x), Y(pts[i].z)); ctx.closePath();
+  ctx.beginPath(); for (let i = 0; i < N; i += 8) ctx.lineTo(X(pts[i].x), Y(pts[i].z)); if (LOOP) ctx.closePath();
   ctx.lineJoin = "round"; ctx.strokeStyle = game ? "#5a5f6b" : "#f4efe6"; ctx.lineWidth = game ? 5 : 4; ctx.stroke();
   ctx.beginPath(); for (const p of pit) ctx.lineTo(X(p.x), Y(p.z)); ctx.lineWidth = game ? 2 : 1.5; ctx.stroke();
   for (const p of PLACES) { ctx.fillStyle = p.color; const s = game ? 3 : 7; ctx.fillRect(Math.round(X(p.zx) - s / 2), Math.round(Y(p.zz) - s / 2), s, s); }
