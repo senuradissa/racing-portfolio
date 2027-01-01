@@ -81,7 +81,8 @@ for (const c of Object.values(CARS)) {
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
 export const BOX = { manual: false, drive: DRIVE.ae86 };                  // manual = you change gear yourself
 const built = {};                            // each car is made once, then reused
-export function chooseCar(id) { Object.assign(FEEL, CARS[id].feel); BOX.drive = DRIVE[id]; return built[id] ??= CARS[id].build(); }
+export function chooseCar(id) { for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, CARS[id].feel);       // empty it first, or settings only one car has (the GT-R's plough) stick to the next one
+  BOX.drive = DRIVE[id]; return built[id] ??= CARS[id].build(); }
 /** Puts the car in a sensible gear for the speed it's doing, for example after changing car. */
 export function fitGear(s) { s.gear = 0; s.shift = 0; const kmh = Math.abs(s.speed) * KMH; while (s.gear < BOX.drive.gears.length - 1 && kmh > BOX.drive.up[s.gear]) s.gear++; }
 /** Change gear by hand: 1 = up, -1 = down. Says why if it can't. */
