@@ -8,8 +8,9 @@ All of these models are shared under [CC BY 4.0](https://creativecommons.org/lic
 | `rx7.car` | [Mazda RX-7](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43) | [Jiaxing](https://sketchfab.com/saitoyang) |
 | `fc.car` | [TOON Japan : Mazda RX-7 Savanna](https://sketchfab.com/3d-models/toon-japan-mazda-rx-7-savanna-034a81d5824b4a3380b0a9b8907759fd) | [LePoint_BAT](https://sketchfab.com/LePointBAT) |
 | `gtr.car` | [Nissan Skyline R32 GTR](https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396) | [Blue3D](https://sketchfab.com/Blueberry12) |
-| `sil80.car` | [Nissan Sileighty](https://sketchfab.com/3d-models/nissan-sileighty-db00defbb24642bfa51d3971259ca971) | [hpgod_3dhub14](https://sketchfab.com/zxgod118) |
+| `sil80.car` (front) | [1992 Nissan Silvia S13](https://sketchfab.com/3d-models/1992-nissan-silvia-s13-6fa8f1948f954e3b980b5e96f203815a) | [bagged_ls](https://sketchfab.com/lstance) |
+| `sil80.car` (the rest) | [Nissan 180sx](https://sketchfab.com/3d-models/nissan-180sx-421f81d9ecd340708a87374b502765cd) | [SixSong](https://sketchfab.com/SixSong) |
 
-**What was changed:** badges, lettering and hidden parts were removed or covered, the cars were resized and repainted, the wheels were replaced or one was copied to all four corners, number plates, shop lettering, fog lamps and round tail lights were added, the pop-up headlights were made to open and close, the AE86 was simplified from 706,000 triangles to about 34,000, and the files were converted to a small format made for this game.
+**What was changed:** badges, lettering and hidden parts were removed or covered, the cars were resized and repainted, the wheels were replaced or one was copied to all four corners, number plates, shop lettering, fog lamps and round tail lights were added, the pop-up headlights were made to open and close, the Silvia's nose was cut off and joined to the 180SX, whose body kit and wing were removed, the AE86 was simplified from 706,000 triangles to about 34,000, and the files were converted to a small format made for this game.
 
 The artists have no connection to this project and haven't endorsed it.

@@ -206,13 +206,17 @@ export function buildFc() {
 // ---------- blue Sil-Eighty ----------
 /** BBS-style rims: thin spokes that cross over each other, with a polished lip. */
 const meshRim = (face, lip, k) => (shop, s, h, rim) => { shop.add(new THREE.LatheGeometry([[rim * 0.84, h - 0.06], [rim * 0.9, h - 0.02], [rim, h - 0.004], [rim * 1.02, h - 0.01]].map(p => new THREE.Vector2(...p)), 30), lip, 0, 0, 0, 0, 0, -Math.PI / 2 * s); shop.add(new THREE.CircleGeometry(rim * 0.9, 24), k.dark, s * (h - 0.085), 0, 0, 0, s * Math.PI / 2, 0); for (let i = 0; i < 14; i++) for (const q of [1, -1]) { const a = i / 14 * Math.PI * 2; shop.add(new THREE.BoxGeometry(0.016, rim * 0.72, 0.013).rotateX(q * 0.42).translate(0, rim * 0.56, 0), face, s * (h - 0.045), 0, 0, a, 0, 0); } shop.add(new THREE.CylinderGeometry(rim * 0.26, rim * 0.3, 0.05, 18), face, s * (h - 0.045), 0, 0, 0, 0, Math.PI / 2); shop.add(new THREE.CylinderGeometry(rim * 0.12, rim * 0.12, 0.06, 12), k.trim, s * (h - 0.04), 0, 0, 0, 0, Math.PI / 2); };
-/** Mako and Sayuki's Sil-Eighty: a 180SX with the nose of a Silvia, in Impact Blue. The body is hpgod_3dhub14's model. */
+/** Mako and Sayuki's Sil-Eighty, built the way the real ones are: the nose of a Silvia S13 (bagged_ls' model) on a 180SX (SixSong's model), in Impact Blue. */
 export function buildSil80() {
   if (!MODELS.sil80) return homemadeHachiroku();
-  const c = start(), { k, body } = c, pale = paint("#d2d5da", { roughness: 0.28, metalness: 0.45 }), W = [0.215, 0.218];
-  modelCar("sil80", c.car, body, { paint: ["#1767e0", "shiny"], trim: ["#101114", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], strip: ["#aab4c0", "shiny"], amber: ["#ef7d1a", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"] }, k);
-  label(body, 0.33, 0.165, 64, 0, 0.42, 2.27, 0, plate("78-54", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.165, 64, 0, 0.4, -2.2, Math.PI, plate("78-54", "#f4f4ee", "#1f6b3c"));
-  return done(c, wheels(c.car, [1, -1].flatMap(z => [-0.735, 0.735].map(x => [x, z * 1.2255, 0.314, ...W])), k, meshRim(pale, k.chrome, k)), 1.25);
+  const c = start(), { k, body, shop, box, both } = c, blue = "#1767e0", pale = paint("#d2d5da", { roughness: 0.28, metalness: 0.45 }), W = [0.215, 0.218];
+  modelCar("sil80", c.car, body, { paint: [blue, "shiny"], trim: ["#101114", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], strip: ["#8f9aa6", "shiny"], amber: ["#ef7d1a", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"] }, k);
+  // the standard rear spoiler, drawn as a real wing shape with its ends turned down to the boot
+  shop.add(panel((u, v) => { const x = (u - 0.5) * 2, d = Math.max(0, (Math.abs(x) - 0.74) / 0.26), t = v * Math.PI * 2, f = (1 - Math.cos(t)) / 2; return [x * 0.7, 1.005 - 0.075 * d ** 1.6 + Math.sin(t) * 0.02 * (1.25 - f * 0.9) + f * 0.014, -1.9 + 0.1 * d - f * (0.25 + 0.05 * d)]; }, 34, 14), paint(blue));
+  both(q => { for (const z of [1.2375, -1.2375]) { shop.add(new THREE.CylinderGeometry(0.36, 0.36, 0.34, 20, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), k.dark, q * 0.6, 0.32, z); shop.add(new THREE.CircleGeometry(0.36, 20, 0, Math.PI), k.dark, q * 0.44, 0.32, z, 0, q * Math.PI / 2); } });      // wheel wells
+  box(1.3, 0.02, 3.5, 0, 0.27, -0.1, k.dark); box(1.48, 0.01, 0.4, 0, 0.765, 0.7, k.dark); box(1.38, 0.14, 1.45, 0, 0.83, -0.5, k.dark); shop.add(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 16, 1, true), k.chrome, -0.48, 0.24, -2.16, Math.PI / 2); shop.add(new THREE.CircleGeometry(0.042, 14), k.dark, -0.48, 0.24, -2.24, 0, Math.PI);
+  label(body, 0.33, 0.165, 64, 0, 0.37, 2.18, 0, plate("78-54", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.165, 64, 0, 0.42, -2.335, Math.PI, plate("78-54", "#f4f4ee", "#1f6b3c"));
+  return done(c, wheels(c.car, [1, -1].flatMap(z => [-0.735, 0.735].map(x => [x, z * 1.2375, 0.314, ...W])), k, meshRim(pale, k.chrome, k)), 1.25);
 }
 
 // ---------- black GT-R, R32 style ----------
