@@ -4,6 +4,12 @@
 const VOICES = {
   // harmonics = loudness of each multiple of the engine's cycle. A 4-cylinder fires 4 times a cycle, a V10 fires 10 times
   ae86: { harmonics: { 1: 0.12, 2: 0.45, 3: 0.12, 4: 1, 6: 0.55, 8: 0.6, 10: 0.2, 12: 0.32, 16: 0.18, 20: 0.1 }, open: 3200, growl: 2.2, level: 0.3 },
+  // a rotary has no pistons: two soft-edged pulses a turn with a rasp on top
+  rx7: { harmonics: { 1: 0.3, 2: 0.35, 3: 0.2, 4: 1, 5: 0.25, 7: 0.2, 8: 0.85, 12: 0.6, 16: 0.5, 20: 0.35, 24: 0.3, 32: 0.2 }, open: 4200, growl: 3, level: 0.27, turbo: 0.05 },
+  // a straight six: smooth, deep, with a turbo whistling over it
+  gtr: { harmonics: { 1: 0.06, 3: 0.55, 6: 1, 9: 0.3, 12: 0.6, 18: 0.35, 24: 0.16 }, open: 2800, growl: 1.9, level: 0.3, turbo: 0.09 },
+  // three tiny cylinders doing their best
+  kei: { harmonics: { 1: 0.25, 2: 0.2, 3: 1, 4: 0.3, 6: 0.6, 9: 0.45, 12: 0.2, 15: 0.15 }, open: 1500, growl: 1.2, level: 0.3 },
   f1: { harmonics: { 2: 0.1, 5: 0.75, 10: 1, 15: 0.42, 20: 0.5, 25: 0.18, 30: 0.25, 40: 0.12 }, open: 6500, growl: 1.5, level: 0.2 },
 };
 const VOLUME = 0.55;
@@ -29,6 +35,7 @@ export function makeSounds(ctx) {
   }
   const to = (param, value, time = 0.04) => param.setTargetAtTime(value, ctx.currentTime, time);
   const tone = (hz, length, loud, type = "square", end = hz) => { const o = ctx.createOscillator(), g = gain(0, out), t = ctx.currentTime; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(end, t + length); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(g); o.start(t); o.stop(t + length); };
+  const whistle = ctx.createOscillator(), air = gain(0, out); whistle.type = "sine"; whistle.connect(air); whistle.start(); let boost = 0;
   let bumped = false;
 
   return {
@@ -39,6 +46,8 @@ export function makeSounds(ctx) {
         for (const n of e.notes) to(n.frequency, c.rpm / 120, 0.02);                          // one engine cycle takes two turns
         to(e.muffler.frequency, 350 + c.rpm * 0.1 + c.gas * e.open, 0.05); to(e.level.gain, (c.shifting ? 0.25 : 1) * (0.32 + 0.68 * c.gas) * VOICES[id].level, 0.03);
       }
+      const t = VOICES[c.car].turbo || 0, want = c.gas * Math.min(1, c.rpm / 5500); boost += (want - boost) * (want > boost ? 0.05 : 0.2); if (t && c.shifting && boost > 0.5) { tone(2600, 0.18, t * 1.3, "sawtooth", 700); boost *= 0.4; }       // the whoosh when you change gear
+      to(whistle.frequency, 2200 + boost * 5200, 0.05); to(air.gain, t * boost * boost * 0.5, 0.05);
       const v = Math.min(1, c.speed / 44); to(wind.g.gain, v * v * 0.28); to(wind.f.frequency, 350 + v * 900);
       const s = c.grass ? 0 : c.slide; to(squeal.g.gain, s * 1.5, 0.06); to(squeal2.g.gain, s * 0.9, 0.06); to(squeal.f.frequency, 900 + v * 320 + Math.random() * 60); to(squeal2.f.frequency, 1450 + v * 420 + Math.random() * 80);
       to(rumble.g.gain, c.grass ? Math.min(1, c.speed / 12) * 1.1 : 0); to(scrape.g.gain, Math.max(c.scrape * 0.7, c.wall > 0.2 ? c.wall * 0.5 : 0), 0.02);

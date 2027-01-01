@@ -27,11 +27,12 @@ const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headl
 beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.position.set(0, 0.7, -3); rig.add(beams, beams.target, rear);
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
-const ghost = buildGhost(scene); let carId = query.get("car") || "ae86", model, parked;
+const ghost = buildGhost(scene); let carId = query.get("car") || "ae86", model; const parked = {};
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
 function useCar(id) { ghost.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
-  // the car you're not driving waits in the garage
-  if (parked) scene.remove(parked); parked = CARS[Object.keys(CARS).find(k => k !== id)].build().car; parked.position.copy(world.pits.bay.position); parked.rotation.y = world.pits.bay.rotation.y; parked.translateZ(-4.2); parked.position.y += 0.09; scene.add(parked); try { localStorage.setItem("car", id); } catch {} }
+  // the cars you're not driving wait in the garages
+  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= CARS[k].build().car; const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
+  try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
 function resize() { picture.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
 let autoQuality = true; if (matchMedia("(pointer: coarse)").matches) picture.level = 0;       // phones start on Low
@@ -245,7 +246,7 @@ let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
 function draw(dt) {
   const { car, body, wheels, tail } = model;
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
-  body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07, 0.15);
+  body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), 0.15);
   const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
   car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), 0.25); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), 0.25);
   body.position.y = -THREE.MathUtils.clamp(s.squash * 1.6, -0.12, 0.24);                         // the body sinks and rises on its springs

@@ -7,6 +7,7 @@ import { wallHit } from "./walls.js";
 import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { loft, panel, workshop } from "./build.js";
+import { buildHachiroku, buildRx7, buildGtr, buildKei } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
 export const CARS = {
@@ -24,6 +25,27 @@ export const CARS = {
     grip: 6.5, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19,   // how fast a slide is caught
     gravity: 24, hills: 0.55,                // hills = how much slopes slow you down or speed you up
   } },
+  rx7: { name: "RX-7 (FD style)", build: buildRx7, sparks: { back: 1, long: 1.2, wide: 0.9 }, gears: [65, 108, 155, 208, 275], idle: 900, redline: 8000, feel: {   // light and sharp, and it loves to rotate
+    topSpeed: 37, accel: 10.2, brake: 21, reverse: 9, coast: 2.4,
+    pedal: 5.5, turn: 3.1, calm: 22,
+    cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.08, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
+    weight: 0.3, clearance: 0.08, spring: 110, damper: 12,
+    grip: 7.2, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
+  } },
+  gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, gears: [70, 115, 165, 220, 290], idle: 950, redline: 8000, feel: {       // all four wheels pull, so it's planted and hard to spin, but heavy to turn in
+    topSpeed: 39, accel: 11.6, brake: 20.5, reverse: 9, coast: 2.8,
+    pedal: 4.6, turn: 2.55, calm: 19,
+    cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 3, maxAngle: 0.48, carry: 0.9, awd: 0.75,
+    weight: 0.2, clearance: 0.085, spring: 115, damper: 13,
+    grip: 7, driftGrip: 1.6, grassGrip: 4, grassSpeed: 23, gravity: 24, hills: 0.4,
+  } },
+  kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, gears: [30, 55, 84, 140], idle: 950, redline: 7000, feel: {   // slow, soft and top-heavy. Mind the tofu
+    topSpeed: 17.5, accel: 4.6, brake: 13, reverse: 6, coast: 2.2,
+    pedal: 4, turn: 3.1, calm: 15,
+    cornering: 11, downforce: 0, brakeShare: 0.75, gasShare: 0.25, power: 0.7, kick: 0.7, slideGrip: 1.9, maxAngle: 0.6, carry: 0.75,
+    weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
+    grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
+  } },
   f1: { name: "F1 car (2025 style)", build: buildF1, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, gears: [85, 125, 162, 198, 232, 262, 290, 330], idle: 4500, redline: 17500, feel: {
     topSpeed: 44, accel: 14, brake: 27, reverse: 12, coast: 4,
     pedal: 6, turn: 2.7, calm: 25,
@@ -33,74 +55,9 @@ export const CARS = {
     gravity: 24, hills: 0.7,
   } },
 };
+for (const c of Object.values(CARS)) c.feel.awd ??= 0;                   // how much the front wheels help: 0 = rear-wheel drive
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
 export function chooseCar(id) { Object.assign(FEEL, CARS[id].feel); return CARS[id].build(); }
-
-/** Takumi's panda Trueno: 1 unit = 1 metre before the final scaling, +z is the front, +x is the car's left. */
-function buildHachiroku() {
-  const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
-  const M = (color, e) => new THREE.MeshStandardMaterial({ color, flatShading: true, side: THREE.DoubleSide, roughness: 0.3, envMapIntensity: 1.5, ...e })   // shiny paint;
-  const white = M("#f6f5f1"), black = M("#17181c"), glass = M("#1a222c", { roughness: 0.06, metalness: 0.5 }), rubber = M("#17181c", { roughness: 0.9 }), grey = M("#8d9199"), trim = M("#24262c"), lens = new THREE.MeshBasicMaterial({ color: bright("#fff3c4", 4) }), amber = M("#ff9a2e");
-  const put = (m, parent = body) => { m.castShadow = true; parent.add(m); return m; };
-  const box = (w, h, l, x, y, z, m, parent) => { const b = put(new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m), parent); b.position.set(x, y, z); return b; };
-  // a side view, [z, y] points, pushed out sideways to the car's width
-  const side = (points, width, m) => {
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(p => new THREE.Vector2(...p))), { depth: width - 0.08, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 1 });
-    g.rotateY(-Math.PI / 2); g.translate((width - 0.08) / 2, 0, 0); return put(new THREE.Mesh(g, m));
-  };
-  side([[2.02, 0.5], [2.0, 0.7], [0.78, 0.84], [-1.72, 0.9], [-2.0, 0.86], [-2.03, 0.5]], 1.62, white);          // upper body
-  side([[2.1, 0.24], [2.12, 0.5], [-2.1, 0.5], [-2.1, 0.26]], 1.66, black);                                       // the black half of the panda paint
-
-  // cabin: a glass box that narrows towards the roof, with white pillars and roof on top
-  const F0 = 0.8, F1 = 0.06, B0 = -1.78, B1 = -0.82, Y0 = 0.86, Y1 = 1.3, W0 = 0.73, W1 = 0.56;                    // front/back, low/high, half widths
-  const P = [[W0, Y0, F0], [-W0, Y0, F0], [-W0, Y0, B0], [W0, Y0, B0], [W1, Y1, F1], [-W1, Y1, F1], [-W1, Y1, B1], [W1, Y1, B1]].map(p => new THREE.Vector3(...p));
-  const faces = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], v = [];
-  for (const [a, b, c, e] of faces) for (const i of [a, b, c, a, c, e]) v.push(...P[i].toArray());
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); put(new THREE.Mesh(g, glass));
-  const strut = (a, b, w, m = white) => { const s = put(new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, a.distanceTo(b)), m)); s.position.copy(a).lerp(b, 0.5); s.lookAt(b.clone()); return s; };
-  // lookAt works in world space, and nothing has been moved yet, so these line up
-  for (const [a, b, w] of [[0, 4, 0.07], [1, 5, 0.07], [3, 7, 0.17], [2, 6, 0.17], [0, 3, 0.05], [1, 2, 0.05]]) strut(P[a], P[b], w);
-  for (const s of [1, -1]) strut(new THREE.Vector3(s * W0, Y0, -0.42), new THREE.Vector3(s * W1, Y1, -0.36), 0.08, trim);
-  box(W1 * 2 + 0.08, 0.05, F1 - B1 + 0.1, 0, Y1 + 0.02, (F1 + B1) / 2, white);
-  box(1.3, 0.04, 0.2, 0, 0.95, -1.95, black);                                                                    // little tail spoiler
-
-  // front: pop-up lights (up, of course), grille, fogs, indicators
-  for (const s of [1, -1]) {
-    const pop = new THREE.Group(); pop.position.set(s * 0.55, 0.79, 1.72); pop.rotation.x = -0.05; body.add(pop);
-    box(0.36, 0.19, 0.26, 0, 0.03, 0, white, pop); box(0.29, 0.13, 0.02, 0, 0.03, 0.135, lens, pop);
-    box(0.22, 0.08, 0.03, s * 0.62, 0.58, 2.05, amber); box(0.2, 0.1, 0.03, s * 0.5, 0.36, 2.15, M("#ffe27a"));
-    box(0.05, 0.11, 0.17, s * 0.89, 0.93, 0.5, black);                                                           // mirrors
-  }
-  box(0.8, 0.09, 0.03, 0, 0.6, 2.05, trim);
-
-  // writing: the tofu shop on the driver's door (right-hand side), and the number plates
-  const label = (w, h, px, draw) => {
-    const c = document.createElement("canvas"); c.height = px; c.width = Math.round(px * w / h); const q = c.getContext("2d"); q.textAlign = "center"; q.textBaseline = "middle"; draw(q, c.width, px);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 })); body.add(m); return m;
-  };
-  const door = label(1.15, 0.17, 96, (q, w, h) => { q.fillStyle = "#17181c"; q.font = `700 ${h * 0.66}px "Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", serif`; q.fillText("藤原とうふ店(自家用)", w / 2, h / 2, w - 8); });
-  door.position.set(-0.86, 0.7, 0.02); door.rotation.y = -Math.PI / 2;
-  for (const [z, turn] of [[2.17, 0], [-2.16, Math.PI]]) { const p = label(0.34, 0.17, 64, (q, w, h) => { q.fillStyle = "#f4f4ee"; q.fillRect(0, 0, w, h); q.fillStyle = "#1f6b3c"; q.font = `800 ${h * 0.6}px "Segoe UI", sans-serif`; q.fillText("13-954", w / 2, h / 2, w - 10); }); p.position.set(0, 0.42, z); p.rotation.y = turn; }
-
-  // back: wide lights either side of a dark panel
-  box(1.5, 0.2, 0.03, 0, 0.68, -2.06, trim);
-  const glow = new THREE.MeshBasicMaterial({ color: "#5a1016" }); let tail;
-  for (const s of [1, -1]) { tail = box(0.36, 0.14, 0.03, s * 0.52, 0.68, -2.08, glow); box(0.1, 0.14, 0.03, s * 0.28, 0.68, -2.08, amber); }
-  const pipe = put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 10), grey)); pipe.rotation.x = Math.PI / 2; pipe.position.set(-0.5, 0.25, -2.12);
-
-  // black 8-spoke wheels with a silver lip, under dark arches
-  const wheels = [];
-  for (const [x, z] of [[-1, 1.24], [1, 1.24], [-1, -1.18], [1, -1.18]]) {
-    const arch = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20, 0, Math.PI), M("#0c0d10")); arch.position.set(x * 0.852, 0.33, z); arch.rotation.y = x * Math.PI / 2; body.add(arch);
-    const pivot = new THREE.Group(); pivot.position.set(x * 0.76, 0.32, z); car.add(pivot); const roll = new THREE.Group(); pivot.add(roll);
-    const tyre = put(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 20), rubber), roll); tyre.rotation.z = Math.PI / 2;
-    const lip = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.225, 20), M("#c9ccd2")); lip.position.x = x * 0.123; lip.rotation.y = x * Math.PI / 2; roll.add(lip);
-    for (let k = 0; k < 4; k++) { const spoke = box(0.02, 0.38, 0.045, x * 0.122, 0, 0, grey, roll); spoke.rotation.x = k * Math.PI / 4; }
-    wheels.push({ pivot, roll, front: z > 0 });
-  }
-  car.scale.setScalar(1.25);
-  return { car, body, wheels, tail };
-}
 
 // The bodywork's paint is a picture shone onto the car from each side: the top half for the left side, the bottom half for the right
 const PAINT = { long: 6.4, high: 1.6, px: 320 };
@@ -236,7 +193,7 @@ export function step(s, input, dt) {
     suspension(s, slope * fwd, F, dt); if (s.scrape) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 5 * s.scrape * dt);
     fwd -= F.gravity * F.hills * slope * dt;   // slower uphill, faster downhill
     const top = s.inPit ? PIT_LIMIT : s.onTrack ? F.topSpeed : F.grassSpeed;
-    if (input.gas) fwd += F.accel * (1 - 0.3 * s.loose) * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
+    if (input.gas) fwd += F.accel * (1 - 0.3 * s.loose * (1 - F.awd)) * s.gas * Math.max(0, 1 - (Math.max(0, fwd) / top) ** 2) * dt;
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
     if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * dt);
     if (fwd > top) fwd -= (fwd - top) * 2.2 * dt;           // running wide costs you speed
@@ -256,13 +213,13 @@ export function step(s, input, dt) {
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
     if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
     else if (demand > 1 && v > 5) s.loose += (demand - 1) * 16 * dt;
-    else s.loose -= (sideways && s.gas > 0.5 ? 0.3 : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
+    else s.loose -= (sideways && s.gas > 0.5 ? 0.3 + 1.6 * F.awd : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
     s.loose = Math.max(0, Math.min(1, s.loose));
 
     // Turning the car. While it slides, the driven wheels also push the tail further round, until maxAngle.
     s.angle = Math.atan2(side, Math.max(Math.abs(fwd), 1));                            // drift angle: where we're going, compared to where we point
     const out = -Math.sign(side);                                                      // the way that makes the angle bigger
-    let turn = s.steer * rate * (1 + 0.3 * s.loose) + out * s.loose * s.gas * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
+    let turn = s.steer * rate * (1 + 0.3 * s.loose) + out * s.loose * s.gas * (1 - 1.35 * F.awd) * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
     if (turn * out > 0) turn *= Math.max(0, Math.min(1, (F.maxAngle - Math.abs(s.angle)) / 0.25));
     s.h += turn * Math.sign(fwd || 1) * dt;
     fwd -= Math.sign(fwd) * Math.min(v, 3 * holding ** 2 * dt);                        // cornering hard costs a little speed

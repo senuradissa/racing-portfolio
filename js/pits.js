@@ -7,7 +7,7 @@ import { outsideTrack } from "./walls.js";
 import { joinMeshes } from "./build.js";
 import { SURFACE, GRASS, bright, worldPattern, softDot } from "./look.js";
 
-export const MINE = 3, OTHER_CAR = 2;        // which garage is About Me, and which one holds the car you're not driving
+export const MINE = 3, BAYS = [2, 4, 1, 5];   // which garage is About Me, and where the cars you're not driving wait
 const TEAM = ["#e1263c", "#ff8a3d", "#f4efe6", "#ffd166", "#3ec4bc", "#7fb2ff", "#b26bff"];
 
 /** A strip along the pit lane between two distances to its right, laid over the ground. from and to can change along the way. */
@@ -80,6 +80,6 @@ export function buildPits(scene) {
   const sign = (j, right, w, h, y, draw) => { const p = pit[j], x = p.x - p.tz * right, z = p.z + p.tx * right, s = board(w, h, draw); s.position.set(x, land(x, z).y + y, z); s.rotation.y = Math.atan2(-p.tx, -p.tz); scene.add(s); const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, y + 0.5, 0.14), dark); post.position.set(x + p.tx * 0.12, s.position.y - y / 2, z + p.tz * 0.12); scene.add(post); };
   const limit = (g, w, h) => { g.fillStyle = "#14161c"; g.fillRect(0, 0, w, h); g.beginPath(); g.arc(w / 2, h / 2, h * 0.42, 0, 7); g.fillStyle = "#f4efe6"; g.fill(); g.lineWidth = h * 0.12; g.strokeStyle = "#e1263c"; g.stroke(); g.fillStyle = "#14161c"; g.font = `800 ${h * 0.42}px "Segoe UI", sans-serif`; g.fillText("80", w / 2, h * 0.53); };
   sign(18, LANE + 1, 3.4, 1.3, 3, words("PIT", "#1f6b3c", "#f4efe6")); sign(36, LANE + 1.2, 1.7, 1.7, 2.8, limit);
-  return { frame: frames[MINE], bay: frames[OTHER_CAR] };
+  return { frame: frames[MINE], bays: BAYS.map(n => frames[n]) };
 }
 const glow = softDot([[0, 0.9], [0.5, 0.4], [1, 0]]);
