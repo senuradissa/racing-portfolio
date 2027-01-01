@@ -20,6 +20,7 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | C | Camera: chase, close chase, bonnet, overhead |
 | B (hold) | Look back |
 | T | Watch your best lap, filmed by trackside TV cameras |
+| L | Pop-up headlights up or down (AE86 and both RX-7s) |
 | H | Ghost car on or off |
 | R | Race start with lights |
 | N, G | Sound, and graphics quality |

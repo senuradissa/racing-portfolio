@@ -31,7 +31,10 @@ const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
 const ghost = buildGhost(scene), gauge = buildGauge($("gauge")); let carId = query.get("car") || "ae86", model; const parked = {};
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
-function useCar(id) { ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
+// pop-up headlights: 1 = up, 0 = shut. They take half a second to move
+const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
+function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
+function useCar(id) { ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.popups.lens.color); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
   Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= CARS[k].build().car; const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
@@ -161,6 +164,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
+  if (e.code === "KeyL") { if (model.popups) popups.up = !popups.up; say(!model.popups ? "This car has no pop-ups" : popups.up ? "Pop-ups up" : "Pop-ups down"); }
   if (e.code === "KeyT") startReplay();
   if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
@@ -281,7 +285,7 @@ function draw(dt) {
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
-  beams.intensity = LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
+  beams.intensity = movePopups(dt) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);

@@ -72,7 +72,7 @@ function label(body, w, h, px, x, y, z, turn, draw, tilt = 0) {
 const MINCHO = '"Yu Mincho", "MS Mincho", "Hiragino Mincho ProN", serif', plate = (text, paper, ink) => (q, w, h) => { q.fillStyle = paper; q.fillRect(0, 0, w, h); q.fillStyle = ink; q.font = `800 ${h * 0.6}px "Segoe UI", sans-serif`; q.fillText(text, w / 2, h / 2, w - 10); };
 function start() { const car = new THREE.Group(), body = new THREE.Group(); car.add(body); const shop = workshop(), k = kit(); return { car, body, shop, k, box: (w, h, d, x, y, z, m, rx = 0, ry = 0, rz = 0) => shop.add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz), both: f => { f(1); f(-1); }, rod: (r, l, x, y, z, m, rx = 0, rz = 0) => shop.add(new THREE.CylinderGeometry(r, r, l, 14), m, x, y, z, rx, 0, rz) }; }
 /** Brake lights share one material, so main.js only has to change one colour. */
-const done = (c, wheelList, scale) => { const tail = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), c.k.glow); tail.position.set(0, 0.6, -1.5); c.body.add(tail); c.shop.bake(c.body); c.car.scale.setScalar(scale); return { car: c.car, body: c.body, wheels: wheelList, tail }; };
+const done = (c, wheelList, scale, popups = null) => { const tail = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), c.k.glow); tail.position.set(0, 0.6, -1.5); c.body.add(tail); c.shop.bake(c.body); c.car.scale.setScalar(scale); return { car: c.car, body: c.body, wheels: wheelList, tail, popups }; };
 
 // ---------- painted cars ----------
 /*
@@ -147,7 +147,7 @@ export function buildHachiroku() {
   both(q => { box(0.15, 0.085, 0.05, q * 0.49, 0.345, 1.99, k.black); box(0.13, 0.066, 0.012, q * 0.49, 0.345, 2.018, paint("#ffe21f", { roughness: 0.15 })); });                        // yellow fog lamps
   box(1.3, 0.24, 0.01, 0, 0.54, 1.84, k.dark);
   shopSign(body, -0.816, 0.72, 0.18); for (const [y, z, turn] of [[0.4, 2.056, 0], [0.66, -2.085, Math.PI]]) label(body, 0.33, 0.165, 64, 0, y, z, turn, plate("13-954", "#f4f4ee", "#1f6b3c"));
-  return done(c, m.wheels, 1.25);
+  return done(c, m.wheels, 1.25, m.popups);
 }
 /** "Fujiwara Tofu Shop (private use)", on the driver's door. */
 const shopSign = (body, x, y, z) => label(body, 0.78, 0.115, 96, x, y, z, -Math.PI / 2, (q, w, h) => { q.fillStyle = "#17181c"; q.font = `700 ${h * 0.95}px ${MINCHO}`; q.textAlign = "left"; q.fillText("藤原とうふ店", 4, h / 2, w * 0.74); q.font = `700 ${h * 0.5}px ${MINCHO}`; q.fillText("(自家用)", w * 0.76, h * 0.66, w * 0.24); }, 0.03);
@@ -187,9 +187,10 @@ function homemadeHachiroku() {
 export function buildRx7() {
   if (!MODELS.rx7) return homemadeHachiroku();
   const c = start(), { k, body } = c, yellow = "#f6bd00", m = modelCar("rx7", c.car, body, { paint: [yellow, "shiny"], trim: ["#101114", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], clear: ["#dfe6ee", "shiny"], amber: ["#ef7d1a", "shiny"], red: ["#7a1216", "shiny"], smoke: ["#12090c", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], rim: ["#c9ccd1", "metal"], rubber: ["#191a1e", "dull"] }, k);
+  c.both(q => c.box(0.27, 0.15, 0.01, q * 0.615, 0.58, 1.46, k.dark));                                                // behind the pop-ups
   c.box(1.36, 0.3, 0.01, 0, 0.28, 1.74, k.dark); c.box(1.5, 0.2, 0.01, 0, 0.68, -1.72, k.dark);                         // so you can't see inside through the openings
   label(body, 0.33, 0.165, 64, 0, 0.42, 2.064, 0, plate("13-950", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.165, 64, 0, 0.42, -2.176, Math.PI, plate("13-950", "#f4f4ee", "#1f6b3c"));
-  return done(c, m.wheels, 1.25);
+  return done(c, m.wheels, 1.25, m.popups);
 }
 
 // ---------- white RX-7, FC style ----------
@@ -199,7 +200,7 @@ export function buildFc() {
   const c = start(), { k, body } = c, m = modelCar("fc", c.car, body, { paint: ["#f4f5f4", "shiny"], trim: ["#101114", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], clear: ["#7f8b98", "shiny"], amber: ["#ef7d1a", "shiny"], smoke: ["#26070a", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], rim: ["#d6d9dc", "metal"], disc: ["#8a8d93", "metal"], rubber: ["#191a1e", "dull"], still: ["#4a4d54", "shiny"] }, k);
   c.both(q => { for (const [x, z] of [[0.395, -2.064], [0.56, -2.052]]) { c.shop.add(new THREE.CircleGeometry(0.066, 28), k.dark, q * x, 0.6, z, 0, Math.PI - q * 0.1); c.shop.add(new THREE.RingGeometry(0.02, 0.057, 28), k.glow, q * x, 0.6, z - 0.004, 0, Math.PI - q * 0.1); } });      // round tail lights
   for (const [y, z, turn] of [[0.34, 2.168, 0], [0.6, -2.0, Math.PI]]) label(body, 0.33, 0.165, 64, 0, y, z, turn, plate("13-137", "#f4f4ee", "#1f6b3c"));
-  return done(c, m.wheels, 1.25);
+  return done(c, m.wheels, 1.25, m.popups);
 }
 
 // ---------- blue Sil-Eighty ----------
