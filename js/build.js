@@ -22,6 +22,16 @@ export function workshop() {
     add(geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
       o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.updateMatrix(); const g = (geometry.index ? geometry.toNonIndexed() : geometry.clone()).applyMatrix4(o.matrix); if (!jobs.has(material)) jobs.set(material, []); jobs.get(material).push(g);
     },
+    /** Like finish, but paints the colours onto the points instead, so dozens of materials become two or three. */
+    bake(parent) {
+      const groups = new Map(), c = new THREE.Color(); for (const [m, list] of jobs) { const own = m.isMeshBasicMaterial || m.map || m.transparent, key = own ? m : m.metalness > 0.4 ? "metal" : m.roughness > 0.6 ? "dull" : "shiny"; if (!groups.has(key)) groups.set(key, { m, own, parts: [] }); groups.get(key).parts.push(...list.map(g => [g, m])); }
+      for (const [key, { m, own, parts }] of groups) {
+        const total = parts.reduce((n, [g]) => n + g.attributes.position.count, 0), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3); let at = 0;
+        for (const [g, mat] of parts) { pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3); c.copy(mat.color); for (let i = 0; i < g.attributes.position.count; i++) col.set([c.r, c.g, c.b], (at + i) * 3); at += g.attributes.position.count; }
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); if (!own) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        const mesh = new THREE.Mesh(g, own ? m : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.5, roughness: key === "dull" ? 0.88 : key === "metal" ? 0.28 : 0.34, metalness: key === "metal" ? 0.65 : 0 })); mesh.castShadow = true; parent.add(mesh);
+      }
+    },
     finish(parent) {
       for (const [material, list] of jobs) {
         const g = new THREE.BufferGeometry(); for (const name of ["position", "normal"]) { const all = new Float32Array(list.reduce((n, q) => n + q.attributes[name].array.length, 0)); let at = 0; for (const q of list) { all.set(q.attributes[name].array, at); at += q.attributes[name].array.length; } g.setAttribute(name, new THREE.BufferAttribute(all, 3)); }
