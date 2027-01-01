@@ -32,3 +32,8 @@ A real F1 gearbox changes gear almost instantly. The game's is slower on purpose
 The real R32 is rear-wheel drive until the back tyres slip, then a clutch sends up to half the power forward ([ATTESA](https://en.wikipedia.org/wiki/ATTESA), [DSPORT](https://dsportmag.com/the-tech/education/attesa-explained-understanding-nissans-electronic-torque-split-technology/2/)). In Initial D, Nakazato's car is quick but heavy in front, and it loses when it's rushed and runs wide ([Best Car](https://bestcarweb.jp/initiald/533205/2), [Initial D wiki](https://initiald.fandom.com/wiki/First_Stage_-_Act_9)).
 
 So in the game it runs wide if you go in too fast or use too much power mid-corner, and tucks in when you lift. Throttle alone won't make it slide. Lifting off, braking into the corner or the handbrake will, and then all four wheels pull it out in a shallow drift.
+
+
+## Why the F1 car bounces
+
+In 2022, F1 cars bounced on the straights, called porpoising: air pulls the floor down until it is too close to the road, the pull stops, the car springs back up, and it starts again. In the game it is a small bounce six times a second, from about 260 km/h. The size and speed of it are my own guesses for what looks right. It is only for show and does not change the handling or lap times.

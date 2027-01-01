@@ -41,9 +41,9 @@ It also works with a controller, and on a phone with on-screen controls.
 | RX-7 (FD style) | Quicker and sharper, with a rotary buzz and a redline warning |
 | RX-7 (FC style) | The older RX-7: calm, precise and easy to place |
 | Sil-Eighty | Big, lazy slides that carry their speed |
-| GT-R (R32 style) | All-wheel drive: planted, quick off the line, hard to unsettle |
+| GT-R (R32 style) | All-wheel drive: planted, quick off the line, runs wide if you're greedy with the throttle |
 | Tofu delivery truck | Slow, soft and top-heavy. Don't spill the water |
-| F1 car (2025 style) | Downforce, 15,000 rpm, and sparks up Eau Rouge |
+| F1 car (2025 style) | Downforce, 15,000 rpm, sparks up Eau Rouge, and a bounce at full speed |
 
 ## Run it on your computer
 
@@ -66,9 +66,10 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Engines and gears:** each car's pull comes from its real torque, gears, weight and drag. One number, `PACE`, speeds them all up equally so a lap stays fun.
 - **Weight shift and suspension:** braking takes grip off the rear, and hitting Eau Rouge fast enough scrapes the floor and throws sparks.
 - **Cars:** the tofu truck and F1 car are built from code: curves stretched along the car, with wheel arches cut out. The other five bodies are models by other artists (see Credits), cut down to under 0.5 MB each.
-- **Sound:** engines, tyres and bumps are made with the Web Audio API. There are no sound files.
+- **Sound:** engines, tyres and bumps are made with the Web Audio API. There are no sound files. The engines are built from single firing pulses going down an exhaust pipe.
 - **Ghost and replay:** your best lap is saved as ten positions a second, in your own browser. The ghost and the TV replay both play that back.
-- **Speed:** small parts are joined together, trees and crowds are drawn in batches, and only a few of the street lamps are real lights.
+- **Show me around:** the car plans a route, works out where to brake, and drives it with the same pedals and steering as you.
+- **Speed:** small parts are joined together, trees and crowds are drawn in batches, and only a few of the street lamps are real lights. If your computer struggles, the graphics turn themselves down.
 
 ![An F1 car throwing sparks up Eau Rouge](docs/sparks.png)
 
@@ -88,7 +89,8 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | `js/scenery.js` | Worn tarmac, kerbs, ground colours and tree shapes |
 | `js/world.js`, `js/landmarks.js`, `js/trackside.js` | Forest and ground, project buildings, grandstands and signs |
 | `js/look.js`, `js/lamps.js` | Sky, lighting, surfaces, glow and street lamps |
-| `js/sparks.js`, `js/smoke.js`, `js/sound.js` | Sparks, tyre smoke and sound |
+| `js/sparks.js`, `js/smoke.js` | Sparks and tyre smoke |
+| `js/sound.js`, `js/engine-worklet.js` | Sound, and the engines |
 | `js/cameras.js`, `js/ghost.js` | Cameras, TV replay and the ghost car |
 | `js/gauges.js`, `js/drift.js`, `js/gamepad.js` | Rev gauges, drift score and controllers |
 | `js/pspi.js` | The 3D model of my PSPi 6 |
