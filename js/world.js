@@ -64,17 +64,18 @@ function tufts(scene) {
   const made = scatter(scene, g, new THREE.MeshLambertMaterial({ vertexColors: true }), items, false); for (const m of made) m.userData.near = 130; return made;     // too small to see from further away
 }
 
-export function buildWorld(scene) {
+/** started() is called after each big piece, so its materials can be prepared while the next one is built. */
+export function buildWorld(scene, sky, started = () => {}) {
   const live = {};                           // moving parts, used by main.js
 
-  const c = new THREE.Color(); live.sky = buildSky(scene);   // follows the camera
+  const c = new THREE.Color(); live.sky = sky;   // follows the camera
   // land: a big sheet of squares, each corner lifted to the right height. Small squares by the track, bigger further out
   const lines = half => { const v = []; for (let a = -half; a <= half; a += 4) v.push(a); for (let a = half, s = 5; a < 1700; s *= 1.22) { a += s; v.push(a); v.unshift(-a); } return v; };
   const gx = lines(440), gz = lines(284), land3 = [], index = [];
   for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99)), z); }   // tucked just under the road and its verges
   for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals(); sheet.setAttribute("color", new THREE.Float32BufferAttribute(land3.flatMap((_, i) => i % 3 ? [] : groundShade(land3[i], land3[i + 2])), 3));
-  const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; scene.add(ground); started();
 
   // track: asphalt, white edges, and kerbs in the corners
   const paint = [], lay = (...strips) => scene.add(strips.length > 1 ? joinMeshes(strips) : strips[0]);      // one layer of the track, joined into a single mesh
@@ -85,7 +86,7 @@ export function buildWorld(scene) {
   for (const s of [-1, 1]) {
     paint.push(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
   }
-  lay(...paint); layKerbs(scene);
+  lay(...paint); layKerbs(scene); started();
   // chequered line and gantry at the start
   const p0 = pts[0], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
   start.position.set(p0.x, p0.y, p0.z); start.rotation.y = startAngle; scene.add(start);
@@ -133,7 +134,7 @@ export function buildWorld(scene) {
     }
   }
 
-  live.pits = buildPits(scene); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live);
+  started(); live.pits = buildPits(scene); started(); buildWalls(scene); live.streetLamps = buildLamps(scene); live.trackside = buildTrackside(scene, live); started();
 
   // trees
   const spots = [];

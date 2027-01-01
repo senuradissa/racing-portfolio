@@ -112,6 +112,18 @@ export function buildLight(renderer, scene, sky) {
   } };
 }
 
+// How many street lamps are real lights on Low, Medium and High
+export const REAL_LAMPS = [2, 3, 6];
+/** The graphics card has to turn every material into a program, which is most of the loading time. This lets it start while the rest of the world is still being built. */
+export function buildWarmUp(renderer, scene, camera, moon, level) {
+  moon.castShadow = level > 0; const standIns = [new THREE.SpotLight(), ...Array.from({ length: REAL_LAMPS[level] + 2 }, () => new THREE.PointLight())]; scene.add(...standIns);      // the programs depend on how many lights there are, so borrow the right number
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), seen = new Set(scene.children);
+  return {
+    now() { renderer.setRenderTarget(target); for (const c of scene.children) if (!seen.has(c)) { seen.add(c); renderer.compile(c, camera, scene); } renderer.setRenderTarget(null); renderer.getContext().flush(); },
+    end() { this.now(); scene.remove(...standIns); target.dispose(); },
+  };
+}
+
 // ---------- the final picture: draw the scene, add glow, then turn it into screen colours ----------
 export const QUALITY = ["Low", "Medium", "High"];
 export function buildPicture(renderer, scene, camera, light, lamps) {
@@ -122,7 +134,7 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
   const nothing = new THREE.Object3D(), settle = () => renderer.compile(nothing, camera, scene), waiting = () => renderer.info.programs.filter(p => !p.isReady()).length;      // three.js draws shadows before it counts the lights, so tell it about a change straight away
   return {
     composer, level: 1, wanted: 1,           // starts on Medium
-    lights(level) { light.moon.castShadow = level > 0; lamps.use([2, 3, 6][level]); },
+    lights(level) { light.moon.castShadow = level > 0; lamps.use(REAL_LAMPS[level]); },
     /** Change level without a freeze. Each level has its own number of lights, so the graphics card needs new programs. Get them ready a few at a time while you keep driving, then switch. */
     async change(level) {
       this.wanted = level; const list = new Map(); scene.traverse(o => { if (o.material) for (const m of [o.material].flat()) list.set(m.uuid + !!o.isInstancedMesh + o.receiveShadow, o); });

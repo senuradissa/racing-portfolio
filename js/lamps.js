@@ -35,7 +35,7 @@ export function buildLamps(scene) {
   const halo = new THREE.BufferGeometry(); halo.setAttribute("position", new THREE.Float32BufferAttribute(tips, 3));
   scene.add(new THREE.Points(halo, new THREE.PointsMaterial({ map: softDot([[0, 0.8], [0.12, 0.28], [0.45, 0.06], [1, 0]]), color: "#ff9d4a", size: 7, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
 
-  const lights = Array.from({ length: REAL }, () => { const l = new THREE.PointLight("#ff9f50", 0, 36, 1.7); scene.add(l); return l; });
+  const lights = Array.from({ length: REAL }, () => { const l = new THREE.PointLight("#ff9f50", 0, 36, 1.7); l.visible = false; scene.add(l); return l; });      // off until use() says how many
   let real = REAL;
   return { count: list.length, use(n) { real = n; lights.forEach((l, i) => { l.visible = i < n; }); }, update(x, z) {
     for (const l of list) l.d = Math.hypot(l.hx - x, l.hz - z);

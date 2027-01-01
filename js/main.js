@@ -17,7 +17,7 @@ import { STOPS, buildGuide } from "./guide.js";
 import { buildFreeLook } from "./freelook.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
-import { LOOK, QUALITY, bright, buildLight, buildPicture, softDot } from "./look.js";
+import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp, softDot } from "./look.js";
 
 const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
@@ -26,7 +26,10 @@ const query = new URLSearchParams(location.search);          // ?demo drives its
 const renderer = new THREE.WebGLRenderer({ canvas: $("scene"), powerPreference: "high-performance" });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
-const world = buildWorld(scene), light = buildLight(renderer, scene, world.sky), picture = buildPicture(renderer, scene, camera, light, world.streetLamps);
+let autoQuality = true, startLevel = matchMedia("(pointer: coarse)").matches ? 0 : 1;       // phones start on Low
+{ let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q != null && QUALITY[+q]) { startLevel = +q; autoQuality = false; } }
+const sky = buildSky(scene), light = buildLight(renderer, scene, sky), warmUp = buildWarmUp(renderer, scene, camera, light.moon, startLevel), world = buildWorld(scene, sky, () => warmUp.now()); warmUp.end();
+const picture = buildPicture(renderer, scene, camera, light, world.streetLamps);
 
 // lights that ride on the car: headlights in front, a red glow behind, and a soft dark patch underneath so it sits on the road
 const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headlights, 95, 0.44, 0.8, 0.25), rear = new THREE.PointLight("#ff2a1f", 0, 11, 1.8);
@@ -45,8 +48,7 @@ function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) s
   try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
 function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
-let autoQuality = true; if (matchMedia("(pointer: coarse)").matches) picture.level = 0;       // phones start on Low
-{ let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q != null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
+picture.level = picture.wanted = startLevel;
 addEventListener("resize", resize); resize();
 
 const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
