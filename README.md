@@ -58,7 +58,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All seven cars run the same code with different numbers.
 - **Weight shift and suspension:** braking takes grip off the rear, and hitting Eau Rouge fast enough scrapes the floor and throws sparks.
-- **Cars:** the AE86, FC RX-7, tofu truck and F1 car are built from code: curves stretched along the car, with wheel arches cut out. The FD RX-7, GT-R and Sil-Eighty bodies are models by other artists (see Credits), cut down to under 0.4 MB each.
+- **Cars:** the FC RX-7, tofu truck and F1 car are built from code: curves stretched along the car, with wheel arches cut out. The AE86, FD RX-7, GT-R and Sil-Eighty bodies are models by other artists (see Credits), cut down to under 0.5 MB each.
 - **Sound:** engines, tyres and bumps are made with the Web Audio API. There are no sound files.
 - **Ghost and replay:** your best lap is saved as ten positions a second, in your own browser. The ghost and the TV replay both play that back.
 - **Speed:** small parts are joined together, trees and crowds are drawn in batches, and only a few of the street lamps are real lights.
@@ -70,7 +70,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | `js/projects.js` | The projects and their text |
 | `js/car.js` | Each car's numbers, how they drive, and the F1 car's body |
 | `js/garage.js`, `js/build.js` | The road cars' bodies, and the shape tools they use |
-| `js/models.js`, `models/` | Loads the FD RX-7, GT-R and Sil-Eighty models |
+| `js/models.js`, `models/` | Loads the AE86, FD RX-7, GT-R and Sil-Eighty models |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
 | `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
 | `js/world.js`, `js/landmarks.js`, `js/trackside.js` | Forest and ground, project buildings, grandstands and signs |
@@ -85,7 +85,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 
 - Built with [Claude Code](https://claude.com/claude-code), which wrote most of the code.
 - [Three.js](https://github.com/mrdoob/three.js) is in `vendor/` under its MIT license.
-- The FD RX-7 is based on ["Mazda RX-7"](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43) by [Jiaxing](https://sketchfab.com/saitoyang), the GT-R on ["Nissan Skyline R32 GTR"](https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396) by [Blue3D](https://sketchfab.com/Blueberry12), and the Sil-Eighty on ["Nissan Sileighty"](https://sketchfab.com/3d-models/nissan-sileighty-db00defbb24642bfa51d3971259ca971) by [hpgod_3dhub14](https://sketchfab.com/zxgod118). All three are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and were changed for this game. Details are in [models/CREDITS.md](models/CREDITS.md).
+- The AE86 is based on ["Toyota AE86 Sprinter Trueno Zenki"](https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9) by [Martin Trafas](https://sketchfab.com/Bexxie), the FD RX-7 on ["Mazda RX-7"](https://sketchfab.com/3d-models/mazda-rx-7-600f981cd5974bf5be71b488c3cacc43) by [Jiaxing](https://sketchfab.com/saitoyang), the GT-R on ["Nissan Skyline R32 GTR"](https://sketchfab.com/3d-models/nissan-skyline-r32-gtr-e2a16f567a7e4d0ab99c0bd6460ba396) by [Blue3D](https://sketchfab.com/Blueberry12), and the Sil-Eighty on ["Nissan Sileighty"](https://sketchfab.com/3d-models/nissan-sileighty-db00defbb24642bfa51d3971259ca971) by [hpgod_3dhub14](https://sketchfab.com/zxgod118). All four are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and were changed for this game. Details are in [models/CREDITS.md](models/CREDITS.md).
 - The track's shape is traced from ["Spa-Francorchamps of Belgium"](https://commons.wikimedia.org/wiki/File:Spa-Francorchamps_of_Belgium.svg) by Will Pittenger, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0). I turned it into a list of points, resized it and added estimated heights. That list, in `js/track.js`, is shared under the same license.
 - The Touge Launcher picture and clip were recorded in the PPSSPP emulator, with made-up games. The car in them is drawn from ["Osaka Auto Messe 2023 (64) - Toyota AE86 H2 Concept.jpg"](https://commons.wikimedia.org/wiki/File:Osaka_Auto_Messe_2023_(64)_-_Toyota_AE86_H2_Concept.jpg) by Tokumeigakarinoaoshima, and both are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0).
 - The road cars are a tribute to *Initial D*. This is a fan-made project with no connection to Initial D, Toyota, Mazda, Nissan, Ferrari, Formula 1, Sony or the Spa circuit.

@@ -1,4 +1,4 @@
-// The road cars. The AE86, FC and truck are built from code. The FD, GT-R and Sil-Eighty use other artists' models, loaded by models.js. No logos.
+// The road cars. The FC and truck are built from code. The AE86, FD, GT-R and Sil-Eighty use other artists' models, loaded by models.js. No logos.
 // Everything is in metres with the ground at 0. +z is the front, +x is the car's left.
 import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
@@ -140,8 +140,19 @@ const finishCar = (c, b, painted, wheelList, scale) => { painted.tubs(c.shop); c
 const GLASS = "#10161d", TRIM = "#15161a", GAP = "#2c2e34";
 
 // ---------- AE86 ----------
-/** Takumi's Trueno: the early three-door GT-APEX in panda paint, pop-ups up, yellow fog lamps, eight-spoke wheels. */
+/** Takumi's Trueno in panda paint. The body is Martin Trafas' model. */
 export function buildHachiroku() {
+  if (!MODELS.ae86) return homemadeHachiroku();
+  const c = start(), { k, box, both, body } = c, m = modelCar("ae86", c.car, body, { paint: ["#f4f4ef", "shiny"], black: ["#15161a", "shiny"], trim: ["#131418", "dull"], glass: ["#131a23", "metal"], chrome: ["#c9ced7", "metal"], clear: ["#dfe6ee", "shiny"], amber: ["#ef7d1a", "shiny"], glow: ["#fff", "glow"], lens: ["#fff", "lens"], rim: ["#4a4d54", "metal"], disc: ["#8a8d93", "metal"], rubber: ["#191a1e", "dull"] }, k);
+  both(q => { box(0.15, 0.085, 0.05, q * 0.49, 0.345, 1.99, k.black); box(0.13, 0.066, 0.012, q * 0.49, 0.345, 2.018, paint("#ffe21f", { roughness: 0.15 })); });                        // yellow fog lamps
+  box(1.3, 0.24, 0.01, 0, 0.54, 1.84, k.dark);
+  shopSign(body, -0.816, 0.72, 0.18); for (const [y, z, turn] of [[0.4, 2.056, 0], [0.66, -2.085, Math.PI]]) label(body, 0.33, 0.165, 64, 0, y, z, turn, plate("13-954", "#f4f4ee", "#1f6b3c"));
+  return done(c, m.wheels, 1.25);
+}
+/** "Fujiwara Tofu Shop (private use)", on the driver's door. */
+const shopSign = (body, x, y, z) => label(body, 0.78, 0.115, 96, x, y, z, -Math.PI / 2, (q, w, h) => { q.fillStyle = "#17181c"; q.font = `700 ${h * 0.95}px ${MINCHO}`; q.textAlign = "left"; q.fillText("藤原とうふ店", 4, h / 2, w * 0.74); q.font = `700 ${h * 0.5}px ${MINCHO}`; q.fillText("(自家用)", w * 0.76, h * 0.66, w * 0.24); }, 0.03);
+/** My own version, built from code, in case the model can't load. The early three-door GT-APEX in panda paint, pop-ups up, yellow fog lamps, eight-spoke wheels. */
+function homemadeHachiroku() {
   const c = start(), { k, shop, box, both, body } = c, white = "#f4f4ef", A = [[1.2, 0.345, 0.3], [-1.2, 0.345, 0.3]];
   const b = { keys: [0.7, 0.09, -0.03, -0.62, -0.97, -1.5, -1.8], arches: A, sill: 0.2, flare: 0.014, wrap: [0.11, 0.1], power: 7, crown: 2.2,
     noseAt: [[0.2, 1.87], [0.28, 1.94], [0.4, 1.975], [0.55, 1.975], [0.585, 1.955], [0.605, 1.9], [0.68, 1.865]], tailAt: [[0.2, -1.95], [0.3, -2.06], [0.5, -2.1], [0.57, -2.09], [0.6, -2.03], [0.74, -2.0], [0.88, -1.96], [0.92, -1.95]],
@@ -166,7 +177,7 @@ export function buildHachiroku() {
   both(q => { box(0.315, 0.125, 0.2, q * 0.5, 0.785, 1.69, lid, -0.05); box(0.285, 0.1, 0.012, q * 0.5, 0.787, 1.793, k.black, -0.05); box(0.235, 0.078, 0.012, q * 0.5, 0.788, 1.8, k.lens, -0.05); });       // pop-ups, raised
   both(q => { box(0.15, 0.085, 0.05, q * 0.49, 0.345, 1.98, k.black); box(0.13, 0.066, 0.012, q * 0.49, 0.345, 2.008, paint("#ffe21f", { roughness: 0.15 })); box(0.085, 0.105, 0.17, q * 0.845, 0.925, 0.45, k.black); box(0.1, 0.035, 0.07, q * 0.775, 0.895, 0.46, k.black); box(0.025, 0.1, 1.62, q * 0.775, 0.235, 0, k.black); });
   both(q => shop.add(made.lamp(-1, made.square(q * 0.405, q * 0.71, 0.635, 0.748)), k.glow)); shop.add(loft([[-1.86, 0.55, 0.925, 0.945], [-1.94, 0.575, 0.92, 0.958], [-1.985, 0.57, 0.938, 0.96]], 6, 16), k.black); shop.add(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 12), k.chrome, -0.48, 0.215, -2.02, Math.PI / 2);
-  label(body, 0.78, 0.115, 96, -0.804, 0.715, 0.18, -Math.PI / 2, (q, w, h) => { q.fillStyle = "#17181c"; q.font = `700 ${h * 0.95}px ${MINCHO}`; q.textAlign = "left"; q.fillText("藤原とうふ店", 4, h / 2, w * 0.74); q.font = `700 ${h * 0.5}px ${MINCHO}`; q.fillText("(自家用)", w * 0.76, h * 0.66, w * 0.24); }, 0.03);
+  shopSign(body, -0.804, 0.715, 0.18);
   label(body, 0.33, 0.165, 64, 0, 0.4, 1.985, 0, plate("13-954", "#f4f4ee", "#1f6b3c")); label(body, 0.33, 0.165, 64, 0, 0.69, -2.028, Math.PI, plate("13-954", "#f4f4ee", "#1f6b3c"));
   return finishCar(c, b, made, wheels(c.car, [[-0.7, 1.2, 0.3, 0.19, 0.205], [0.7, 1.2, 0.3, 0.19, 0.205], [-0.7, -1.2, 0.3, 0.19, 0.205], [0.7, -1.2, 0.3, 0.19, 0.205]], k, spoked(8, paint("#4a4d54", { roughness: 0.4 }), paint("#4a4d54", { roughness: 0.4 }), k, 0.046, 0.055)), 1.25);
 }
