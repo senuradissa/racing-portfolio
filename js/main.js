@@ -105,7 +105,7 @@ function jumpTo(p) {
   Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
   locked = false; race = null; $("lights").hidden = true; setLights(0); overhead = false; snapCam = true;
 }
-function openMenu() { if (!paused()) { letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
+function openMenu() { if (!paused()) { looked = true; letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
 $("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
 $("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
 $("menu").addEventListener("keydown", e => { const p = PLACES[+e.key - 1]; if (p) { $("menu").close(); jumpTo(p); } if (e.code === "KeyM") $("menu").close(); if (p || e.code === "KeyM") { e.stopPropagation(); e.preventDefault(); } });
@@ -115,6 +115,18 @@ $("places").append(...PLACES.map((p, i) => {
   read.textContent = "Read"; read.setAttribute("aria-label", "Read about " + p.title);
   go.onclick = () => { $("menu").close(); jumpTo(p); }; read.onclick = () => { $("menu").close(); openPlace(p); }; li.append(go, read); return li;
 }));
+
+// ---------- first visit: two short tips, each shown until you've done it ----------
+const touchy = matchMedia("(pointer: coarse)").matches, tips = [
+  { text: touchy ? "Hold Go to drive. Slide your thumb on the left pad to steer." : "Hold W to drive, and steer with A and D.", done: () => Math.abs(s.speed) > 9, most: 60 },
+  { text: touchy ? "Each beam of light is a project. Park in its ring, or tap Projects to jump there." : "Each beam of light is a project. Park in its ring and press E, or press M to jump there.", done: () => place !== null || looked, most: 14 },
+];
+let tip = tips.length, tipFrom = 0, looked = false; try { if (!localStorage.getItem("been-here")) tip = 0; } catch {}
+function updateTips() {
+  if (tip >= tips.length) return; if (!tipFrom) { tipFrom = clock + 0.01; $("hint").textContent = tips[tip].text; $("hint").classList.add("show"); }
+  if (!tips[tip].done() && clock - tipFrom < tips[tip].most) return;
+  $("hint").classList.remove("show"); tip++; tipFrom = 0; if (tip === tips.length) try { localStorage.setItem("been-here", "1"); } catch {}
+}
 
 // ---------- controls ----------
 const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "drift" };
@@ -221,6 +233,7 @@ function draw(dt) {
   picture.draw();
 }
 function updateUi() {
+  if (!query.has("demo")) updateTips();
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
@@ -255,7 +268,6 @@ if (query.has("top")) overhead = true;
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("open")) { tick(); openPlace(place); }
-if (!query.size) say("Welcome to Spa. The projects are around the lap.", 3500);
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.renderTarget1); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 prev = performance.now(); draw(0.016); requestAnimationFrame(frame);
