@@ -22,6 +22,7 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | T | Watch your best lap, filmed by trackside TV cameras |
 | L | Pop-up headlights up or down (AE86 and both RX-7s) |
 | M, then Show me around | The car drives itself to every project. Drive at any time to take over |
+| Drag, scroll | Look around the car and zoom. On a phone, drag and pinch. On a controller, the right stick |
 | O | Settings: volumes, speed chime, camera shake, gearbox and graphics |
 | X | Automatic or sequential gearbox |
 | Q, E | Shift down and up, in sequential mode. Parked at a project, E still opens it |
@@ -80,6 +81,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 | `js/models.js`, `models/` | Loads the car models made by other artists |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
 | `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
+| `js/freelook.js` | Dragging, pinching and the right stick to look around the car |
 | `js/guide.js` | "Show me around": plans a route to each project and drives it with the normal pedals and steering |
 | `js/settings.js` | The settings window, and remembering your choices |
 | `js/stance.js` | How each car's body and wheels move on the suspension |

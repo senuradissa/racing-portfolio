@@ -148,3 +148,6 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 .guided #hint{ opacity: 0; } .touring #guide, .replaying #guide{ display: none; }
 @media (max-width: 700px){ #guide{ top: 98px; left: 12px; right: 12px; transform: none; flex-wrap: wrap; } #guide div{ flex: 1 0 100%; } #guide button{ flex: 1; padding: 9px 8px; } .guided #timing, .guided #map{ visibility: hidden; } .guided #message{ font-size: 22px; padding: 0 20px; } }
 @media (pointer: coarse) and (max-height: 500px){ #guide{ top: 68px; } .guided #timing{ visibility: hidden; } .guided #message{ top: 138px; font-size: 22px; } }
+/* looking around by dragging */
+#scene{ cursor: grab; } body.looking, body.looking #scene{ cursor: grabbing; } body{ user-select: none; -webkit-user-select: none; } dialog{ user-select: text; -webkit-user-select: text; }
+@media (pointer: fine){ #prompt{ bottom: 150px; z-index: 2; } }

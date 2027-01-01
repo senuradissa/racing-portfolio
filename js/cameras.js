@@ -23,11 +23,19 @@ const pos = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vecto
 function chase(p, from, to, rate, dt) { if (!(dt > 0)) return; const e = Math.exp(-rate * dt); for (const c of ["x", "y", "z"]) { const lag = (to[c] - from[c]) / (rate * dt); p[c] = to[c] - lag + (p[c] - from[c] + lag) * e; } }
 /** Lets a camera trail behind freely at first, then less and less, and never more than most. */
 function trail(out, p, target, most) { const d = p.distanceTo(target), k = d > 1e-6 ? most * Math.tanh(d / most) / d : 1; return out.subVectors(p, target).multiplyScalar(k).add(target); }
-export function buildCameras(camera) {
+/** Swings the camera round the car by as much as you've dragged, then keeps it out of the ground, the barriers and the car itself. */
+function swing(eye, aimAt, s, free, close) {
+  const { turn, tilt, zoom } = free, w = 1 - Math.exp(-7 * (turn * turn + tilt * tilt + zoom * zoom)), px = s.x, py = s.y + 1.1, pz = s.z, dx = eye.x - px, dy = eye.y - py, dz = eye.z - pz, r = Math.hypot(dx, dy, dz);
+  const far = Math.max(Math.min(r, 4.6), r * Math.exp(zoom)), up = Math.asin(dy / r), high = Math.max(Math.min(up, 0.03), Math.min(Math.max(up, 1.35), up + tilt)), round = Math.atan2(dx, dz) + turn, flat = far * Math.cos(high);
+  eye.set(px + Math.sin(round) * flat, py + far * Math.sin(high), pz + Math.cos(round) * flat); const mix = (from, to) => from + (to - from) * w; keepInside(eye, s, mix(close ? -0.4 : 0.2, -0.7), mix(close ? 1.3 : 2.5, 0.7));
+  const near = Math.hypot(eye.x - px, eye.z - pz), least = w * Math.max(4.2, far * 0.6); if (near < least) eye.y = Math.max(eye.y, py + Math.sqrt(least * least - near * near));      // squeezed against a barrier: go up and over instead
+  aimAt.x = mix(aimAt.x, px); aimAt.y = mix(aimAt.y, py); aimAt.z = mix(aimAt.z, pz);
+}
+export function buildCameras(camera, free) {
   let view = 0, snap = true, was = ""; try { const v = +localStorage.getItem("camera"); if (VIEWS[v]) view = v; } catch {}
   return {
-    get view() { return view; }, set view(v) { view = v; snap = true; }, snap() { snap = true; },
-    next() { view = (view + 1) % VIEWS.length; snap = true; try { localStorage.setItem("camera", view); } catch {} return VIEWS[view]; },
+    get view() { return view; }, set view(v) { view = v; snap = true; free.reset(); }, snap() { snap = true; free.reset(); },
+    next() { view = (view + 1) % VIEWS.length; snap = true; free.reset(); try { localStorage.setItem("camera", view); } catch {} return VIEWS[view]; },
     /** How wide the picture is for this camera, before speed is added. */
     get wide() { return [0, 5, 12, 0][view]; },
     follow(s, car, id, dt, backwards, shake, rattle = 0, jolt = 0, hop = 0) {
@@ -42,7 +50,7 @@ export function buildCameras(camera) {
       }
       if (snap || pos.distanceTo(a) > 60) { pos.copy(a); look.copy(b); lastA.copy(a); lastB.copy(b); snap = false; }
       const close = view === 1; chase(pos, lastA, a, close ? 9 : 5.5, dt); chase(look, lastB, b, close ? 14 : 9, dt); if (dt > 0) { lastA.copy(a); lastB.copy(b); }
-      trail(eye, pos, a, view === 3 ? 99 : close ? 2.5 : 4); trail(aimAt, look, b, view === 3 ? 99 : close ? 2 : 3); if (view < 2) keepInside(eye, s, view === 1 ? -0.4 : 0.2, view === 1 ? 1.3 : 2.5);
+      trail(eye, pos, a, view === 3 ? 99 : close ? 2.5 : 4); trail(aimAt, look, b, view === 3 ? 99 : close ? 2 : 3); if (view < 2) keepInside(eye, s, view === 1 ? -0.4 : 0.2, view === 1 ? 1.3 : 2.5); if (view < 2 && !backwards && free.active) swing(eye, aimAt, s, free.now, view === 1);
       camera.position.copy(eye); camera.position.y += (Math.random() - 0.5) * (0.16 * shake + (view === 1 ? 0.045 : 0.03) * rattle) - (view === 1 ? 0.09 : 0.06) * jolt - (view < 2 ? 0.2 : 0) * hop; camera.lookAt(aimAt);
     },
   };
