@@ -38,7 +38,10 @@ function vote(x, z) {
   }
   return { y: sum / votes, dist: Math.sqrt(near) };
 }
-function slopeAway(i, dx, dz, d2) { if (d2 < SHOULDER * SHOULDER) return 0; const d = Math.sqrt(d2), g = i / EVERY | 0, k = 55 * Math.tanh((d - SHOULDER) / 55) / d; return (soften[0][g] * dx + soften[1][g] * dz) * k; }
+const softX = soften && Float64Array.from(soften[0]), softZ = soften && Float64Array.from(soften[1]);
+// how much of the slope counts at each distance, worked out once, 20 steps to the unit. Working it out every time was a big part of Akina's loading time
+const FADE = AKINA && Float64Array.from({ length: 8002 }, (_, n) => 55 * Math.tanh(Math.max(0, n / 20 - SHOULDER) / 55) / Math.max(n / 20, 1));
+function slopeAway(i, dx, dz, d2) { if (d2 < SHOULDER * SHOULDER) return 0; const d = Math.sqrt(d2), at = d * 20, n = at | 0, k = n > 8000 ? 55 / d : FADE[n] + (FADE[n + 1] - FADE[n]) * (at - n), g = i / EVERY | 0; return (softX[g] * dx + softZ[g] * dz) * k; }
 const rolling = (x, z) => (Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + Math.sin(x * 0.011 - z * 0.016)) * 4;
 function natural(x, z) {
   const v = vote(x, z);
