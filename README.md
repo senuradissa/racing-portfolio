@@ -15,11 +15,27 @@ Prefer to just read? Here's the [simple version](https://senuradissa.github.io/)
 | W A S D or arrows | Drive |
 | Space | Handbrake drift |
 | E | Look at a project |
-| V | Change car: AE86, RX-7, GT-R, tofu delivery truck or F1 car |
+| M | Jump straight to any project |
+| V | Change car |
+| C | Camera: chase, close chase, bonnet, overhead |
+| B (hold) | Look back |
+| T | Watch your best lap, filmed by trackside TV cameras |
+| H | Ghost car on or off |
 | R | Race start with lights |
-| C | Camera |
-| G | Graphics: low, medium, high |
+| N, G | Sound, and graphics quality |
 | F | Back to track |
+
+It also works with a controller, and on a phone with on-screen controls.
+
+## The cars
+
+| Car | What it's like |
+| --- | --- |
+| AE86 | Light, rear-wheel drive, loves to slide. Revs to 11,000 |
+| RX-7 (FD style) | Quicker and sharper, with a rotary buzz and a redline warning |
+| GT-R (R32 style) | All-wheel drive: planted, quick off the line, hard to unsettle |
+| Tofu delivery truck | Slow, soft and top-heavy. Don't spill the water |
+| F1 car (2025 style) | Downforce, 15,000 rpm, and sparks up Eau Rouge |
 
 ## Run it on your computer
 
@@ -38,24 +54,29 @@ Then open http://localhost:8124. On Windows you can double-click `start.bat` ins
 It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine or physics library.
 
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
-- **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts.
-- **Weight shift:** braking tips the car forwards and takes grip off the rear, so you can brake into a slide.
-- **Suspension:** the body sits on springs. Hit Eau Rouge fast enough and the floor scrapes the road and throws sparks.
-- **Pits:** a second, smaller road with its own barriers and an 80 km/h limit. It leaves after the Bus Stop and rejoins after La Source. My About Me is in one of the garages.
-- **Lights:** there are lots of street lamps but only a few real lights, which move to whichever lamps are nearest.
+- **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All five cars run the same code with different numbers.
+- **Weight shift and suspension:** braking takes grip off the rear, and hitting Eau Rouge fast enough scrapes the floor and throws sparks.
+- **Cars:** every car is built from code, with no model files. Body panels are curves stretched along the car, with wheel arches cut out.
+- **Sound:** engines, tyres and bumps are made with the Web Audio API. There are no sound files.
+- **Ghost and replay:** your best lap is saved as ten positions a second, in your own browser. The ghost and the TV replay both play that back.
+- **Speed:** small parts are joined together, trees and crowds are drawn in batches, and only a few of the street lamps are real lights.
 
 ![An F1 car throwing sparks up Eau Rouge](docs/sparks.png)
 
 | File | What's in it |
 | --- | --- |
-| `js/car.js` | Both cars and how they drive |
+| `js/projects.js` | The projects and their text |
+| `js/car.js` | Each car's numbers, how they drive, and the F1 car's body |
+| `js/garage.js`, `js/build.js` | The road cars' bodies, and the shape tools they use |
 | `js/track.js`, `js/height.js`, `js/walls.js` | The circuit, hills and barriers |
 | `js/pitlane.js`, `js/pits.js` | The shape of the pit lane, and the garages |
-| `js/world.js`, `js/lamps.js`, `js/sparks.js` | Landmarks, trees, street lamps and sparks |
-| `js/look.js` | Sky, lighting, surfaces and glow |
-| `js/projects.js` | The projects and their text |
+| `js/world.js`, `js/landmarks.js`, `js/trackside.js` | Forest and ground, project buildings, grandstands and signs |
+| `js/look.js`, `js/lamps.js` | Sky, lighting, surfaces, glow and street lamps |
+| `js/sparks.js`, `js/smoke.js`, `js/sound.js` | Sparks, tyre smoke and sound |
+| `js/cameras.js`, `js/ghost.js` | Cameras, TV replay and the ghost car |
+| `js/gauges.js`, `js/drift.js`, `js/gamepad.js` | Rev gauges, drift score and controllers |
 | `js/pspi.js` | The 3D model of my PSPi 6 |
-| `js/main.js` | Game loop, camera, controls and lap timing |
+| `js/main.js` | Game loop, controls and lap timing |
 
 ## Credits
 
