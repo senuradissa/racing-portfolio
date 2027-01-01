@@ -1,0 +1,69 @@
+// The gauge in the corner: a different one for each car. Everything that never moves (numbers, ticks, rings) is drawn once and kept as a picture,
+// so each frame only has to copy that picture and draw the needles on top.
+const W = 250, H = 196, FONT = '"Segoe UI", system-ui, sans-serif', TAU = Math.PI * 2;
+const START = Math.PI * 0.75, SWEEP = Math.PI * 1.5;                 // dials run from bottom left, over the top, to bottom right
+const on = (k, a = START, s = SWEEP) => a + s * Math.max(0, Math.min(1, k));
+
+const write = (g, text, x, y, size, color, weight = 700, align = "center") => { g.fillStyle = color; g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; g.textBaseline = "middle"; g.fillText(text, x, y); };
+function plate(g, x, y, r, face, rim) { const q = g.createRadialGradient(x, y - r * 0.3, r * 0.1, x, y, r); q.addColorStop(0, face[0]); q.addColorStop(1, face[1]); g.fillStyle = rim; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.fillStyle = q; g.beginPath(); g.arc(x, y, r - 3, 0, TAU); g.fill(); }
+/** The fixed part of a dial. o: { x, y, r, max, step, small, red, ink, redInk, label(v), size, a0, sweep } */
+function dial(g, o) {
+  const a = v => on(v / o.max, o.a0, o.sweep), ring = o.r - 9; if (o.red < o.max) { g.strokeStyle = o.redInk; g.lineWidth = 5; g.beginPath(); g.arc(o.x, o.y, ring - 1, a(o.red), a(o.max)); g.stroke(); }
+  for (let v = 0; v <= o.max + 1e-6; v += o.small) { const big = Math.abs(v / o.step - Math.round(v / o.step)) < 1e-6, t = a(v), c = Math.cos(t), s = Math.sin(t), long = big ? o.r * 0.13 : o.r * 0.065; g.strokeStyle = v >= o.red - 1e-6 ? o.redInk : o.ink; g.lineWidth = big ? 2.4 : 1.2; g.beginPath(); g.moveTo(o.x + c * (ring + 2), o.y + s * (ring + 2)); g.lineTo(o.x + c * (ring + 2 - long), o.y + s * (ring + 2 - long)); g.stroke(); if (big && o.size) write(g, o.label ? o.label(v) : String(Math.round(v)), o.x + c * (ring - long - o.size * 0.72), o.y + s * (ring - long - o.size * 0.72), o.size, v >= o.red - 1e-6 ? o.redInk : o.ink, 800); }
+}
+function needle(g, x, y, r, t, color, hub = 7, thick = 3.2) { const c = Math.cos(t), s = Math.sin(t); g.fillStyle = color; g.beginPath(); g.moveTo(x + c * r, y + s * r); g.lineTo(x - s * thick - c * r * 0.2, y + c * thick - s * r * 0.2); g.lineTo(x + s * thick - c * r * 0.2, y - c * thick - s * r * 0.2); g.fill(); g.fillStyle = "#1b1d23"; g.beginPath(); g.arc(x, y, hub, 0, TAU); g.fill(); g.strokeStyle = "#4b505c"; g.lineWidth = 1.5; g.stroke(); }
+const round = (g, x, y, w, h, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+
+const FACES = {
+  // one huge rev counter, with speed and gear in a small window
+  ae86: {
+    still(g) { plate(g, 152, 98, 96, ["#1d1f26", "#0b0c10"], "#8d929e"); dial(g, { x: 152, y: 98, r: 94, max: 12, step: 1, small: 0.5, red: 11, ink: "#f4efe6", redInk: "#ff3b30", size: 15 }); write(g, "x1000 r/min", 152, 62, 9, "#a7acb8", 600); round(g, 120, 124, 64, 32, 5, "#050608"); write(g, "km/h", 152, 164, 9, "#a7acb8", 600); round(g, 12, 134, 50, 54, 8, "rgba(12,13,17,.88)"); write(g, "GEAR", 37, 144, 9, "#a7acb8", 600); },
+    move(g, d) { const t = on(d.rpm / 12000); write(g, d.kmh, 152, 141, 27, "#ffb347", 800); write(g, d.gear, 37, 168, 32, d.rpm > 10300 ? "#ff3b30" : "#f4efe6", 800); needle(g, 152, 98, 76, t, "#ff6a2b", 9, 3.8); if (d.rpm > 10300) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(152, 78, 4.5, 0, TAU); g.fill(); } },
+  },
+  // rev counter in the middle and bigger than the rest, like the real one. A buzzer warns you near the redline
+  rx7: {
+    still(g) { plate(g, 39, 155, 38, ["#1b1c21", "#0c0d10"], "#4d505c"); plate(g, 211, 155, 38, ["#1b1c21", "#0c0d10"], "#4d505c"); dial(g, { x: 39, y: 155, r: 36, max: 300, step: 100, small: 50, red: 999, ink: "#e8e4da", size: 0 }); write(g, "SPEED", 39, 172, 8, "#a7acb8", 600); write(g, "GEAR", 211, 133, 8, "#a7acb8", 600); plate(g, 125, 86, 84, ["#1f2026", "#0b0c0f"], "#5a5e6a"); dial(g, { x: 125, y: 86, r: 82, max: 9, step: 1, small: 0.5, red: 8, ink: "#f4efe6", redInk: "#ff3b30", size: 17 }); write(g, "x1000 r/min", 125, 56, 9, "#a7acb8", 600); write(g, "km/h", 125, 153, 9, "#a7acb8", 600); },
+    move(g, d) { const hot = d.rpm > 7200; write(g, d.gear, 213, 158, 36, hot ? "#ff3b30" : "#ffcf33", 800); needle(g, 39, 155, 27, on(d.kmh / 300), "#ffcf33", 4, 2); write(g, d.kmh, 125, 133, 29, "#f4efe6", 800); needle(g, 125, 86, 64, on(d.rpm / 9000), "#ff4b2b", 8, 3.4); if (hot) { g.fillStyle = "#ff3b30"; g.beginPath(); g.arc(125, 69, 4.5, 0, TAU); g.fill(); } },
+  },
+  // speed and revs side by side, with the boost gauge above
+  gtr: {
+    still(g) { for (const x of [61, 189]) plate(g, x, 132, 60, ["#1c1f24", "#0b0d10"], "#4d525e"); plate(g, 125, 40, 37, ["#16181d", "#0a0b0e"], "#8d929e"); dial(g, { x: 61, y: 132, r: 58, max: 10, step: 2, small: 1, red: 8, ink: "#f4efe6", redInk: "#ff3b30", size: 14 }); dial(g, { x: 189, y: 132, r: 58, max: 320, step: 80, small: 40, red: 999, ink: "#f4efe6", size: 12 }); dial(g, { x: 125, y: 40, r: 35, max: 2, step: 1, small: 0.5, red: 1.5, ink: "#9fe3ff", redInk: "#ff3b30", size: 10, label: v => String(v - 1) }); write(g, "BOOST", 125, 62, 8, "#9fe3ff", 700); write(g, "x1000", 61, 112, 8, "#a7acb8", 600); write(g, "km/h", 189, 180, 9, "#a7acb8", 600); round(g, 107, 148, 36, 44, 7, "#0b0d10"); },
+    move(g, d) { write(g, d.gear, 125, 171, 34, "#ff5a3c", 800); write(g, d.kmh, 189, 163, 25, "#f4efe6", 800); needle(g, 61, 132, 45, on(d.rpm / 10000), "#ff5a3c", 6, 2.8); needle(g, 189, 126, 42, on(d.kmh / 320), "#ff5a3c", 5, 2.4); needle(g, 125, 40, 25, on(d.boost / 2), "#9fe3ff", 3.5, 1.8); },
+  },
+  // a plain little speedometer, and a cup of water you really don't want to spill
+  kei: {
+    still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 147, 142, 46, 27, 5, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
+    move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 156, 22, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); },
+  },
+  // like the screen on a steering wheel: shift lights along the top and the gear as big as it can be
+  f1: {
+    still(g) { g.fillStyle = "#17191f"; g.beginPath(); g.roundRect(6, 22, 238, 166, 30); g.fill(); g.strokeStyle = "#383c47"; g.lineWidth = 2; g.stroke(); round(g, 26, 56, 198, 112, 8, "#04050a"); for (const [x, y, c] of [[16, 84, "#e1263c"], [16, 112, "#ffd166"], [16, 140, "#3ec4bc"], [234, 84, "#3dff7c"], [234, 112, "#7fb2ff"], [234, 140, "#ff8a3d"]]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); } write(g, "km/h", 54, 128, 10, "#8d93a3", 600); write(g, "rpm", 196, 128, 10, "#8d93a3", 600); round(g, 36, 150, 178, 8, 4, "#20232d"); },
+    move(g, d) { const k = Math.max(0, (d.rpm - 8500) / 4700), lit = Math.round(Math.min(1, k) * 15), flash = k >= 1 && d.time % 0.12 < 0.06; for (let i = 0; i < 15; i++) { g.fillStyle = i < lit && !flash ? i < 5 ? "#2dff6a" : i < 10 ? "#ff3030" : "#4d7dff" : "#262a34"; g.beginPath(); g.arc(34 + i * 13, 40, 5, 0, TAU); g.fill(); } write(g, d.gear, 125, 104, 84, "#f4efe6", 800); write(g, d.kmh, 54, 104, 27, "#f4efe6", 800); write(g, (d.rpm / 1000).toFixed(1), 196, 104, 24, "#ffd166", 800); round(g, 36, 150, Math.max(8, 178 * Math.min(1, d.rpm / 15000)), 8, 4, d.rpm > 12600 ? "#4d7dff" : "#2dff6a"); },
+  },
+};
+function cup(g, w) {                         // w: { tilt, wave, level, drops }
+  const x = 46, top = 106, bottom = 184, a = 30, b = 22, surface = bottom - (bottom - top) * w.level, half = a - (a - b) * (surface - top) / (bottom - top), tip = Math.tan(w.tilt) * half;
+  g.save(); g.beginPath(); g.moveTo(x - a, top); g.lineTo(x + a, top); g.lineTo(x + b, bottom); g.lineTo(x - b, bottom); g.closePath(); g.fillStyle = "rgba(220,238,255,.16)"; g.fill(); g.clip();
+  g.fillStyle = "#4fb4ff"; g.beginPath(); g.moveTo(x - a, surface - tip + w.wave); g.quadraticCurveTo(x, surface - w.wave * 2.4, x + a, surface + tip + w.wave); g.lineTo(x + a, bottom + 4); g.lineTo(x - a, bottom + 4); g.fill(); g.restore();
+  g.strokeStyle = "#f4f8ff"; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x - a, top); g.lineTo(x - b, bottom); g.lineTo(x + b, bottom); g.lineTo(x + a, top); g.stroke(); g.fillStyle = "#7cc8ff"; for (const p of w.drops) { g.beginPath(); g.arc(p.x, p.y, 2.6, 0, TAU); g.fill(); }
+}
+
+export function buildGauge(canvas) {
+  const g = canvas.getContext("2d"), still = document.createElement("canvas"); let id = null, scale = 0, face = null, lastDrawn = -1;
+  const water = { tilt: 0, speed: 0, wave: 0, level: 0.8, drops: [] };
+  const prepare = () => { scale = Math.min(3, devicePixelRatio || 1) * Math.min(1.25, Math.max(0.5, canvas.clientWidth / W || 1)); for (const c of [canvas, still]) { c.width = Math.round(W * scale); c.height = Math.round(H * scale); } const q = still.getContext("2d"); q.scale(scale, scale); face.still(q); };
+  return {
+    use(car) { id = car; face = FACES[car]; Object.assign(water, { tilt: 0, speed: 0, wave: 0, level: 0.8, drops: [] }); prepare(); }, resize() { if (face) prepare(); }, water,
+    /** d: { rpm, kmh, gear, boost, time }. sideways = how hard the car is cornering, along = speeding up or braking (units per second squared) */
+    draw(d, dt, sideways, along) {
+      if (id === "kei" && dt > 0) {            // the water is a weight on a spring: cornering pushes it up one side, then it rocks back
+        const h = Math.min(dt, 0.05); water.speed += (-70 * water.tilt - 3.2 * water.speed + sideways * 2.6) * h; water.tilt += water.speed * h; if (Math.abs(water.tilt) > 0.95) { water.tilt = Math.sign(water.tilt) * 0.95; water.speed *= -0.3; } water.wave += (Math.sin(d.time * 21) * Math.min(3, Math.abs(along) * 0.12 + Math.abs(water.speed) * 0.35) - water.wave) * Math.min(1, h * 14);
+        if (Math.abs(water.tilt) > 0.62 && water.level > 0.3 && Math.random() < h * 16) { const s = Math.sign(water.tilt); water.level -= 0.012; water.drops.push({ x: 46 - s * 31, y: 104, vx: -s * (20 + Math.random() * 40), vy: -50 - Math.random() * 40 }); }      // spilled some
+        for (const p of water.drops) { p.vy += 320 * h; p.x += p.vx * h; p.y += p.vy * h; } water.drops = water.drops.filter(p => p.y < H + 6); if (d.kmh < 2) water.level = Math.min(0.8, water.level + h * 0.12);       // stop for a refill
+        d.water = water;
+      } else d.water = water;
+      if (d.time - lastDrawn < 1 / 45 && d.time >= lastDrawn) return; lastDrawn = d.time;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(still, 0, 0); g.scale(scale, scale); face.move(g, d);
+    },
+  };
+}

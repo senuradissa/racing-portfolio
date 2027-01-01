@@ -11,7 +11,7 @@ import { buildHachiroku, buildRx7, buildGtr, buildKei } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
 export const CARS = {
-  ae86: { name: "AE86 Trueno", build: buildHachiroku, sparks: { back: 1.1, long: 0.9, wide: 0.9 }, gears: [55, 95, 138, 185, 250], idle: 1000, redline: 7800, feel: {   // gears = top speed of each one in km/h
+  ae86: { name: "AE86 Trueno", build: buildHachiroku, sparks: { back: 1.1, long: 0.9, wide: 0.9 }, gears: [55, 95, 138, 185, 250], idle: 1200, redline: 11000, feel: {   // gears = top speed of each one in km/h
     topSpeed: 33, accel: 8.5, brake: 19, reverse: 9, coast: 2.6,
     pedal: 5,                                // how quickly gas and brake build up. Lower = softer
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
@@ -46,7 +46,7 @@ export const CARS = {
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
-  f1: { name: "F1 car (2025 style)", build: buildF1, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, gears: [85, 125, 162, 198, 232, 262, 290, 330], idle: 4500, redline: 17500, feel: {
+  f1: { name: "F1 car (2025 style)", build: buildF1, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, gears: [85, 125, 162, 198, 232, 262, 290, 330], idle: 4000, redline: 15000, feel: {
     topSpeed: 44, accel: 14, brake: 27, reverse: 12, coast: 4,
     pedal: 6, turn: 2.7, calm: 25,
     cornering: 20, downforce: 0.9, brakeShare: 0.75, gasShare: 0.55, power: 0.35, kick: 0.3, slideGrip: 3, maxAngle: 0.5, carry: 0.7,

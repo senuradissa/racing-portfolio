@@ -7,6 +7,7 @@ import { buildSparks } from "./sparks.js";
 import { buildGhost } from "./ghost.js";
 import { newDrift, scoreDrift, total } from "./drift.js";
 import { buildPad } from "./gamepad.js";
+import { buildGauge } from "./gauges.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
@@ -27,19 +28,19 @@ const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headl
 beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.position.set(0, 0.7, -3); rig.add(beams, beams.target, rear);
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
-const ghost = buildGhost(scene); let carId = query.get("car") || "ae86", model; const parked = {};
+const ghost = buildGhost(scene), gauge = buildGauge($("gauge")); let carId = query.get("car") || "ae86", model; const parked = {};
 try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
-function useCar(id) { ghost.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
+function useCar(id) { ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
   Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const bay = world.pits.bays[i]; parked[k] ??= CARS[k].build().car; const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);
-function resize() { picture.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
+function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
 let autoQuality = true; if (matchMedia("(pointer: coarse)").matches) picture.level = 0;       // phones start on Low
 { let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q != null && QUALITY[+q]) { picture.level = +q; autoQuality = false; } }
 addEventListener("resize", resize); resize();
 
-const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0 };
+const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
 $("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
@@ -273,7 +274,10 @@ function draw(dt) {
 
   const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
   gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
-  sound.set({ car: carId, rpm: engine.rpm, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
+  const gasNow = locked ? drive.gas : s.gas, puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
+  if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
+    gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
+  sound.set({ car: carId, rpm: engine.rpm, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running ? clock - lap.start : null, s);
 

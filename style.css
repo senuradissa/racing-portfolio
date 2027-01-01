@@ -28,17 +28,16 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #timing{ position: fixed; top: 58px; left: 20px; background: var(--glass); border-left: 4px solid var(--red); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 14px; width: 180px; }
 #timing .row{ display: flex; justify-content: space-between; line-height: 1.7; }
 #timing span{ color: var(--dim); }
-#timing b, #speed b{ font-variant-numeric: tabular-nums; }
+#timing b{ font-variant-numeric: tabular-nums; }
 #sectors{ display: flex; gap: 4px; margin-top: 8px; }
 #sectors i{ flex: 1; text-align: center; font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 0; border-radius: 3px; background: #3a3e49; }
 #sectors .purple{ background: var(--purple); color: var(--ink); }
 #sectors .yellow{ background: var(--yellow); color: var(--ink); }
 
 #map{ position: fixed; right: 20px; top: 66px; width: 180px; height: 114px; background: var(--glass); border-radius: 8px; }
-#speed{ position: fixed; right: 20px; bottom: 20px; background: var(--glass); padding: 8px 16px; border-radius: 8px; display: flex; align-items: baseline; gap: 8px; }
-#speed b{ font-size: 40px; line-height: 1; min-width: 2.1em; text-align: right; }
-#speed span{ color: var(--dim); font-size: 13px; }
-#speed em{ font-style: normal; font-weight: 800; font-size: 26px; color: var(--teal); min-width: 1em; text-align: center; }
+#speed{ position: fixed; right: 16px; bottom: 14px; pointer-events: none; }
+#gauge{ display: block; width: 250px; aspect-ratio: 250 / 196; }
+#speed b, #speed em{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 #lights{ position: fixed; top: 16%; left: 50%; transform: translateX(-50%); background: var(--ink); padding: 14px 18px; border-radius: 10px; display: flex; gap: 12px; }
 #lights i{ width: 38px; height: 38px; border-radius: 50%; background: #34221f; }
@@ -73,12 +72,13 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 #touch [data-key=gas]{ background: var(--red); }
 @media (pointer: coarse){
   #touch{ display: flex; } #help{ display: none; }
-  #speed{ right: auto; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 12px; } #speed b{ font-size: 28px; } #speed em{ font-size: 20px; }
+  #speed{ right: auto; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); } #gauge{ width: 190px; }
   #map{ width: 126px; height: 80px; } #prompt{ bottom: 40%; } #top a, #top button{ min-height: 44px; display: inline-flex; align-items: center; } #timing{ top: 70px; } #map{ top: 74px; }
 }
+@media (pointer: coarse) and (max-height: 500px){ #gauge{ width: 142px; } }      /* a phone held sideways: don't cover the car */
 @media (pointer: coarse) and (max-width: 560px){ #drift{ top: 268px; } #hint{ top: 284px; width: calc(100vw - 24px); font-size: 16px; }                /* a phone held upright: the buttons get their own row */
   #top{ flex-direction: column; align-items: stretch; gap: 8px; top: 10px; left: 12px; right: 12px; } #top .name{ font-size: 17px; } #top nav{ gap: 6px; } #top a, #top button{ flex: 1; justify-content: center; padding: 8px 6px; white-space: nowrap; }
-  #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 200px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
+  #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 176px; } #gauge{ width: 210px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
 }
 @media (max-width: 700px){ #help{ display: none; } #timing{ width: 158px; font-size: 13px; } }
 
