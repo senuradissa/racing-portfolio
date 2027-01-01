@@ -9,6 +9,7 @@ import { SURFACE, GRASS, GRAVEL, bright, buildSky, worldPattern } from "./look.j
 import { buildLamps } from "./lamps.js";
 import { pit, pitGap } from "./pitlane.js";
 import { buildPits } from "./pits.js";
+import { joinMeshes } from "./build.js";
 import { homeHub, fpgaBoard, timingTower, smartSpeaker, tougePsp } from "./landmarks.js";
 
 export const EDGE = 560;                     // drive further out than this and you are put back on the track
@@ -40,7 +41,7 @@ function sign(text, color) {
 /** Copies of one shape, grouped into squares of land so the graphics card can skip every square you're not looking at. */
 function scatter(scene, geometry, material, items, shadows = true) {
   const squares = new Map(), c = new THREE.Color();
-  for (const t of items) { const key = Math.floor(t.x / 110) + "," + Math.floor(t.z / 110); if (!squares.has(key)) squares.set(key, []); squares.get(key).push(t); }
+  for (const t of items) { const key = Math.floor(t.x / 180) + "," + Math.floor(t.z / 180); if (!squares.has(key)) squares.set(key, []); squares.get(key).push(t); }
   return [...squares.values()].map(list => {
     const m = new THREE.InstancedMesh(geometry, material, list.length); list.forEach((t, i) => { m.setMatrixAt(i, t.matrix); if (t.color) m.setColorAt(i, c.set(t.color)); });
     m.castShadow = shadows; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m;
@@ -84,21 +85,21 @@ export function buildWorld(scene) {
 
   // track: kerbs in the corners, asphalt, white edges
   const kerb = side => i => Math.abs(corner(i)) > 0.017 && Math.sign(corner(i)) === side ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
-  scene.add(ribbon(-HALF, HALF, 0.03, () => "#5a5f6b", SURFACE.road));
+  const paint = [], lay = (...strips) => scene.add(strips.length > 1 ? joinMeshes(strips) : strips[0]);      // one layer of the track, joined into a single mesh
+  lay(ribbon(-HALF, HALF, 0.03, () => "#5a5f6b", SURFACE.road));
   const run = (i, s) => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s; };      // verges: gravel outside the corners, grass elsewhere
   const edge = s => i => { const p = pts[i], o = s * 13, near = p.x > -330 && p.x < -170 && p.z > 50 && pitGap(p.x + p.tz * o, p.z - p.tx * o) < 6; return s * (near ? wallAt(i, s) + 0.4 : HALF + 12); };      // stop at the barrier beside the pit lane
-  for (const s of [-1, 1]) { scene.add(ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : GRASS, SURFACE.grass)); scene.add(ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)); }
+  lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? null : GRASS, SURFACE.grass))); lay(...[-1, 1].map(s => ribbon(s * HALF, edge(s), 0, i => run(i, s) ? GRAVEL : null, SURFACE.gravel)));
   for (const s of [-1, 1]) {
-    scene.add(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
-    scene.add(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
+    paint.push(ribbon(s * (HALF - 0.4), s * HALF, 0.06, () => "#f4efe6"));
+    paint.push(ribbon(s * HALF, s * (HALF + 1.3), 0.05, kerb(s)));
   }
+  lay(...paint);
   // chequered line and gantry at the start
   const p0 = pts[0], startAngle = Math.atan2(p0.tx, p0.tz), start = new THREE.Group();
   start.position.set(p0.x, p0.y, p0.z); start.rotation.y = startAngle; scene.add(start);
-  for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(HALF / 6, HALF / 6), mat((i + j) % 2 ? "#14161c" : "#f4efe6"));
-    m.rotation.x = -Math.PI / 2; m.position.set(-HALF + (i + 0.5) * HALF / 6, 0.09, (j - 0.5) * HALF / 6); start.add(m);
-  }
+  const squares = screen(12, 2); for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) { squares.ctx.fillStyle = (i + j) % 2 ? "#14161c" : "#f4efe6"; squares.ctx.fillRect(i, j, 1, 1); } squares.texture.magFilter = THREE.NearestFilter; squares.texture.generateMipmaps = false; squares.texture.minFilter = THREE.LinearFilter;
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF / 3).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: squares.texture })); line.position.y = 0.09; line.receiveShadow = true; start.add(line);
   const dark = mat("#22252e");
   for (const s of [-1, 1]) {
     box(start, 0.7, 7, 0.7, s * (HALF + 2.2), 3.5, 3, dark);
@@ -119,7 +120,7 @@ export function buildWorld(scene) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.2, 40), new THREE.MeshBasicMaterial({ color: bright(p.color, 1.8), transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     const q = pts[nearest(p.zx, p.zz).i]; ring.position.set(p.zx, q.y + 0.12, p.zz);
     ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-q.slope * q.tx, 1, -q.slope * q.tz).normalize());   // lie flat on the slope
-    scene.add(ring); live.rings[p.id] = ring;
+    scene.add(ring); live.rings[p.id] = ring; (live.places ??= []).push({ x: p.x, z: p.z, parts: g.children, beam: () => beam });
     const label = sign(p.title, p.color); g.add(label);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.2, 70, 20, 1, true), new THREE.MeshBasicMaterial({ map: fade, color: p.color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
     beam.position.set(0, 42, -6); g.add(beam);       // a beam of light, so you can spot the projects from far away

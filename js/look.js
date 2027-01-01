@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { joinMeshes } from "./build.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 export const LOOK = {
@@ -70,10 +71,12 @@ export function buildSky(scene) {
   sky.add(new THREE.Points(stars, new THREE.PointsMaterial({ vertexColors: true, size: 1.8, sizeAttenuation: false, fog: false })));
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot([[0, 1], [0.1, 1], [0.13, 0.22], [0.4, 0.06], [1, 0]]), color: bright("#dfe8ff", 1.6), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   moon.position.copy(MOON).setLength(800); moon.scale.setScalar(330); sky.add(moon);
+  const hills = ['#1d2847', '#18223f', '#131b34'].map(color => ({ m: new THREE.MeshBasicMaterial({ color, fog: false }), list: [] }));
   for (let i = 0; i < 46; i++) {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: ["#1d2847", "#18223f", "#131b34"][i % 3], fog: false })), a = i / 46 * Math.PI * 2, r = 820 - (i % 3) * 40;
-    h.position.set(Math.cos(a) * r, -8, Math.sin(a) * r); h.scale.set(95 + rnd() * 60, 32 + rnd() * 42 - (i % 3) * 6, 60); h.rotation.y = -a + Math.PI / 2; sky.add(h);
+    const h = new THREE.Object3D(), a = i / 46 * Math.PI * 2, r = 820 - (i % 3) * 40;
+    h.position.set(Math.cos(a) * r, -8, Math.sin(a) * r); h.scale.set(95 + rnd() * 60, 32 + rnd() * 42 - (i % 3) * 6, 60); h.rotation.y = -a + Math.PI / 2; h.updateMatrix(); hills[i % 3].list.push(new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8).toNonIndexed().applyMatrix4(h.matrix), hills[i % 3].m));
   }
+  for (const h of hills) sky.add(joinMeshes(h.list));
   scene.add(sky); scene.fog = new THREE.Fog("#1b2747", LOOK.fogNear, LOOK.fogFar); return sky;
 }
 

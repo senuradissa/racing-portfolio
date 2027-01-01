@@ -266,6 +266,7 @@ function draw(dt) {
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1][0]) - far) / 25, 0, 1);
   beams.intensity = LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
+  for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 

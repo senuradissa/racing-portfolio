@@ -30,3 +30,11 @@ export function workshop() {
     },
   };
 }
+
+/** Joins meshes that share a material into one, because every separate mesh costs a little time each frame. */
+export function joinMeshes(list) {
+  const g = new THREE.BufferGeometry(); for (const name of Object.keys(list[0].geometry.attributes)) {
+    const parts = list.map(m => m.geometry.attributes[name]), all = new Float32Array(parts.reduce((n, a) => n + a.array.length, 0)); let at = 0; for (const a of parts) { all.set(a.array, at); at += a.array.length; } g.setAttribute(name, new THREE.BufferAttribute(all, parts[0].itemSize));
+  }
+  const m = new THREE.Mesh(g, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; return m;
+}

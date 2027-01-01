@@ -4,6 +4,7 @@ import { pit, garageAt, GARAGES, GARAGE_WIDTH as W, LANE, BOXES } from "./pitlan
 import { pts, HALF } from "./track.js";
 import { land } from "./height.js";
 import { outsideTrack } from "./walls.js";
+import { joinMeshes } from "./build.js";
 import { SURFACE, GRASS, bright, worldPattern, softDot } from "./look.js";
 
 export const MINE = 3, OTHER_CAR = 2;        // which garage is About Me, and which one holds the car you're not driving
@@ -59,13 +60,15 @@ export function buildPits(scene) {
   block(1.9, 1.1, 0.7, -W / 2 + 1.3, 0.62, -8.4, new THREE.MeshLambertMaterial(), every, 0.8); block(1.2, 0.8, 0.8, W / 2 - 1, 0.45, -8.3, dark);                    // tool chests
   block(W, 2.3, 7, 0, 6.2, -5.2, outer, upstairs); block(W - 0.8, 1.3, 0.1, 0, 6.3, -1.68, new THREE.MeshBasicMaterial({ color: "#c9964f" }), upstairs); block(W, 0.3, 8.6, 0, 7.5, -4.7, dark, upstairs);
   for (const x of [-1.9, 1.9]) block(0.1, 1.4, 0.12, x, 6.3, -1.62, dark, upstairs);
+  const lines = [], spills = [], lineMat = new THREE.MeshLambertMaterial({ vertexColors: true }), spillMat = new THREE.MeshBasicMaterial({ map: glow, color: "#5b6478", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
   frames.forEach((f, n) => {
     const g = new THREE.Group(); g.position.copy(f.position); g.rotation.copy(f.rotation); scene.add(g);
     if (n !== MINE) { const s = board(1.1, 0.8, words(String(n + 1), "#14161c", "#f4efe6")); s.position.set(0, 4.4, 1.2); g.add(s); }
     // the box painted on the ground
-    for (const [w, d, x, z] of [[0.14, 5.6, -W / 2 + 0.5, 3.4], [0.14, 5.6, W / 2 - 0.5, 3.4], [W - 1, 0.14, 0, 6.2]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: TEAM[n] })); l.position.set(x, 0.08, z); l.receiveShadow = true; g.add(l); }
-    const spill = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.7, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glow, color: "#5b6478", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); spill.position.set(0, 0.1, 2.5); g.add(spill);      // light spilling out of the door
+    const c = paint.set(TEAM[n]); for (const [w, d, x, z] of [[0.14, 5.6, -W / 2 + 0.5, 3.4], [0.14, 5.6, W / 2 - 0.5, 3.4], [W - 1, 0.14, 0, 6.2]]) { const q = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.08, z).applyMatrix4(f.matrix).toNonIndexed(); q.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat(), 3)); lines.push(new THREE.Mesh(q, lineMat)); }
+    spills.push(new THREE.Mesh(new THREE.PlaneGeometry(W * 1.7, 13).rotateX(-Math.PI / 2).translate(0, 0.1, 2.5).applyMatrix4(f.matrix).toNonIndexed(), spillMat));      // light spilling out of the door
   });
+  const marks = joinMeshes(lines); marks.receiveShadow = true; scene.add(marks, joinMeshes(spills));
 
   // the pit wall, with two team desks (none by your garage, or it blocks the camera), and signs on the way in
   for (const n of [1, 5]) {
