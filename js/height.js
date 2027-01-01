@@ -25,6 +25,7 @@ const soften = AKINA ? [0, 1].map(c => lean.map((_, i) => { let s = 0; for (let 
 function vote(x, z) {
   let sum = 0, votes = 0, near = Infinity, best = 0;
   for (let k = 0; k < COARSE.length; k++) { const i = COARSE[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz; if (d2 < near) { near = d2; best = i; } }      // quick look at every 10th slice
+  const far = near * 9 + 300;                                         // past this a slice has less than a ten-thousandth of a say, so don't work out its slope
   let list = COARSE, n = COARSE.length, fine = n;
   if (near < 900) {                                                   // near the track: count every slice around here
     const mid = best; list = NEARBY; n = 0; near = Infinity;
@@ -33,7 +34,7 @@ function vote(x, z) {
   }
   for (let k = 0; k < n; k++) {
     const i = list[k], dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz, q = d2 + 4, w = (k < fine ? EVERY : 1) / (q * q * q * q * q);      // close slices count far more. Multiplying is much faster than ** 5
-    sum += w * (AKINA ? Y[i] + slopeAway(i, -dx, -dz, d2) : Y[i]); votes += w; if (d2 < near) near = d2;
+    sum += w * (AKINA && d2 < far ? Y[i] + slopeAway(i, -dx, -dz, d2) : Y[i]); votes += w; if (d2 < near) near = d2;
   }
   return { y: sum / votes, dist: Math.sqrt(near) };
 }

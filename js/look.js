@@ -67,9 +67,11 @@ export function worldPattern(geometry) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); return geometry;
 }
 /** A soft round blob of light. stops = [how far out, how strong] */
+const dots = new Map();
 export function softDot(stops) {
+  const key = JSON.stringify(stops); if (dots.has(key)) return dots.get(key);                           // the same blob is used in lots of places, so only draw it once
   const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), q = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [at, a] of stops) q.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+  for (const [at, a] of stops) q.addColorStop(at, `rgba(255,255,255,${a})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); dots.set(key, t); return t;
 }
 
 const smoothUp = y => { const t = Math.max(0, Math.min(1, (y - 0.05) / 0.3)); return t * t * (3 - 2 * t); };

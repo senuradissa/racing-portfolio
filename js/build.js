@@ -15,6 +15,8 @@ export function panel(at, nu = 14, nv = 5) {
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
 }
+// what has to match before two plain surfaces can be drawn together, whatever their colours
+const LOOKS = ["type", "side", "flatShading", "roughness", "metalness", "envMapIntensity", "shininess", "emissiveIntensity", "fog", "vertexColors"], PICTURES = ["map", "bumpMap", "emissiveMap", "roughnessMap", "normalMap"];
 /** Collects lots of small parts and joins the ones with the same paint, so the graphics card has less to do. */
 export function workshop() {
   const jobs = new Map(), o = new THREE.Object3D();
@@ -32,9 +34,12 @@ export function workshop() {
         const mesh = new THREE.Mesh(g, own ? m : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.5, roughness: key === "dull" ? 0.88 : key === "metal" ? 0.28 : 0.34, metalness: key === "metal" ? 0.65 : 0 })); mesh.castShadow = true; parent.add(mesh);
       }
     },
+    /** Makes one mesh for each kind of surface. Plain colours that only differ in colour are joined too, with the colour painted onto the points instead. */
     finish(parent) {
-      for (const [material, list] of jobs) {
-        const g = new THREE.BufferGeometry(); for (const name of ["position", "normal"]) { const all = new Float32Array(list.reduce((n, q) => n + q.attributes[name].array.length, 0)); let at = 0; for (const q of list) { all.set(q.attributes[name].array, at); at += q.attributes[name].array.length; } g.setAttribute(name, new THREE.BufferAttribute(all, 3)); }
+      const kinds = new Map(); for (const [m, list] of jobs) { const plain = !m.transparent && !m.userData.wrap && !m.vertexColors && !PICTURES.some(k => m[k]), key = plain ? LOOKS.map(k => m[k]).join() + m.emissive?.getHex() : m.uuid; if (!kinds.has(key)) kinds.set(key, []); kinds.get(key).push([m, list]); }
+      for (const same of kinds.values()) {
+        let [material, list] = same[0], col = null; if (same.length > 1) { list = same.flatMap(([, l]) => l); col = new Float32Array(list.reduce((n, q) => n + q.attributes.position.array.length, 0)); let at = 0; for (const [m, l] of same) for (const q of l) for (let i = 0; i < q.attributes.position.count; i++, at += 3) m.color.toArray(col, at); material = material.clone(); material.vertexColors = true; material.color.set("#fff"); }
+        const g = new THREE.BufferGeometry(); for (const name of ["position", "normal"]) { const all = new Float32Array(list.reduce((n, q) => n + q.attributes[name].array.length, 0)); let at = 0; for (const q of list) { all.set(q.attributes[name].array, at); at += q.attributes[name].array.length; } g.setAttribute(name, new THREE.BufferAttribute(all, 3)); } if (col) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
         material.userData.wrap?.(g); const m = new THREE.Mesh(g, material); m.castShadow = true; parent.add(m);
       }
     },
@@ -50,7 +55,6 @@ export function changesOften(mesh) { for (const a of [mesh.instanceMatrix, mesh.
  */
 export function joinStill(root) {
   root.updateMatrixWorld(true); const back = root.matrixWorld.clone().invert(), sets = new Map(), gone = new Set(), at = new THREE.Matrix4(), turn = new THREE.Matrix3(), v = new THREE.Vector3();
-  const LOOKS = ["type", "side", "flatShading", "roughness", "metalness", "envMapIntensity", "shininess", "emissiveIntensity", "fog", "vertexColors"], PICTURES = ["map", "bumpMap", "emissiveMap", "roughnessMap", "normalMap"];
   root.traverseVisible(o => {
     if (!o.isMesh || o.isInstancedMesh || o.children.length) return; const g = o.geometry, all = { start: 0, count: (g.index ?? g.attributes.position).count, materialIndex: 0 }, mats = [o.material].flat();
     for (const { start, count, materialIndex } of mats.length > 1 ? g.groups : [all]) {
