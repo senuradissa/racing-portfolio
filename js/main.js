@@ -216,9 +216,22 @@ function tyreSmoke(dt) {
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
   if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
 }
+let left = 0;                                                       // time the physics hasn't used yet
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
+// The physics moves in steps of 1/120 s, but screens don't refresh in step with it. So the picture is drawn part-way between the last two steps,
+// using the time left over. That puts it up to 1/120 s behind, which nobody can see, and every frame moves the right amount.
+const BLEND = ["x", "y", "z", "vx", "vz", "speed", "slide", "steer", "angle", "loose", "squash"], stepped = {}, seen = {}, ended = {};
+const turned = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), remember = () => { for (const k of BLEND) stepped[k] = s[k]; stepped.h = s.h; };
+/** Has something other than driving moved the car since the last step? A reset, a jump to a project, a new race. */
+const moved = () => Math.hypot(s.x - ended.x, s.z - ended.z) > 0.5 || Math.abs(turned(s.h, ended.h)) > 0.3;
+/** The car as it should be drawn right now. If it has just been moved somewhere else, go straight there instead of sliding across the map. */
+function shown() {
+  Object.assign(seen, s); if (replay || tour) { remember(); return seen; } const turn = turned(s.h, stepped.h); if (moved()) { remember(); Object.assign(ended, { x: s.x, z: s.z, h: s.h }); cams.snap(); return seen; }
+  if (!(Math.hypot(s.x - stepped.x, s.y - stepped.y, s.z - stepped.z) < 2.5 && Math.abs(turn) < 0.5)) { remember(); cams.snap(); return seen; }
+  const k = Math.min(1, left / DT); for (const f of BLEND) seen[f] = stepped[f] + (s[f] - stepped[f]) * k; seen.h = s.h - turn * (1 - k); return seen;
+}
 function tick() {
-  clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
+  if (moved()) cams.snap(); remember(); clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
@@ -231,6 +244,7 @@ function tick() {
   updateDrift(); updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
+  ended.x = s.x; ended.z = s.z; ended.h = s.h;
 }
 // ---------- opening flight: over La Source, past the pits, and down behind the car. Any key, tap or click skips it ----------
 let tour = null;
@@ -243,7 +257,7 @@ function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
 function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) endTour(); }
 const camLook = new THREE.Vector3(), cams = buildCameras(camera);
-function moveCamera(dt) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake); }
+function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null;
@@ -263,17 +277,17 @@ function playReplay(dt) {
 for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
 function draw(dt) {
-  const { car, body, wheels, tail } = model;
+  const { car, body, wheels, tail } = model, s = shown(), ease = k => 1 - (1 - k) ** (dt * 60);            // ease: the same softness at any frame rate
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
-  body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), 0.15);
+  body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), ease(0.15));
   const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
-  car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), 0.25); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), 0.25);
+  car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), ease(0.25)); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), ease(0.25));
   body.position.y = -THREE.MathUtils.clamp(s.squash * 1.6, -0.12, 0.24);                         // the body sinks and rises on its springs
   const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
-  body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
-  const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
+  body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, ease(0.12));                // nose dips under braking, lifts under power
+  const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
-  tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * 0.3; under.visible = !s.air;
+  tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); under.visible = !s.air;
   if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
@@ -288,7 +302,7 @@ function draw(dt) {
   beams.intensity = movePopups(dt) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
-  moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
+  moveCamera(dt, s); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
   const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
   gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
@@ -297,7 +311,7 @@ function draw(dt) {
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
-  smoke.update(dt); ghost.show(lap.running && !replay ? clock - lap.start : null, s);
+  smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
@@ -323,7 +337,7 @@ function watchSpeed(now) {
   slow = late > frames * 0.6 ? slow + 1 : 0; from = now; frames = late = 0;
   if (slow >= 3 && picture.level > 0) { slow = 0; picture.resize(picture.level - 1); say("Graphics turned down to run smoother"); }
 }
-let prev = performance.now(), left = 0;
+let prev = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
   if (replay && !paused()) playReplay(dt);

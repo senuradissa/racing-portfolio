@@ -14,11 +14,15 @@ const NOSE = { ae86: [1.02, 2.3], rx7: [0.95, 2.25], fc: [0.98, 2.3], sil80: [1.
 const outside = (x, z) => { const t = outsideTrack(x, z); return t < -0.5 ? t : Math.min(t, pitGap(x, z) + 1.4); };
 /** Pulls a camera back towards the car until it's inside the barriers, and keeps it above the ground. */
 function keepInside(cam, s, room, clear) {
-  if (outside(cam.x, cam.z) > room) { let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; outside(s.x + (cam.x - s.x) * k, s.z + (cam.z - s.z) * k) > room ? hi = k : lo = k; } cam.x = s.x + (cam.x - s.x) * lo; cam.z = s.z + (cam.z - s.z) * lo; }
+  if (outside(cam.x, cam.z) > room) { let lo = 0, hi = 1; for (let i = 0; i < 16; i++) { const k = (lo + hi) / 2; outside(s.x + (cam.x - s.x) * k, s.z + (cam.z - s.z) * k) > room ? hi = k : lo = k; } cam.x = s.x + (cam.x - s.x) * lo; cam.z = s.z + (cam.z - s.z) * lo; }
   cam.y = Math.max(cam.y, groundHeight(cam.x, cam.z) + clear); return cam;
 }
 
-const pos = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+const pos = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), lastA = new THREE.Vector3(), lastB = new THREE.Vector3(), eye = new THREE.Vector3(), aimAt = new THREE.Vector3();
+/** Moves p towards something that is itself moving from one place to another. Worked out exactly, so short and long frames give the same path. */
+function chase(p, from, to, rate, dt) { if (!(dt > 0)) return; const e = Math.exp(-rate * dt); for (const c of ["x", "y", "z"]) { const lag = (to[c] - from[c]) / (rate * dt); p[c] = to[c] - lag + (p[c] - from[c] + lag) * e; } }
+/** Lets a camera trail behind freely at first, then less and less, and never more than most. */
+function trail(out, p, target, most) { const d = p.distanceTo(target), k = d > 1e-6 ? most * Math.tanh(d / most) / d : 1; return out.subVectors(p, target).multiplyScalar(k).add(target); }
 export function buildCameras(camera) {
   let view = 0, snap = true, was = ""; try { const v = +localStorage.getItem("camera"); if (VIEWS[v]) view = v; } catch {}
   return {
@@ -36,9 +40,10 @@ export function buildCameras(camera) {
         const close = view === 1, dir = s.h + (close && speed > 5 ? 0.45 * s.angle : 0), fx = Math.sin(dir) * turn, fz = Math.cos(dir) * turn, back = close ? 6.8 + speed * 0.035 : 11.5 + speed * 0.07;      // the close one swings towards where you're sliding
         const ax = s.x + fx * 6, az = s.z + fz * 6; a.set(s.x - fx * back, 0, s.z - fz * back); a.y = Math.max(s.y + (close ? 2.9 : 5.8), groundHeight(a.x, a.z) + (close ? 1.9 : 3.5)); b.set(ax, s.y + (close ? 1.5 : 1.4) + (groundHeight(ax, az) - groundHeight(s.x, s.z)) * 0.7, az); keepInside(a, s, close ? -0.5 : 0, close ? 1.5 : 3);
       }
-      if (snap || pos.distanceTo(a) > 60) { pos.copy(a); look.copy(b); snap = false; }
-      pos.lerp(a, 1 - Math.exp(-(view === 1 ? 9 : 5.5) * dt)); look.lerp(b, 1 - Math.exp(-(view === 1 ? 14 : 9) * dt)); if (view < 2) keepInside(pos, s, view === 1 ? -0.4 : 0.2, view === 1 ? 1.3 : 2.5);
-      camera.position.copy(pos); camera.position.y += (Math.random() - 0.5) * 0.16 * shake; camera.lookAt(look);
+      if (snap || pos.distanceTo(a) > 60) { pos.copy(a); look.copy(b); lastA.copy(a); lastB.copy(b); snap = false; }
+      const close = view === 1; chase(pos, lastA, a, close ? 9 : 5.5, dt); chase(look, lastB, b, close ? 14 : 9, dt); if (dt > 0) { lastA.copy(a); lastB.copy(b); }
+      trail(eye, pos, a, view === 3 ? 99 : close ? 2.5 : 4); trail(aimAt, look, b, view === 3 ? 99 : close ? 2 : 3); if (view < 2) keepInside(eye, s, view === 1 ? -0.4 : 0.2, view === 1 ? 1.3 : 2.5);
+      camera.position.copy(eye); camera.position.y += (Math.random() - 0.5) * 0.16 * shake; camera.lookAt(aimAt);
     },
   };
 }
