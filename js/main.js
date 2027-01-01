@@ -33,7 +33,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, 0.5
 let autoQuality = true, startLevel = matchMedia("(pointer: coarse)").matches ? 0 : 1;       // phones start on Low
 { let q = query.get("q"); try { q ??= localStorage.getItem("graphics"); } catch {} if (q != null && QUALITY[+q]) { startLevel = +q; autoQuality = false; } }
 const sky = buildSky(scene), light = buildLight(renderer, scene, sky), warmUp = buildWarmUp(renderer, scene, camera, light.moon, startLevel), world = buildWorld(scene, sky, () => warmUp.now()); warmUp.end();
-const picture = buildPicture(renderer, scene, camera, light, world.streetLamps);
+const picture = buildPicture(renderer, scene, camera, light, world.streetLamps); picture.prepare(startLevel);
 
 // lights that ride on the car: headlights in front, a red glow behind, and a soft dark patch underneath so it sits on the road
 const rig = new THREE.Group(), beams = new THREE.SpotLight("#fff0c8", LOOK.headlights, 95, 0.44, 0.8, 0.25), rear = new THREE.PointLight("#ff2a1f", 0, 11, 1.8);

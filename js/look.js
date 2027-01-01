@@ -170,6 +170,12 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
       renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight);
       if (level < 2) glow.setSize(innerWidth * ratio / 2, innerHeight * ratio / 2);              // it's blurry anyway, so a smaller glow looks the same
     },
+    /** Start getting the glow and the final step ready early, next to everything else. They used to wait for the first picture and then go one by one. */
+    prepare(level) {
+      const own = new THREE.Scene(), flat = new THREE.PlaneGeometry(2, 2), start = (m, target) => { renderer.setRenderTarget(target); renderer.compile(new THREE.Mesh(flat, m), hidden, own); };
+      if (level > 0) { for (const m of [glow.materialHighPassFilter, ...glow.separableBlurMaterials, glow.compositeMaterial]) start(m, glow.renderTargetBright); }
+      last._outputColorSpace = renderer.outputColorSpace; last._toneMapping = renderer.toneMapping; last.material.defines = { SRGB_TRANSFER: "", ACES_FILMIC_TONE_MAPPING: "" }; last.material.needsUpdate = true; start(last.material, null); renderer.getContext().flush();
+    },
     /** Graphics cards put off the last bit of work until something is first drawn, which made a hitch at the first spark or the first look at a landmark. So draw everything once, very small and out of sight, a few things after each picture. */
     rehearse() {
       if (!unseen) { const LAYER = 9; unseen = []; scene.traverse(o => { if (o.isLight) o.layers.enable(LAYER); else if (o.material) unseen.push(o); }); hidden.copy(camera); hidden.layers.set(LAYER); } if (!unseen.length) return;
