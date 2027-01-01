@@ -47,7 +47,7 @@ function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = 
 const bounce = buildBounce();                                  // the F1 car's porpoising
 function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
-  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays,  bay = all[Math.min(i, all.length - 1)], share = i >= all.length - 1 && Object.keys(CARS).length - 1 > all.length ? (i >= all.length ? 1.75 : -1.75) : 0; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // one more car than garages, so two share the last one
+  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = Object.keys(CARS).length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
     c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
 useCar(carId);

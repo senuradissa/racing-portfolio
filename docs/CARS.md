@@ -10,6 +10,7 @@ The engine model in `js/drivetrain.js` works in real units. `PACE` (2.8) then ma
 | Sil-Eighty (180SX) | 205 PS, 275 Nm | about 1,200 kg | 6.6 s | 6.6 s | 230 km/h | 233 km/h | 0.45 s |
 | GT-R R32 | 280 PS, 353 Nm | 1,430 kg | 5.6 to 5.7 s | 5.9 s | 251 km/h | 252 km/h | 0.45 s |
 | Devil Z (S30) | 600 PS, 650 Nm | about 1,150 kg (guess) | none | 4.7 s | none, "over 300" in the story | 320 km/h | 0.38 s |
+| GT86, turbo | 260 PS, 303 Nm | about 1,225 kg (guess) | none (standard car: 7.6 s) | 6.0 s | none (standard car: 226 km/h) | 257 km/h | 0.30 s |
 | Kei truck | 50 PS | about 720 kg | none | 23 s | 105 to 115 km/h | 120 km/h | 0.85 s |
 | F1, 2025 | about 1,000 PS | 800 kg with driver | about 2.6 s | 2.6 s | 340 km/h and up | 342 km/h | 0.11 s |
 
@@ -21,6 +22,7 @@ A real F1 gearbox changes gear almost instantly. The game's is slower on purpose
 
 ## Sources
 
+- GT86: the story never gives its power, so it uses [BLITZ's own figures](http://www.blitz.co.jp/products/turbokit/turbosystem_zn6.html) for their turbo kit on this car, which is the kit [the anime's car is given](https://japanesenostalgiccar.com/a-pit-autobacs-shinonome-blitz-mf-ghost-corner/). [Australian Car Reviews](https://australiancar.reviews/_pdfs/Toyota_86_ZN6_Specifications_201206.pdf) (gears), [carsales](https://www.carsales.com.au/editorial/details/toyota-86-2012-launch-review-30686/) (standard car's performance and weight). Drag, and the weight with its extra parts, are guesses.
 - AE86: [Drifted](https://www.drifted.com/initial-d-ae86/) (race engine), [AEU86](https://www.aeu86.org/?p=142) (gears), [auto motor und sport](https://www.auto-motor-und-sport.de/oldtimer/toyota-ae86-drift-ikone-anime-star-jdm-legende-der-80er/) (weight)
 - RX-7 FD: [1992 Japanese specifications](https://www.rx7.net.nz/jpnspc.htm) (gears), [Auto-Data](https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127) and [auto motor und sport](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/) (acceleration), [evo](https://www.evo.co.uk/mazda/19844/mazda-rx-7-fd-1992-2002-a-90s-japanese-icon) (top speed)
 - RX-7 FC: [Fastest Laps](https://fastestlaps.com/models/mazda-savanna-rx-7-infini) (power and weight), [Encycarpedia](https://www.encycarpedia.com/nl/mazda/89-rx-7-coupe) (200 PS car's performance)

@@ -9,7 +9,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildKei } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -64,6 +64,13 @@ export const CARS = {
     cornering: 15.8, downforce: 0.12, brakeShare: 0.8, gasShare: 0.36, power: 1.24, fade: 0.28, keep: 0.5, kick: 0.72, slideGrip: 2.2, maxAngle: 0.74, carry: 0.88,
     weight: 0.34, clearance: 0.08, spring: 104, damper: 11,
     grip: 6.7, driftGrip: 1.2, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.5,
+  } },
+  gt86: { name: "GT86 (MF Ghost style)", build: buildGt86, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // balanced and precise, with a wing that helps it more the faster you go. It slides when you ask, and comes straight back
+    topSpeed: 37, brake: 16.8, reverse: 9, coast: 2.5,
+    pedal: 5.4, turn: 3.05, calm: 24,
+    cornering: 16.6, downforce: 0.22, brakeShare: 0.78, gasShare: 0.33, power: 1.1, fade: 0.28, keep: 0.7, kick: 0.68, slideGrip: 2.4, maxAngle: 0.72, carry: 0.89,
+    weight: 0.27, clearance: 0.078, spring: 114, damper: 12,
+    grip: 7.1, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
     topSpeed: 17.5, brake: 10.5, reverse: 6, coast: 2.2,

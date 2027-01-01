@@ -11,7 +11,7 @@ async function load(id) {
     return head;
   } catch (e) { console.warn(`Couldn't load the ${id} model, so a simpler one is used.`, e); return null; }
 }
-const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz"];
+const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz", "gt86"];
 export const MODELS = Object.fromEntries(await Promise.all(IDS.map(async id => [id, await load(id)])));
 
 const FINISH = { shiny: { roughness: 0.3 }, metal: { roughness: 0.26, metalness: 0.65 }, dull: { roughness: 0.88 } }, ready = {};

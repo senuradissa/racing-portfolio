@@ -238,6 +238,33 @@ export function buildDevilZ() {
   return done(c, m.wheels, 1.25);
 }
 
+// ---------- red GT86 ----------
+/** Five twin spokes reaching right out to the rim, like the light forged wheels on a time attack car. */
+const twinRim = (face, k) => (shop, s, h, rim) => { shop.add(new THREE.LatheGeometry([[rim * 0.86, h - 0.07], [rim * 0.93, h - 0.03], [rim, h - 0.006], [rim * 1.02, h - 0.014]].map(p => new THREE.Vector2(...p)), 34), face, 0, 0, 0, 0, 0, -Math.PI / 2 * s); shop.add(new THREE.CircleGeometry(rim * 0.9, 26), k.dark, s * (h - 0.12), 0, 0, 0, s * Math.PI / 2, 0); for (let i = 0; i < 5; i++) for (const q of [1, -1]) { const a = i / 5 * Math.PI * 2 + q * 0.19; shop.add(new THREE.BoxGeometry(0.034, rim * 0.78, 0.022).rotateX(q * -0.13).rotateZ(s * -0.07).translate(0, rim * 0.55, 0), face, s * (h - 0.05), 0, 0, a, 0, 0); } shop.add(new THREE.CylinderGeometry(rim * 0.2, rim * 0.25, 0.05, 20), face, s * (h - 0.06), 0, 0, 0, 0, Math.PI / 2); shop.add(new THREE.CylinderGeometry(rim * 0.1, rim * 0.1, 0.06, 12), k.trim, s * (h - 0.055), 0, 0, 0, 0, Math.PI / 2); };
+/** Kanata's GT86 after its upgrades: a turbo, a wider body, a carbon bonnet and proper wings. The body is Mpgs.studio3DModels' model of the standard car. The aero, the bonnet vents and the wheels are made here. */
+export function buildGt86() {
+  if (!MODELS.gt86) return homemadeHachiroku();
+  const c = start(), { k, body, shop, box, both } = c, red = "#b80b13", carbon = paint("#15161a", { roughness: 0.24, metalness: 0.25 }), coal = paint("#0c0d10", { roughness: 0.6 }), gun = paint("#7d828c", { roughness: 0.3, metalness: 0.5 }), core = paint("#8b9099", { roughness: 0.5, metalness: 0.5 }), blue = paint("#2a5fd0");
+  modelCar("gt86", c.car, body, { paint: [red, "shiny"], hood: ["#1b1d22", "metal"], trim: ["#0d0e11", "dull"], glass: ["#131a23", "metal"], chrome: ["#b9bec8", "metal"], amber: ["#ef7d1a", "shiny"], red: ["#8f1016", "shiny"], glow: ["#fff", "glow"], lamp: ["#dfe6ee", "metal"], lens: ["#fff", "lens"] }, k);
+  const curve = (x, a, d, p = 2) => a - d * Math.abs(x) ** p;
+  // front splitter, hung under the bumper and following its curve, with its two stays and a pair of canards each side
+  shop.add(panel((u, v) => { const x = (u - 0.5) * 1.84, z = curve(x / 0.92, 2.18, 0.42, 2.6) - v * 0.42; return [x, 0.135, z]; }, 30, 3), carbon); shop.add(panel((u, v) => { const x = (u - 0.5) * 1.84, z = curve(x / 0.92, 2.18, 0.42, 2.6); return [x, 0.116 + v * 0.02, z]; }, 30, 1), coal);
+  both(q => { box(0.012, 0.15, 0.012, q * 0.4, 0.2, 2.1, k.chrome, 0.35); for (const [y, lift] of [[0.47, 0.1], [0.36, 0.08]]) shop.add(panel((u, v) => { const t = u * 1.35, out = v * 0.075; return [q * (0.6 + (0.325 + out) * Math.sin(t)), y + u * lift, 1.6 + (0.43 + out) * Math.cos(t)]; }, 10, 1), carbon); box(0.018, 0.1, 0.3, q * 0.915, 0.165, 1.63, carbon); });
+  box(0.98, 0.16, 0.05, 0, 0.36, 1.98, core); for (let i = 0; i < 7; i++) box(0.97, 0.006, 0.055, 0, 0.295 + i * 0.022, 1.985, coal);                                                 // the turbo's intercooler behind the grille
+  // bonnet vents and pins
+  both(q => { for (let i = 0; i < 4; i++) box(0.2, 0.014, 0.05, q * 0.34, 0.832 + i * 0.0125, 1.32 - i * 0.075, coal, 0.5, q * 0.12); });
+  // side skirts, and fins behind the front wheels
+  both(q => { shop.add(panel((u, v) => [q * (0.78 + v * 0.155), 0.178, 0.84 - u * 1.7], 14, 1), carbon); box(0.012, 0.045, 1.7, q * 0.935, 0.188, -0.01, carbon); box(0.012, 0.13, 0.2, q * 0.935, 0.24, -0.78, carbon); });
+  // diffuser
+  box(1.16, 0.02, 0.34, 0, 0.22, -1.9, carbon, -0.2); for (const x of [-0.42, -0.21, 0, 0.21, 0.42]) box(0.014, 0.11, 0.3, x, 0.195, -1.93, carbon, -0.1);
+  // the big rear wing, on two swan-neck stays from the boot
+  const WING = 1.19, wing = (y, z, depth, thick, dip, span) => shop.add(panel((u, v) => { const x = (u - 0.5) * span, a = v * Math.PI * 2, f = (1 - Math.cos(a)) / 2, low = dip * Math.max(0, 1 - (Math.abs(x) / 0.34) ** 2); return [x, y - low + Math.sin(a) * thick * (1.2 - f * 0.9) + f * 0.055, z - f * depth]; }, 36, 18), carbon);
+  wing(WING, -1.72, 0.27, 0.02, 0.025, 1.62); wing(WING + 0.07, -1.965, 0.09, 0.011, 0.01, 1.6); both(q => { box(0.014, 0.21, 0.42, q * 0.815, WING + 0.005, -1.87, carbon); box(0.016, 0.05, 0.32, q * 0.824, WING - 0.04, -1.86, paint(red)); shop.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.43, 0.845, -1.74], [0.43, 1.02, -1.66], [0.43, 1.145, -1.665], [0.43, 1.23, -1.76], [0.43, 1.207, -1.85]].map(p => new THREE.Vector3(q * p[0], p[1], p[2]))), 18, 0.014, 8), coal, 0, 0, 0); box(0.07, 0.02, 0.16, q * 0.43, 0.845, -1.75, coal, 0.1); });
+  both(q => { shop.add(new THREE.CylinderGeometry(0.052, 0.052, 0.14, 22, 1, true), k.chrome, q * 0.56, 0.325, -1.99, Math.PI / 2); shop.add(new THREE.TorusGeometry(0.053, 0.007, 8, 24), blue, q * 0.56, 0.325, -2.06); shop.add(new THREE.CircleGeometry(0.05, 18), k.dark, q * 0.56, 0.325, -1.97, 0, Math.PI); box(0.6, 0.02, 2.9, q * 0.3, 0.2, 0, k.dark); });
+  for (const [y, z, turn] of [[0.43, 2.15, 0], [0.56, -2.105, Math.PI]]) label(body, 0.33, 0.165, 64, 0, y, z, turn, plate("86-20", "#f4f4ee", "#1f6b3c"));
+  const W = [0.235, 0.24]; return done(c, wheels(c.car, [[1.24, 0.765], [-1.24, 0.785]].flatMap(([z, x]) => [-x, x].map(s => [s, z, 0.322, ...W])), k, twinRim(gun, k)), 1.25);
+}
+
 // ---------- the tofu truck ----------
 /** A tiny delivery truck with crates of tofu in the back. 660 cc of fury. */
 export function buildKei() {
