@@ -91,9 +91,11 @@ const built = {};                            // each car is made once, then reus
 export function chooseCar(id) { for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, CARS[id].feel);       // empty it first, or settings only one car has (the GT-R's plough) stick to the next one
   BOX.drive = DRIVE[id]; return built[id] ??= CARS[id].build(); }
 /** Puts the car in a sensible gear for the speed it's doing, for example after changing car. */
-export function fitGear(s) { s.gear = 0; s.shift = 0; const kmh = Math.abs(s.speed) * KMH; while (s.gear < BOX.drive.gears.length - 1 && kmh > BOX.drive.up[s.gear]) s.gear++; }
+export function fitGear(s) { s.gear = 0; s.shift = 0; s.neutral = false; const kmh = Math.abs(s.speed) * KMH; while (s.gear < BOX.drive.gears.length - 1 && kmh > BOX.drive.up[s.gear]) s.gear++; }
 /** Change gear by hand: 1 = up, -1 = down. Says why if it can't. */
 export function shiftGear(s, way) {
+  if (s.neutral) { if (way < 0) return "lowest"; if (BOX.drive.rpm(0, Math.max(0, s.speed) * KMH) > BOX.drive.redline) return "too fast"; s.neutral = false; s.gear = 0; s.shift = BOX.drive.shift * 0.6; return "ok"; }
+  if (way < 0 && s.gear === 0) { s.neutral = true; return "ok"; }                  // below first is neutral: the engine isn't connected to the wheels, so you can rev it
   const d = BOX.drive, next = s.gear + way; if (next < 0) return "lowest"; if (next >= d.gears.length) return "highest";
   if (way < 0 && d.rpm(next, Math.max(0, s.speed) * KMH) > d.redline) return "too fast"; s.gear = next; s.shift = d.shift * (way > 0 ? 1 : 0.6); return "ok";      // going down too early would over-rev the engine, so it's refused
 }
@@ -192,12 +194,13 @@ function buildF1() {
 /** How fast the engine is spinning, for the sound and the gauges. g remembers it between frames. */
 export function gearbox(g, s, gas, spin, replaying, dt) {
   const d = BOX.drive, kmh = Math.abs(s.speed) * KMH; if (replaying) g.gear = autoGear(d, Math.min(g.gear, d.gears.length - 1), kmh); else g.gear = s.gear; g.wait = s.shift;
+  if (s.neutral && !replaying) { g.cut = gas > 0.3 && g.rpm > d.redline * 0.955 ? 0.07 : Math.max(0, (g.cut ?? 0) - dt); const free = g.cut > 0 ? d.redline * 0.72 : d.idle + (d.redline * 1.01 - d.idle) * Math.min(1, gas); g.rpm += (free - g.rpm) * (1 - Math.exp(-dt * (free > g.rpm ? 6.5 : 3))); return g; }      // revving freely: up fast, down slower, and it bounces off the limiter
   let want = Math.max(d.idle, d.rpm(s.speed < -0.5 ? 0 : g.gear, kmh)); if (g.gear === 0) want = Math.max(want, d.idle + (d.redline * 0.45 - d.idle) * Math.min(1, gas) * (kmh < 30 ? 1 : 0)); want = Math.min(want + (d.redline - d.idle) * 0.18 * spin, d.redline * 1.02);
   if (BOX.manual && !replaying && gas > 0.3 && want >= d.redline * 0.985) { g.cut = ((g.cut ?? 0) + dt) % 0.09; want = d.redline * (g.cut < 0.045 ? 1 : 0.955); }          // bouncing off the limiter
   g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 16)); return g;
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0, plough: 0, foot: 0 });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0, plough: 0, foot: 0, neutral: false });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -235,14 +238,15 @@ export function step(s, input, dt) {
     const limit = s.inPit ? PIT_LIMIT : s.onTrack ? Infinity : F.grassSpeed, d = BOX.drive, kmh = Math.max(0, fwd) * KMH;
     s.shift = Math.max(0, s.shift - dt);
     if (!BOX.manual) { const g = autoGear(d, s.gear, kmh); if (g > s.gear) s.shift = d.shift; s.gear = g; }
-    if (input.gas) {
+    if (!BOX.manual) s.neutral = input.drift > 0 && input.gas > 0 && Math.abs(fwd) < 1.2;             // automatic: standing still on the handbrake, the gas just revs the engine
+    if (input.gas && !s.neutral) {
       let pull = fwd < 0 ? d.pull(0, 0) : d.pull(s.gear, kmh); if (s.shift > 0) pull = Math.min(pull, -0.4);                    // no push while the gears are changing
       if (pull > 0) pull *= (1 - 0.3 * s.loose * (1 - F.awd) + F.keep * s.loose * Math.min(1, Math.abs(s.angle) * 4)) * s.gas * (limit < 99 ? Math.max(0, 1 - (Math.max(0, fwd) / limit) ** 2) : 1);
       fwd += pull * 3.6 / KMH * PACE * dt;
     }
     if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
     if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * (BOX.manual ? 0.55 + 0.9 * Math.min(1.3, d.rpm(s.gear, kmh) / d.redline) : 1) * dt);       // by hand, a low gear slows you more
-    if (BOX.manual && kmh > d.gears[s.gear]) fwd -= (fwd - d.gears[s.gear] / KMH) * 3 * dt;                                     // the engine holds the car back at the redline, even downhill
+    if (BOX.manual && !s.neutral && kmh > d.gears[s.gear]) fwd -= (fwd - d.gears[s.gear] / KMH) * 3 * dt;                                     // the engine holds the car back at the redline, even downhill
     if (fwd > limit) fwd -= (fwd - limit) * 2.2 * dt;           // running wide costs you speed
     if (input.drift) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 7 * dt);
     // Steering. The keys ask for a turn; the tyres decide how much you get.
