@@ -61,6 +61,8 @@ export function nearest(x, z) {
 }
 
 /** Is this part of a proper corner? Averaged, so a tiny wiggle doesn't count. */
+/** Is there a red and white kerb on this side of the track here? side: 1 = left, -1 = right. */
+export const kerbAt = (i, side) => { const c = corner((i % N + N) % N); return Math.abs(c) > 0.017 && Math.sign(c) === side; };
 export const corner = i => { let s = 0; for (let k = -10; k <= 10; k++) s += pts[(i + k + N) % N].bend; return s / 21; };
 
 /** A strip following the track between two sideways offsets, y above the road. colour(i) may return null to skip a piece, and an offset can be a function of i. */

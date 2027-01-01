@@ -48,6 +48,15 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
   const buzzer = ctx.createOscillator(), buzz = gain(0, out); buzzer.type = "square"; buzzer.frequency.value = 2050; buzzer.connect(buzz); buzzer.start();
   let bumped = false;
 
+  // ---------- things that hit the road ----------
+  /** One thump: a low knock that drops in pitch, with a slap of noise on top. pan: -1 left to 1 right. */
+  function thump({ hz, fall = 0.5, length, loud, slap = 0, slapHz = 1200, pan = 0, at = 0 }) {
+    const t = ctx.currentTime + at, side = ctx.createStereoPanner(); side.pan.value = pan; side.connect(out); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * fall, t + length); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(g); g.connect(side); o.start(t); o.stop(t + length + 0.01);
+    if (slap) { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), q = ctx.createGain(); n.buffer = hiss; f.type = "bandpass"; f.frequency.value = slapHz; f.Q.value = 0.9; q.gain.setValueAtTime(slap, t); q.gain.exponentialRampToValueAtTime(0.0001, t + length * 0.6); n.connect(f); f.connect(q); q.connect(side); n.start(t, Math.random() * 1.8, length); }
+  }
+  // how a kerb feels in each car: [pitch, length, knock, slap, slap pitch]
+  const KERB = { f1: [132, 0.05, 0.5, 0.42, 2300], kei: [62, 0.1, 0.3, 0.05, 500], gtr: [84, 0.075, 0.42, 0.14, 1000] }, ROAD_CAR = [92, 0.07, 0.42, 0.16, 1100];
+
   // ---------- the AE86's speed chime ----------
   // Japanese cars had to have one until 1986: a little hammer hit two metal bars, one after the other, above about 105 km/h. Each bar rings with
   // overtones that don't line up, which is what makes it sound like metal. The notes and the timing are my best guess, as I found no measurements.
@@ -76,6 +85,8 @@ export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "o
       to(rumble.g.gain, c.grass ? Math.min(1, c.speed / 12) * 1.1 : 0); to(scrape.g.gain, Math.max(c.scrape * 0.7, c.wall > 0.2 ? c.wall * 0.5 : 0), 0.02);
       if (c.wall > 0.3 && !bumped) tone(120, 0.22, Math.min(0.9, c.wall * 1.2), "sine", 38); bumped = c.wall > 0.12;       // a thump, once per hit
     },
+    /** A tyre crossing one ridge of a kerb. side: 1 = left. hard: 0-1, from the speed. */
+    kerb(car, side, hard) { const [hz, length, knock, slap, slapHz] = KERB[car] ?? ROAD_CAR, k = 0.45 + 0.55 * hard, vary = 0.94 + Math.random() * 0.12; thump({ hz: hz * vary, length, loud: knock * k, slap: slap * k, slapHz: slapHz * vary, pan: -side * 0.55 }); },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(out.gain, v * VOLUME, 0.05); },

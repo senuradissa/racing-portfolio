@@ -1,6 +1,6 @@
 // The world around the track: ground, hills, landmarks, forest and things to knock over.
 import * as THREE from "three";
-import { pts, nearest, ribbon, corner, HALF, N } from "./track.js";
+import { pts, nearest, ribbon, corner, kerbAt, HALF, N } from "./track.js";
 import { land, smooth } from "./height.js";
 import { buildWalls, wallAt } from "./walls.js";
 import { PLACES } from "./projects.js";
@@ -85,7 +85,7 @@ export function buildWorld(scene) {
   const ground = new THREE.Mesh(worldPattern(sheet), Object.assign(SURFACE.grass.clone(), { vertexColors: false, color: new THREE.Color(GRASS) })); ground.receiveShadow = true; scene.add(ground);
 
   // track: kerbs in the corners, asphalt, white edges
-  const kerb = side => i => Math.abs(corner(i)) > 0.017 && Math.sign(corner(i)) === side ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
+  const kerb = side => i => kerbAt(i, side) ? (Math.floor(i / 3) % 2 ? "#e1263c" : "#f4efe6") : null;
   const paint = [], lay = (...strips) => scene.add(strips.length > 1 ? joinMeshes(strips) : strips[0]);      // one layer of the track, joined into a single mesh
   lay(ribbon(-HALF, HALF, 0.03, () => "#5a5f6b", SURFACE.road));
   const run = (i, s) => { const c = corner(i); return Math.abs(c) > 0.011 && Math.sign(c) === -s; };      // verges: gravel outside the corners, grass elsewhere

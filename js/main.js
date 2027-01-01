@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
 import { BOX, CARS, FEEL, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
-import { nearest, pts, HALF, N } from "./track.js";
+import { kerbAt, nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
 import { buildGhost } from "./ghost.js";
@@ -231,6 +231,19 @@ function autopilot() {
   input.left = Math.max(0, Math.min(1, d * 3)); input.right = Math.max(0, Math.min(1, -d * 3)); input.gas = v < want ? 1 : 0; input.brake = v > want + 2 ? 1 : 0;
 }
 
+// ---------- kerbs ----------
+// Each side of the car has its own count of how far it has rolled along a kerb. Every time it passes another ridge there's one thump.
+const RIDGE = 1.25, rolled = { 1: 0, [-1]: 0 }, KERB_FEEL = { f1: 1.5, kei: 0.5 }, calm = matchMedia("(prefers-reduced-motion: reduce)"); let rattle = 0;
+/** Is this spot on a painted kerb? */
+function onKerb(x, z) { const n = nearest(x, z), p = pts[n.i], out = (x - p.x) * p.tz - (z - p.z) * p.tx, side = Math.sign(out); return Math.abs(out) > HALF && Math.abs(out) < HALF + 1.35 && kerbAt(n.i, side); }
+function updateKerbs() {
+  const v = Math.hypot(s.vx, s.vz); if (s.air || locked || v < 1.5 || Math.abs(s.near.dist - HALF) > 2.6) { rolled[1] = rolled[-1] = 0; return; } const sin = Math.sin(s.h), cos = Math.cos(s.h);
+  for (const side of [1, -1]) {
+    const x = s.x + cos * 0.95 * side, z = s.z - sin * 0.95 * side; if (!onKerb(x + sin * 1.5, z + cos * 1.5) && !onKerb(x - sin * 1.5, z - cos * 1.5)) { rolled[side] = 0; continue; }
+    rolled[side] += v * DT; if (rolled[side] < RIDGE) continue; rolled[side] %= RIDGE; const hard = Math.min(1, v / 30), feel = KERB_FEEL[carId] ?? 1; sound.play("kerb", carId, side, hard); rattle = Math.max(rattle, (0.35 + 0.65 * hard) * feel); pad.rumble(0.1 * feel, 0.12 + 0.2 * hard * feel, 45);
+  }
+}
+
 // ---------- frame ----------
 function tyreSmoke(dt) {
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
@@ -257,7 +270,7 @@ function tick() {
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
   if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
-  sparks.update(DT);
+  updateKerbs(); sparks.update(DT);
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
@@ -277,7 +290,7 @@ function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
 function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) endTour(); }
 const camLook = new THREE.Vector3(), cams = buildCameras(camera);
-function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake); }
+function moveCamera(dt, s) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake, calm.matches ? 0 : rattle); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null;
