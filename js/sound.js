@@ -58,6 +58,7 @@ export function buildSound(changed) {
   document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : on && ctx.resume(); });
   changed(on);
   return {
+    wake,
     toggle() { on = !on; try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} if (on) wake(); else ctx?.suspend(); changed(on); },
     set(c, quiet) { if (!sounds || !on) return; sounds.volume(quiet ? 0 : 1); if (!quiet) sounds.set(c); },
     play(name, ...more) { if (sounds && on) sounds[name](...more); },

@@ -6,6 +6,7 @@ import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
 import { buildGhost } from "./ghost.js";
 import { newDrift, scoreDrift, total } from "./drift.js";
+import { buildPad } from "./gamepad.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
@@ -47,7 +48,7 @@ let skidAt = 0, skidDist = 0;
 
 // ---------- state ----------
 const s = newState(), START = N - 9; placeOnTrack(s, START);
-const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0 };
+const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0 }, drive = { ...input };      // input = keys and touch, drive = those plus the controller
 let clock = 0, locked = false, overhead = false, place = null, houseSeen = -99;
 const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
 const lapKey = () => "spa-best-" + carId;                       // each car keeps its own best lap
@@ -176,6 +177,23 @@ for (const b of document.querySelectorAll("#touch button")) {
   b.addEventListener("contextmenu", e => e.preventDefault());
 }
 
+// ---------- controller ----------
+const press = code => dispatchEvent(new KeyboardEvent("keydown", { code })), openDialog = () => $("panel").open ? $("panel") : $("menu").open ? $("menu") : null;
+/** Move the highlight to the nearest button in that direction. */
+function moveFocus(dx, dy) {
+  const all = [...openDialog().querySelectorAll("button, a[href]")].filter(e => e.offsetParent), mid = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, now = all.includes(document.activeElement) ? document.activeElement : null; if (!now) { all[0]?.focus(); return; }
+  const [x, y] = mid(now); let best = null, least = Infinity; for (const e of all) { const [ex, ey] = mid(e), along = (ex - x) * dx + (ey - y) * dy, side = Math.abs((ex - x) * dy) + Math.abs((ey - y) * dx); if (e !== now && along > 4 && along + side * 2.5 < least) { least = along + side * 2.5; best = e; } } best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: "nearest" });
+}
+const pad = buildPad({
+  menuOpen: paused, change: on => say(on ? "Controller connected" : "Controller disconnected"),
+  press(b) {
+    if (tour) return endTour(); sound.wake(); const box = openDialog();
+    if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) moveFocus(...d); else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
+    const code = { x: "KeyE", y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH" }[b]; if (code) press(code);
+  },
+});
+const readInputs = () => { pad.read(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]); };
+
 // ---------- self-driving, for testing ----------
 function autopilot() {
   const v = Math.abs(s.speed), aim = pts[(s.near.i + Math.round(7 + v * 0.45)) % N];
@@ -188,10 +206,11 @@ function autopilot() {
 // ---------- frame ----------
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 function tick() {
-  clock += DT; if (query.has("demo")) autopilot();
-  if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, input, DT);
+  clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
+  if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
+  if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   sparks.update(DT);
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
@@ -234,8 +253,8 @@ function draw(dt) {
   body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
-  tail.material.color.copy(input.brake ? RED : DIM); rear.intensity += ((input.brake ? 26 : 5) - rear.intensity) * 0.3; under.visible = !s.air;
-  if (!s.air && (Math.abs(s.slide) > 4 || (input.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
+  tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * 0.3; under.visible = !s.air;
+  if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
@@ -250,9 +269,9 @@ function draw(dt) {
   for (const m of world.scattered) m.visible = Math.hypot(m.boundingSphere.center.x - s.x, m.boundingSphere.center.z - s.z) - m.boundingSphere.radius < (m.userData.near || LOOK.fogFar);     // skip what's lost in the fog
   moveCamera(dt); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
-  const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? input.gas * 3.2 : s.loose * s.gas;
+  const slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
   gearbox(engine, carId, Math.abs(s.speed) * 7, revving, dt);
-  sound.set({ car: carId, rpm: engine.rpm, gas: locked ? input.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
+  sound.set({ car: carId, rpm: engine.rpm, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running ? clock - lap.start : null, s);
 
@@ -265,7 +284,7 @@ function updateUi() {
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
   [...$("sectors").children].forEach((e, i) => { e.className = sectorColours[i]; });
-  $("prompt").hidden = !place || paused(); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press E: ${place.title}`;
+  $("prompt").hidden = !place || paused(); if (place) $("prompt").textContent = matchMedia("(pointer: coarse)").matches ? `See ${place.title}` : `Press ${pad.connected ? pad.kind === "ps" ? "□" : "X" : "E"}: ${place.title}`;
   drawMap($("map").getContext("2d"), $("map").width, $("map").height, s); drawMap(world.game.ctx, 160, 100, s, true); world.game.texture.needsUpdate = true;
   drawPspiScreen(world.pspi, "Lap times", [["Now", lap.running ? fmt(clock - lap.start) : "–"], ["Last", lap.last == null ? "–" : fmt(lap.last)], ["Best", lap.best == null ? "–" : fmt(lap.best)]]);
   const g = world.tower.ctx; g.fillStyle = "#14161c"; g.fillRect(0, 0, 256, 768); g.fillStyle = "#e1263c"; g.fillRect(0, 0, 256, 88); g.fillStyle = "#fff"; g.font = "800 50px 'Segoe UI', sans-serif"; g.fillText("TIMING", 22, 62);
@@ -282,7 +301,7 @@ function watchSpeed(now) {
 }
 let prev = performance.now(), left = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+  const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
   if (!paused()) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
   if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
   draw(paused() ? 0 : dt);
