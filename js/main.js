@@ -436,7 +436,7 @@ if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
 { let seen = false; try { seen = sessionStorage.getItem("toured") === "1"; sessionStorage.setItem("toured", "1"); } catch {} if (query.has("tour") || (!query.size && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
 // get every material ready at the same time instead of one by one, which is most of the loading time
-renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.renderTarget1); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 // laps from before the cars had realistic speeds can't be compared with new ones, so they're kept aside and best times start fresh
 try { if (!localStorage.getItem("speeds-2")) { localStorage.setItem("speeds-2", "1"); if (Object.keys(CARS).some(id => localStorage.getItem("spa-best-" + id))) setTimeout(() => say("The cars now have realistic speeds, so best laps start fresh", 5000), 2500); } } catch {}
 prev = performance.now(); draw(0.016); requestAnimationFrame(frame);

@@ -75,7 +75,8 @@ export function buildWorld(scene, sky, started = () => {}) {
   for (const z of gz) for (const x of gx) { const v = land(x, z); land3.push(x, v.y - 0.4 * Math.max(1 - smooth(17.5, 22, v.dist), 1 - smooth(1, 5, v.pit ?? 99)), z); }   // tucked just under the road and its verges
   for (let r = 0; r < gz.length - 1; r++) for (let q = 0; q < gx.length - 1; q++) { const a = r * gx.length + q, b = a + gx.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
   const sheet = new THREE.BufferGeometry(); sheet.setAttribute("position", new THREE.Float32BufferAttribute(land3, 3)); sheet.setIndex(index); sheet.computeVertexNormals(); sheet.setAttribute("color", new THREE.Float32BufferAttribute(land3.flatMap((_, i) => i % 3 ? [] : groundShade(land3[i], land3[i + 2])), 3));
-  const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; scene.add(ground); started();
+  const ground = new THREE.Mesh(worldPattern(sheet), SURFACE.grass); ground.receiveShadow = true; ground.renderOrder = 8; scene.add(ground);      // drawn after everything standing on it, so hidden parts of it cost nothing
+  started();
 
   // track: asphalt, white edges, and kerbs in the corners
   const paint = [], lay = (...strips) => scene.add(strips.length > 1 ? joinMeshes(strips) : strips[0]);      // one layer of the track, joined into a single mesh

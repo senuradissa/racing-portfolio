@@ -88,6 +88,7 @@ export function buildSky(scene) {
   const stars = new THREE.BufferGeometry(); stars.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); stars.setAttribute("color", new THREE.Float32BufferAttribute(shine, 3));
   sky.add(new THREE.Points(stars, new THREE.PointsMaterial({ vertexColors: true, size: 1.8, sizeAttenuation: false, fog: false })));
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot([[0, 1], [0.1, 1], [0.13, 0.22], [0.4, 0.06], [1, 0]]), color: bright("#dfe8ff", 1.6), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  sky.children[0].renderOrder = 9;                                                                      // drawn last, so hidden parts of it cost nothing
   moon.position.copy(MOON).setLength(800); moon.scale.setScalar(330); sky.add(moon);
   const hills = ['#1d2847', '#18223f', '#131b34'].map(color => ({ m: new THREE.MeshBasicMaterial({ color, fog: false }), list: [] }));
   for (let i = 0; i < 46; i++) {
@@ -124,13 +125,24 @@ export function buildWarmUp(renderer, scene, camera, moon, level) {
   };
 }
 
+/** The library's glow, but it stops once the glow is worked out. Painting it onto the picture is left to the last step, because the picture with smooth edges is slow to paint on twice. */
+class Glow extends UnrealBloomPass {
+  render(renderer, _, picture) {
+    const draw = (material, target, from, way) => { if (from) material.uniforms[way ? "colorTexture" : "tDiffuse"].value = from.texture; if (way) material.uniforms.direction.value = way; this.fsQuad.material = material; renderer.setRenderTarget(target); this.fsQuad.render(renderer); };
+    draw(this.materialHighPassFilter, this.renderTargetBright, picture); let last = this.renderTargetBright;      // pick out the bright parts
+    for (let i = 0; i < this.nMips; i++) { const blur = this.separableBlurMaterials[i], across = this.renderTargetsHorizontal[i], down = this.renderTargetsVertical[i]; draw(blur, across, last, UnrealBloomPass.BlurDirectionX); draw(blur, down, across, UnrealBloomPass.BlurDirectionY); last = down; }      // blur them, smaller and smaller
+    draw(this.compositeMaterial, this.renderTargetsHorizontal[0]);                // and add the blurs together
+  }
+}
+
 // ---------- the final picture: draw the scene, add glow, then turn it into screen colours ----------
 export const QUALITY = ["Low", "Medium", "High"];
 export function buildPicture(renderer, scene, camera, light, lamps) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = LOOK.exposure;   // film-like colours: bright lights fade to white instead of clipping
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-  const glow = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1);
-  composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(new OutputPass());
+  const glow = new Glow(new THREE.Vector2(256, 256), LOOK.glow, 0.55, 1), last = new OutputPass(), none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true; glow.compositeMaterial.uniforms.bloomRadius.value = 0.55;
+  last.uniforms.tGlow = { value: none }; last.material.fragmentShader = last.material.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse, tGlow;").replace("texture2D( tDiffuse, vUv );", "texture2D( tDiffuse, vUv ); vec4 glow = texture2D( tGlow, vUv ); gl_FragColor.rgb += glow.rgb * glow.a;");
+  composer.addPass(new RenderPass(scene, camera)); composer.addPass(glow); composer.addPass(last);
   const nothing = new THREE.Object3D(), settle = () => renderer.compile(nothing, camera, scene), waiting = () => renderer.info.programs.filter(p => !p.isReady()).length;      // three.js draws shadows before it counts the lights, so tell it about a change straight away
   return {
     composer, level: 1, wanted: 1,           // starts on Medium
@@ -139,13 +151,13 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
     async change(level) {
       this.wanted = level; const list = new Map(); scene.traverse(o => { if (o.material) for (const m of [o.material].flat()) list.set(m.uuid + !!o.isInstancedMesh + o.receiveShadow, o); });
       for (const o of list.values()) {
-        const had = renderer.info.programs.length, target = renderer.getRenderTarget(); this.lights(level); renderer.setRenderTarget(composer.renderTarget1); renderer.compile(o, camera, scene); this.lights(this.level); settle(); renderer.setRenderTarget(target);
+        const had = renderer.info.programs.length, target = renderer.getRenderTarget(); this.lights(level); renderer.setRenderTarget(composer.readBuffer); renderer.compile(o, camera, scene); this.lights(this.level); settle(); renderer.setRenderTarget(target);
         if (renderer.info.programs.length > had) do await new Promise(r => setTimeout(r, 30)); while (waiting() > 2); if (this.wanted !== level) return;
       }
       while (waiting()) await new Promise(r => setTimeout(r, 30)); if (this.wanted === level) this.resize(level);
     },
     resize(level = this.level) {
-      if (arguments.length) this.wanted = level; this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; this.lights(level); settle();
+      if (arguments.length) this.wanted = level; this.level = level; glow.enabled = level > 0 && LOOK.glow > 0; last.uniforms.tGlow.value = glow.enabled ? glow.renderTargetsHorizontal[0].texture : none; this.lights(level); settle();
       const smooth = [0, 2, 4][level]; for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== smooth) { t.samples = smooth; t.dispose(); }      // smoother edges cost more
       const fine = matchMedia("(pointer: coarse)").matches ? Math.min(devicePixelRatio, 2) * 0.65 : 1;      // phone screens pack in far more dots
       const ratio = level === 2 ? Math.min(devicePixelRatio, 2) : fine * (level === 1 ? 0.85 : 0.7);
