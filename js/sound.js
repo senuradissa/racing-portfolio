@@ -98,6 +98,11 @@ export function makeSounds(ctx, choose = () => "new") {
       const [hz, length, slap, slapHz] = { f1: [82, 0.14, 0.5, 2100], kei: [50, 0.3, 0.16, 520] }[car] ?? [60, 0.22, 0.3, 850], k = 0.35 + 0.65 * hard;
       thump({ hz, fall: 0.5, length, loud: 0.85 * k, slap: slap * k, slapHz }); thump({ hz: hz * 1.5, fall: 0.6, length: length * 0.5, loud: 0.22 * k, slap: slap * 0.4 * k, slapHz: slapHz * 0.8, at: length * 0.75 });
     },
+    /** Exhaust backfire: a deep thump, a sharp crack on top, and a few crackles as the last of the fuel burns. bang comes from backfire.js */
+    backfire([loud, low, high], strong, wait = 0) {
+      const k = loud * strong, vary = 0.92 + Math.random() * 0.16; thump({ hz: low * vary, fall: 0.42, length: 0.13, loud: 0.62 * k, slap: 1.25 * k, slapHz: high * vary, at: wait }); thump({ hz: high * 0.5 * vary, fall: 0.3, length: 0.035, loud: 0.3 * k, slap: 0.9 * k, slapHz: high * 2.1, at: wait });
+      for (let n = 0, t = wait + 0.05; n < 3; n++) { t += 0.022 + Math.random() * 0.04; if (Math.random() < 0.65 * strong) thump({ hz: low * 1.9, fall: 0.5, length: 0.03, loud: 0.13 * k, slap: 0.5 * k * (1 - n * 0.22), slapHz: high * (1.1 + Math.random() * 0.7), at: t }); }
+    },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },

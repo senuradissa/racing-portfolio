@@ -13,6 +13,7 @@ import { VIEWS, buildCameras, placeTvCameras, filmFrom, poseAt } from "./cameras
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { buildBounce, pose } from "./stance.js";
+import { buildBackfire } from "./backfire.js";
 import { buildSettings, change, settings } from "./settings.js";
 import { STOPS, buildGuide } from "./guide.js";
 import { buildFreeLook } from "./freelook.js";
@@ -44,8 +45,9 @@ try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch 
 // pop-up headlights: 1 = up, 0 = shut. They take half a second to move
 const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
+const flames = buildBackfire(); let wasShifting = false, wasGear = 0, flash = 0; const TAIL = new THREE.Color("#ff2a1f"), FIRE = new THREE.Color("#ff8a3a"); rig.add(flames.group);      // exhaust flames after a gear change
 const bounce = buildBounce();                                  // the F1 car's porpoising
-function useCar(id) { bounce.reset(); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
+function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
   Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = Object.keys(CARS).length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; parked[k] ??= joinStill(CARS[k].build().car); const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
     c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
@@ -304,6 +306,8 @@ function tyreSmoke(dt) {
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
   if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
 }
+/** Bang! How big depends on the revs and how far down your foot is. */
+const fire = () => { const hard = Math.min(1, Math.max(0, engine.rpm / BOX.drive.redline - 0.35) * 2) * Math.min(1, s.gas * 1.1); if (flames.shift(hard, (bang, strong, wait) => sound.play("backfire", bang, strong, wait))) pad.rumble(0.25, 0.15, 60); };
 let left = 0;                                                       // time the physics hasn't used yet
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 // The physics moves in steps of 1/120 s, but screens don't refresh in step with it. So the picture is drawn part-way between the last two steps,
@@ -331,6 +335,7 @@ function tick() {
     if (!hookedFor) { sound.play("bottom", carId, 0.45); hitAt = clock; hitHard = 0.45; pad.rumble(0.7, 0.6, 130); say("Gutter run!", 1100); } hookedFor += DT; pad.rumble(0.12, 0.3, 60); rattle = Math.max(rattle, 0.28);
     const sin = Math.sin(s.h), cos = Math.cos(s.h), back = (Math.random() < 0.5 ? -1.5 : 1.5), out = s.hookSide * Math.sign(sin * pts[s.near.i].tx + cos * pts[s.near.i].tz || 1) * 1.05; sparks.emit(s.x + sin * back + cos * out, s.y - 0.05, s.z + cos * back - sin * out, s.vx, s.vz, 150, DT, 0.12);
   } else { if (hookedFor && s.hookWait > 0.8) { sound.play("bottom", carId, 0.9); hitAt = clock; hitHard = 0.9; say("Too fast for the gutter", 1400); } hookedFor = 0; }
+  if (wasShifting && s.shift === 0 && !s.neutral && s.gas > 0.45 && drive.gas > 0.45) fire(); wasShifting = s.shift > 0;      // the power has just come back
   updateKerbs(); hopStep(); sparks.update(DT);
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
@@ -390,7 +395,7 @@ function draw(dt) {
   dive = THREE.MathUtils.lerp(dive, -push * 0.0022, ease(0.12)); pose(carId, model, s.squash, CARS[carId].feel.clearance, dive, lean, hop);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
-  tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); under.visible = !s.air;
+  tail.material.color.copy(drive.brake ? RED : DIM); if (flash > 0) { rear.intensity = drive.brake ? 26 : 5; rear.color.copy(TAIL); } rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); flash = flames.update(dt); if (flash > 0) { rear.color.copy(FIRE); rear.intensity = Math.max(rear.intensity, (calm.matches ? 0 : 24) * flash); } under.visible = !s.air;
   if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
@@ -410,7 +415,7 @@ function draw(dt) {
   moveCamera(dt, s); world.sky.position.set(camera.position.x, camera.position.y - 6, camera.position.z);
 
   const gasNow = locked ? drive.gas : s.gas, slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
-  gearbox(engine, s, gasNow, revving, !!replay, dt); showGear();
+  gearbox(engine, s, gasNow, revving, !!replay, dt); showGear(); if (replay && dt > 0) { if (engine.gear > wasGear && s.gas > 0.45) fire(); wasGear = engine.gear; }
   const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
