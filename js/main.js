@@ -329,7 +329,7 @@ function draw(dt) {
   const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 && !BOX.manual ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
-  sound.set({ car: carId, rpm: engine.rpm, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
+  sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
 
