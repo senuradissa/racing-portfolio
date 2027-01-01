@@ -1,7 +1,7 @@
 // The barriers. They keep you on the circuit: tight on the straights, further back where you might run wide or want to park.
 import * as THREE from "three";
 import { SURFACE } from "./look.js";
-import { pts, corner, HALF, N } from "./track.js";
+import { pts, nearest, corner, HALF, N } from "./track.js";
 import { PLACES } from "./projects.js";
 import { pitGap, pitHit } from "./pitlane.js";
 
@@ -30,8 +30,7 @@ export function wallHit(x, z, near, size) {
 }
 /** How far outside the track's own barriers a spot is. Below 0 = inside. */
 export function outsideTrack(x, z) {
-  let i = 0, best = Infinity; pts.forEach((p, k) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; i = k; } });
-  const p = pts[i], off = (x - p.x) * p.tz - (z - p.z) * p.tx; return off > 0 ? off - left[i] : -off - right[i];
+  const { i } = nearest(x, z), p = pts[i], off = (x - p.x) * p.tz - (z - p.z) * p.tx; return off > 0 ? off - left[i] : -off - right[i];
 }
 function trackHit(x, z, near, size) {
   const p = pts[near.i], off = (x - p.x) * p.tz - (z - p.z) * p.tx;                         // + = left of the road's middle

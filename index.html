@@ -31,6 +31,7 @@
   </div>
 
   <div id="vignette"></div>
+  <div id="replay" hidden><b>Replay</b><span></span><small></small></div>
   <div id="intro" hidden><b>Drive my portfolio</b><span>A night lap of Spa, past the things I've built</span><small></small></div>
 
   <header id="top">
@@ -68,6 +69,8 @@
     <span><kbd>R</kbd> race start</span>
     <span><kbd>V</kbd> change car</span>
     <span><kbd>C</kbd> camera</span>
+    <span><kbd>B</kbd> look back</span>
+    <span><kbd>T</kbd> watch best lap</span>
     <span><kbd>G</kbd> graphics</span>
     <span><kbd>N</kbd> sound</span>
     <span><kbd>H</kbd> ghost car</span>
@@ -75,7 +78,7 @@
   </div>
 
   <div id="touch">
-    <div id="steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span>◀</span><b></b><span>▶</span></div>
+    <div class="left"><button data-key="look">Look back</button><div id="steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span>◀</span><b></b><span>▶</span></div></div>
     <div class="pedals"><button data-key="drift">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
   </div>
 
@@ -83,8 +86,8 @@
     <button class="close" aria-label="Close">✕</button>
     <h2 id="menu-title">Jump to a project</h2>
     <ul id="places"></ul>
-    <p id="pad-help">Controller: right trigger to go, left trigger to brake, left stick to steer, A or ✕ to drift, X or □ to look at a project.</p>
-    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyG">Graphics</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button></div>
+    <p id="pad-help">Controller: right trigger to go, left trigger to brake, left stick to steer, A or ✕ to drift, X or □ to look at a project. Press the right stick to look back, and up on the D-pad for the replay.</p>
+    <div id="extras"><button data-press="KeyV">Change car</button><button data-press="KeyR">Race start</button><button data-press="KeyC">Camera</button><button data-press="KeyT">Watch best lap</button><button data-press="KeyG">Graphics</button><button data-press="KeyH">Ghost</button><button data-press="KeyF">Back to track</button></div>
   </dialog>
 
   <dialog id="panel">

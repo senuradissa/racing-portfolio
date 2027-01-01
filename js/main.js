@@ -8,6 +8,7 @@ import { buildGhost } from "./ghost.js";
 import { newDrift, scoreDrift, total } from "./drift.js";
 import { buildPad } from "./gamepad.js";
 import { buildGauge } from "./gauges.js";
+import { VIEWS, buildCameras, placeTvCameras, filmFrom, poseAt } from "./cameras.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
@@ -50,8 +51,8 @@ let skidAt = 0, skidDist = 0;
 
 // ---------- state ----------
 const s = newState(), START = N - 9; placeOnTrack(s, START);
-const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0 }, drive = { ...input };      // input = keys and touch, drive = those plus the controller
-let clock = 0, locked = false, overhead = false, place = null, houseSeen = -99;
+const input = { gas: 0, brake: 0, left: 0, right: 0, drift: 0, look: 0 }, drive = { ...input };      // input = keys and touch, drive = those plus the controller
+let clock = 0, locked = false, place = null, houseSeen = -99;
 const CHECKS = 12, lap = { next: 0, seg: nearest(s.x, s.z).t * CHECKS | 0, running: false, start: 0, marks: [], last: null, best: null, bestS: [null, null, null] };
 const lapKey = () => "spa-best-" + carId;                       // each car keeps its own best lap
 function loadBest() { Object.assign(lap, { best: null, bestS: [null, null, null] }); try { const b = JSON.parse(localStorage.getItem(lapKey())); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {} }
@@ -122,7 +123,7 @@ $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("pane
 function jumpTo(p) {
   Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
   Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
-  Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); overhead = false; snapCam = true;
+  Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); cams.snap();
 }
 function openMenu() { if (!paused()) { looked = true; letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
 $("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
@@ -148,7 +149,7 @@ function updateTips() {
 }
 
 // ---------- controls ----------
-const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "drift" };
+const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "drift", KeyB: "look" };
 addEventListener("keydown", e => {
   if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (KEYS[e.code]) { if (e.code === "Space" && document.activeElement?.matches("a,button")) document.activeElement.blur(); input[KEYS[e.code]] = 1; e.preventDefault(); return; }
@@ -159,7 +160,8 @@ addEventListener("keydown", e => {
   if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
-  if (e.code === "KeyC") overhead = !overhead;
+  if (e.code === "KeyC") say("Camera: " + cams.next());
+  if (e.code === "KeyT") startReplay();
   if (e.code === "KeyG") { autoQuality = false; picture.resize((picture.level + 2) % 3); say("Graphics: " + QUALITY[picture.level]); try { localStorage.setItem("graphics", picture.level); } catch {} }
   if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
 });
@@ -189,9 +191,9 @@ function moveFocus(dx, dy) {
 const pad = buildPad({
   menuOpen: paused, change: on => say(on ? "Controller connected" : "Controller disconnected"),
   press(b) {
-    if (tour) return endTour(); sound.wake(); const box = openDialog();
+    if (replay) return endReplay(); if (tour) return endTour(); sound.wake(); const box = openDialog();
     if (box) { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]; if (d) moveFocus(...d); else if (b === "a") document.activeElement?.click(); else if (b === "b" || b === "menu") box.close(); return; }
-    const code = { x: "KeyE", y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH" }[b]; if (code) press(code);
+    const code = { x: "KeyE", y: "KeyV", b: "KeyF", menu: "KeyM", view: "KeyC", lb: "KeyR", rb: "KeyH", up: "KeyT" }[b]; if (code) press(code);
   },
 });
 const readInputs = () => { pad.read(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]); };
@@ -206,6 +208,10 @@ function autopilot() {
 }
 
 // ---------- frame ----------
+function tyreSmoke(dt) {
+  const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
+  if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
+}
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 function tick() {
   clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
@@ -215,8 +221,7 @@ function tick() {
   if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   sparks.update(DT);
-  const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
-  if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, DT);
+  tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   updateDrift(); updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
@@ -230,19 +235,28 @@ function startTour() {
   tour = { t: 0, long: 8.5, path: new THREE.CatmullRomCurve3([V(-352, 62, 205), V(-318, 42, 162), V(-276, 31, 138), V(-236, 27, 117), V(s.x - fx * 30, s.y + 15, s.z - fz * 30), chase], false, "centripetal"), aim: new THREE.CatmullRomCurve3([V(-262, 24, 95), V(-256, 24, 90), V(-250, 23, 88), V(-228, 21, 93), V(s.x, s.y + 2, s.z), look], false, "centripetal") };
   document.body.classList.add("touring"); $("intro").hidden = false; $("intro").querySelector("small").textContent = touchy ? "Tap to start" : "Press any key to start";
 }
-function endTour() { if (!tour) return; tour = null; snapCam = true; document.body.classList.remove("touring"); $("intro").style.opacity = 0; setTimeout(() => { $("intro").hidden = true; }, 500); }
+function endTour() { if (!tour) return; tour = null; cams.snap(); document.body.classList.remove("touring"); $("intro").style.opacity = 0; setTimeout(() => { $("intro").hidden = true; }, 500); }
 addEventListener("keydown", endTour, true); addEventListener("pointerdown", endTour, true);
-function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) { camPos.copy(camera.position); endTour(); snapCam = false; } }
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(); let snapCam = true;
-function moveCamera(dt) {
-  if (tour) return flyTour(dt);
-  const fx = Math.sin(s.h), fz = Math.cos(s.h);
-  if (overhead) { a.set(s.x, s.y + 40, s.z + 30); b.set(s.x, s.y, s.z); }
-  else { const back = 11.5 + Math.abs(s.speed) * 0.07; const cx = s.x - fx * back, cz = s.z - fz * back, ax = s.x + fx * 6, az = s.z + fz * 6;
-    a.set(cx, Math.max(s.y + 5.8, groundHeight(cx, cz) + 3.5), cz); b.set(ax, s.y + 1.4 + (groundHeight(ax, az) - groundHeight(s.x, s.z)) * 0.7, az); }
-  if (snapCam || camPos.distanceTo(a) > 60) { camPos.copy(a); camLook.copy(b); snapCam = false; }
-  camPos.lerp(a, 1 - Math.exp(-5.5 * dt)); camLook.lerp(b, 1 - Math.exp(-9 * dt)); camera.position.copy(camPos); shake *= Math.exp(-9 * dt); camera.position.y += (Math.random() - 0.5) * 0.16 * shake; camera.lookAt(camLook);
+function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.t / tour.long), e = k * k * (3 - 2 * k); tour.path.getPoint(e, camera.position); tour.aim.getPoint(e, camLook); camera.lookAt(camLook); if (k === 1) endTour(); }
+const camLook = new THREE.Vector3(), cams = buildCameras(camera);
+function moveCamera(dt) { if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, shake); }
+
+// ---------- replay: your best lap, filmed by the TV cameras ----------
+let replay = null, tvShots = null;
+function startReplay() {
+  if (replay || tour || paused()) return; if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
+  letGo(); tvShots ??= placeTvCameras(world.trees); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
 }
+function endReplay() { if (!replay) return; Object.assign(s, replay.saved); replay = null; drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
+/** Move the car along the recorded lap. The real car's position is put back afterwards. */
+function playReplay(dt) {
+  clock += dt; if (lap.running) { lap.start += dt; lap.marks = lap.marks.map(m => m + dt); } replay.t += dt; if (replay.t > replay.best.path.length / 4 * replay.best.gap - 0.15) return endReplay();
+  const p = poseAt(replay.best, replay.t), speed = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), push = dt > 0 ? (speed - replay.speed) / dt : 0; replay.speed = speed; replay.brake += ((push < -5 ? 1 : 0) - replay.brake) * 0.3;
+  const angle = Math.atan2(p.vx * Math.cos(p.h) - p.vz * Math.sin(p.h), Math.max(Math.abs(speed), 1)); Object.assign(s, { x: p.x, y: groundHeight(p.x, p.z), z: p.z, h: p.h, vx: p.vx, vz: p.vz, speed, slide: p.vx * Math.cos(p.h) - p.vz * Math.sin(p.h), angle, loose: Math.min(1, Math.abs(angle) * 3), steer: THREE.MathUtils.clamp(p.spin * 0.8 + angle * 0.5, -1, 1), gas: push > -2 ? 1 : 0, air: false, scrape: 0, wall: 0, squash: 0, near: nearest(p.x, p.z) }); s.onTrack = s.near.dist < HALF + 1.3;
+  drive.brake = replay.brake > 0.4 ? 1 : 0; tyreSmoke(dt); sparks.update(dt);
+}
+// any key or tap ends it, except the very press that started it (t is still 0 then)
+for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0;
 function draw(dt) {
   const { car, body, wheels, tail } = model;
@@ -253,7 +267,7 @@ function draw(dt) {
   body.position.y = -THREE.MathUtils.clamp(s.squash * 1.6, -0.12, 0.24);                         // the body sinks and rises on its springs
   const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
   body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, -push * 0.0022, 0.12);                // nose dips under braking, lifts under power
-  const fov = (innerWidth < innerHeight ? 72 : 55) + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
+  const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.08; camera.updateProjectionMatrix(); }   // wider view = feels faster
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
   tail.material.color.copy(drive.brake ? RED : DIM); rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * 0.3; under.visible = !s.air;
   if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
@@ -279,7 +293,7 @@ function draw(dt) {
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, wall: s.wall, shifting: engine.wait > 0 }, paused());
 
-  smoke.update(dt); ghost.show(lap.running ? clock - lap.start : null, s);
+  smoke.update(dt); ghost.show(lap.running && !replay ? clock - lap.start : null, s);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
@@ -308,16 +322,17 @@ function watchSpeed(now) {
 let prev = performance.now(), left = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
-  if (!paused()) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
+  if (replay && !paused()) playReplay(dt);
+  if (!paused() && !replay) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
   if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
   draw(paused() ? 0 : dt);
   requestAnimationFrame(frame);
 }
 
-// ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?top uses the overhead camera, ?open shows the panel, ?q=0 to 2 sets the graphics
+// ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?view=0 to 3 picks the camera (3 = overhead), ?open shows the panel, ?q=0 to 2 sets the graphics
 if (query.has("at")) { const p = PLACES.find(q => q.id === query.get("at")); if (p) jumpTo(p); }
 if (query.has("slice")) placeOnTrack(s, +query.get("slice") || 0);
-if (query.has("top")) overhead = true;
+if (query.has("view") || query.has("top")) cams.view = query.has("top") ? 3 : Math.min(VIEWS.length - 1, +query.get("view") || 0);
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("open")) { tick(); openPlace(place); }

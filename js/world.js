@@ -155,6 +155,7 @@ export function buildWorld(scene) {
     spots.push({ x, y: land(x, z).y - 0.2, z, s: 0.9 + rnd() * 1.1 });      // behind the barrier, so the car never needs to check them
   }
   const o = new THREE.Object3D(), place = (x, y, z, turn, size) => { o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); o.updateMatrix(); return o.matrix.clone(); };
+  live.trees = spots;
   live.scattered = [
     ...scatter(scene, new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6), new THREE.MeshLambertMaterial({ color: "#6b4a35" }), spots.map((t, i) => ({ x: t.x, z: t.z, matrix: place(t.x, t.y + 1.2 * t.s, t.z, i, t.s) }))),
     ...scatter(scene, fir(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.map((t, i) => ({ x: t.x, z: t.z, matrix: place(t.x, t.y + 5 * t.s, t.z, i, t.s), color: ["#4a7d62", "#578f60", "#c9793f", "#6d8f4a"][i % 4] }))),

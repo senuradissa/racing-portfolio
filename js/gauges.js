@@ -53,7 +53,7 @@ export function buildGauge(canvas) {
   const water = { tilt: 0, speed: 0, wave: 0, level: 0.8, drops: [] };
   const prepare = () => { scale = Math.min(3, devicePixelRatio || 1) * Math.min(1.25, Math.max(0.5, canvas.clientWidth / W || 1)); for (const c of [canvas, still]) { c.width = Math.round(W * scale); c.height = Math.round(H * scale); } const q = still.getContext("2d"); q.scale(scale, scale); face.still(q); };
   return {
-    use(car) { id = car; face = FACES[car]; Object.assign(water, { tilt: 0, speed: 0, wave: 0, level: 0.8, drops: [] }); prepare(); }, resize() { if (face) prepare(); }, water,
+    use(car) { id = car; lastDrawn = -1; face = FACES[car]; Object.assign(water, { tilt: 0, speed: 0, wave: 0, level: 0.8, drops: [] }); prepare(); }, resize() { if (face) prepare(); }, water,
     /** d: { rpm, kmh, gear, boost, time }. sideways = how hard the car is cornering, along = speeding up or braking (units per second squared) */
     draw(d, dt, sideways, along) {
       if (id === "kei" && dt > 0) {            // the water is a weight on a spring: cornering pushes it up one side, then it rocks back

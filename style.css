@@ -44,6 +44,11 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #lights i.on{ background: #ff2a1f; box-shadow: 0 0 22px #ff2a1f; }
 #message{ position: fixed; top: 30%; left: 0; right: 0; text-align: center; font-size: clamp(24px, 4vw, 42px); font-weight: 800; color: var(--paper); text-shadow: 0 2px 10px rgba(20,22,28,.7); opacity: 0; transition: opacity .25s; pointer-events: none; }
 #message.show{ opacity: 1; }
+#replay{ position: fixed; left: 28px; bottom: 26px; text-shadow: 0 2px 12px rgba(3,6,18,.9); pointer-events: none; }
+#replay b{ display: inline-block; background: var(--red); padding: 4px 12px; border-radius: 4px; margin-right: 12px; }
+#replay span{ font-size: 20px; font-weight: 700; }
+#replay small{ display: block; margin-top: 10px; color: var(--dim); font-size: 14px; }
+.replaying #top nav{ visibility: hidden; }
 #intro{ position: fixed; left: 8vw; bottom: 14vh; max-width: 84vw; text-shadow: 0 2px 16px rgba(3,6,18,.9); transition: opacity .5s; pointer-events: none; }
 #intro b{ display: block; font-size: clamp(34px, 6vw, 72px); line-height: 1.05; }
 #intro span{ display: block; margin-top: 10px; font-size: clamp(17px, 2.2vw, 26px); }
@@ -64,6 +69,8 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--paper); border-radius: 3px; padding: 1px 6px; margin-right: 2px; }
 
 #touch{ display: none; position: fixed; left: calc(16px + env(safe-area-inset-left)); right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; align-items: flex-end; gap: 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch .left{ display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+#touch .left button{ width: auto; height: 44px; border-radius: 22px; padding: 0 16px; font-size: 14px; }
 #touch .pedals{ display: grid; grid-template-columns: auto auto; gap: 10px; }
 #touch [data-key=drift]{ grid-column: 2; }
 #steer{ pointer-events: auto; touch-action: none; position: relative; width: 168px; height: 84px; border-radius: 42px; background: var(--glass); display: flex; justify-content: space-between; align-items: center; padding: 0 16px; color: var(--dim); }
@@ -78,7 +85,7 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
 @media (pointer: coarse) and (max-height: 500px){ #gauge{ width: 142px; } }      /* a phone held sideways: don't cover the car */
 @media (pointer: coarse) and (max-width: 560px){ #drift{ top: 268px; } #hint{ top: 284px; width: calc(100vw - 24px); font-size: 16px; }                /* a phone held upright: the buttons get their own row */
   #top{ flex-direction: column; align-items: stretch; gap: 8px; top: 10px; left: 12px; right: 12px; } #top .name{ font-size: 17px; } #top nav{ gap: 6px; } #top a, #top button{ flex: 1; justify-content: center; padding: 8px 6px; white-space: nowrap; }
-  #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 176px; } #gauge{ width: 210px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
+  #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 102px; } #gauge{ width: 180px; } #touch .left button{ padding: 0 11px; font-size: 13px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
 }
 @media (max-width: 700px){ #help{ display: none; } #timing{ width: 158px; font-size: 13px; } }
 
