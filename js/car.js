@@ -19,7 +19,7 @@ export const CARS = {
     turn: 2.9, calm: 21,                     // turn = steering strength, calm = speed where it starts to stiffen up
     cornering: 15, downforce: 0,             // how hard the tyres can turn the car. downforce = extra at top speed
     brakeShare: 0.8, gasShare: 0.35,         // how much of that grip full brake or full throttle uses up
-    fade: 0.28, keep: 0.9,                   // how the throttle works a slide at speed. Explained under the list of cars
+    fade: 0.2, snap: 0.35, swing: 0.5, keep: 0.9,                   // how the throttle works a slide at speed. Explained under the list of cars
     power: 1.2, kick: 0.75,                 // how much rear grip full throttle / full brake uses up. Higher = the tail lets go sooner
     slideGrip: 2.0, maxAngle: 0.85,          // grip once it's sliding, and the biggest drift angle (0.75 = 43 degrees)
     weight: 0.35,                            // how much rear grip is lost when braking tips the weight onto the front wheels
@@ -31,21 +31,21 @@ export const CARS = {
   rx7: { name: "RX-7 (FD style)", build: buildRx7, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {   // light and sharp, and it loves to rotate
     topSpeed: 37, brake: 16.5, reverse: 9, coast: 2.4,
     pedal: 5.5, turn: 3.1, calm: 22,
-    cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.14, fade: 0.28, keep: 0.7, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
+    cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.14, fade: 0.2, snap: 0.35, swing: 0.5, keep: 0.7, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
     weight: 0.3, clearance: 0.08, spring: 110, damper: 12,
     grip: 7.2, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   fc: { name: "RX-7 (FC style)", build: buildFc, sparks: { back: 1, long: 1.2, wide: 0.9 }, feel: {       // calm and precise. It slides when you ask, and only as much as you ask
     topSpeed: 36, brake: 16, reverse: 9, coast: 2.5,
     pedal: 5.2, turn: 2.95, calm: 23,
-    cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1.08, fade: 0.28, keep: 0.7, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
+    cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1.08, fade: 0.2, snap: 0.32, swing: 0.4, keep: 0.7, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
     weight: 0.26, clearance: 0.082, spring: 108, damper: 12,
     grip: 7, driftGrip: 1.3, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   sil80: { name: "Sil-Eighty", build: buildSil80, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // the big-angle one: long, lazy slides that carry their speed
     topSpeed: 35, brake: 15, reverse: 9, coast: 2.5,
     pedal: 5, turn: 3, calm: 21,
-    cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, fade: 0.28, keep: 0.8, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
+    cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, fade: 0.2, snap: 0.38, swing: 0.55, keep: 0.8, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
     weight: 0.36, clearance: 0.082, spring: 100, damper: 11,
     grip: 6.6, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
@@ -76,6 +76,8 @@ export const CARS = {
 for (const c of Object.values(CARS)) {
   const f = c.feel; f.awd ??= 0;                                         // how much the front wheels help: 0 = rear-wheel drive
   f.fade ??= 0.45;                                                       // how much of its shove the back loses at speed. Lower = the gas can still break the tail loose in a fast corner
+  f.snap ??= 0;                                                          // leaning into a corner lifts weight off the inside back wheel, so the gas breaks it loose sooner. How much sooner
+  f.swing ??= 0;                                                         // how much faster the nose swings round once the back has let go
   f.keep ??= 0;                                                          // spinning wheels let the engine rev up to where it's strong: how much harder it pulls in a slide
 }
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
@@ -252,7 +254,7 @@ export function step(s, input, dt) {
 
     // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
     const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2)));
-    const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - F.fade * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
+    const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - F.fade * Math.min(1, v / F.topSpeed)) * (1 + F.snap * Math.min(1, Math.abs(s.steer) * 2.5)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
     const rear = 1 - F.weight * s.load;                                                // grip the back has left once the weight has moved forwards
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
     if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
@@ -264,7 +266,7 @@ export function step(s, input, dt) {
     // Turning the car. While it slides, the driven wheels also push the tail further round, until maxAngle.
     s.angle = Math.atan2(side, Math.max(Math.abs(fwd), 1));                            // drift angle: where we're going, compared to where we point
     const out = -Math.sign(side);                                                      // the way that makes the angle bigger
-    let turn = s.steer * rate * (1 + 0.3 * s.loose) + out * s.loose * s.gas * (1 - 1.35 * F.awd) * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
+    let turn = s.steer * rate * (1 + (0.3 + F.swing) * s.loose) + out * s.loose * s.gas * (1 - 1.35 * F.awd) * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
     if (turn * out > 0) turn *= Math.max(0, Math.min(1, (F.maxAngle - Math.abs(s.angle)) / 0.25));
     s.h += turn * Math.sign(fwd || 1) * dt;
     fwd -= Math.sign(fwd) * Math.min(v, 3 * holding ** 2 * dt);                        // cornering hard costs a little speed
