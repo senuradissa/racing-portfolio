@@ -7,6 +7,10 @@ const VOICES = {
   ae86: { harmonics: { 1: 0.1, 2: 0.4, 3: 0.1, 4: 1, 6: 0.6, 8: 0.75, 10: 0.25, 12: 0.45, 16: 0.25, 20: 0.14 }, open: 4600, growl: 2.2, level: 0.3 },
   // a rotary has no pistons: two soft-edged pulses a turn with a rasp on top
   rx7: { harmonics: { 1: 0.3, 2: 0.35, 3: 0.2, 4: 1, 5: 0.25, 7: 0.2, 8: 0.85, 12: 0.6, 16: 0.5, 20: 0.35, 24: 0.3, 32: 0.2 }, open: 4200, growl: 3, level: 0.27, turbo: 0.05 },
+  // the older rotary: the same buzz, a little deeper
+  fc: { harmonics: { 1: 0.35, 2: 0.45, 3: 0.2, 4: 1, 5: 0.2, 6: 0.25, 8: 0.7, 12: 0.5, 16: 0.38, 20: 0.22, 24: 0.18 }, open: 3600, growl: 2.8, level: 0.27, turbo: 0.045 },
+  // a turbo four: gruff down low, with a loud whistle
+  sil80: { harmonics: { 1: 0.16, 2: 0.55, 3: 0.14, 4: 1, 6: 0.5, 8: 0.5, 10: 0.18, 12: 0.25, 16: 0.12 }, open: 2900, growl: 2.5, level: 0.3, turbo: 0.1 },
   // a straight six: smooth, deep, with a turbo whistling over it
   gtr: { harmonics: { 1: 0.06, 3: 0.55, 6: 1, 9: 0.3, 12: 0.6, 18: 0.35, 24: 0.16 }, open: 2800, growl: 1.9, level: 0.3, turbo: 0.09 },
   // three tiny cylinders doing their best

@@ -7,7 +7,7 @@ import { wallHit } from "./walls.js";
 import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildGtr, buildKei } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildKei } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo).
 export const CARS = {
@@ -31,6 +31,20 @@ export const CARS = {
     cornering: 16.5, downforce: 0.1, brakeShare: 0.8, gasShare: 0.35, power: 1.08, kick: 0.7, slideGrip: 2.3, maxAngle: 0.72, carry: 0.84,
     weight: 0.3, clearance: 0.08, spring: 110, damper: 12,
     grip: 7.2, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
+  } },
+  fc: { name: "RX-7 (FC style)", build: buildFc, sparks: { back: 1, long: 1.2, wide: 0.9 }, gears: [60, 102, 148, 198, 262], idle: 900, redline: 8000, feel: {       // calm and precise. It slides when you ask, and only as much as you ask
+    topSpeed: 36, accel: 9.5, brake: 20.5, reverse: 9, coast: 2.5,
+    pedal: 5.2, turn: 2.95, calm: 23,
+    cornering: 16.3, downforce: 0.08, brakeShare: 0.78, gasShare: 0.34, power: 1, kick: 0.65, slideGrip: 2.5, maxAngle: 0.68, carry: 0.89,
+    weight: 0.26, clearance: 0.082, spring: 108, damper: 12,
+    grip: 7, driftGrip: 1.3, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
+  } },
+  sil80: { name: "Sil-Eighty", build: buildSil80, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, gears: [58, 98, 142, 190, 255], idle: 950, redline: 7500, feel: {       // the big-angle one: long, lazy slides that carry their speed
+    topSpeed: 35, accel: 9.3, brake: 19.5, reverse: 9, coast: 2.5,
+    pedal: 5, turn: 3, calm: 21,
+    cornering: 15.6, downforce: 0.04, brakeShare: 0.8, gasShare: 0.33, power: 1.18, kick: 0.78, slideGrip: 1.9, maxAngle: 0.95, carry: 0.91,
+    weight: 0.36, clearance: 0.082, spring: 100, damper: 11,
+    grip: 6.6, driftGrip: 1.15, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
   gtr: { name: "GT-R (R32 style)", build: buildGtr, sparks: { back: 1.1, long: 1.2, wide: 1 }, gears: [70, 115, 165, 220, 290], idle: 950, redline: 8000, feel: {       // all four wheels pull, so it's planted and hard to spin, but heavy to turn in
     topSpeed: 39, accel: 11.6, brake: 20.5, reverse: 9, coast: 2.8,

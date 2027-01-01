@@ -7,7 +7,7 @@ import { outsideTrack } from "./walls.js";
 import { joinMeshes } from "./build.js";
 import { SURFACE, GRASS, bright, worldPattern, softDot } from "./look.js";
 
-export const MINE = 3, BAYS = [2, 4, 1, 5];   // which garage is About Me, and where the cars you're not driving wait
+export const MINE = 3, BAYS = [2, 4, 1, 5, 0, 6];   // which garage is About Me, and where the cars you're not driving wait
 const TEAM = ["#e1263c", "#ff8a3d", "#f4efe6", "#ffd166", "#3ec4bc", "#7fb2ff", "#b26bff"];
 
 /** A strip along the pit lane between two distances to its right, laid over the ground. from and to can change along the way. */
