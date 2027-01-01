@@ -49,10 +49,16 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #intro b{ display: block; font-size: clamp(34px, 6vw, 72px); line-height: 1.05; }
 #intro span{ display: block; margin-top: 10px; font-size: clamp(17px, 2.2vw, 26px); }
 #intro small{ display: block; margin-top: 22px; color: var(--dim); font-size: 15px; }
-.touring #timing, .touring #map, .touring #speed, .touring #help, .touring #touch, .touring #hint, .touring #prompt, .touring #message{ opacity: 0; pointer-events: none; }
+.touring #timing, .touring #map, .touring #speed, .touring #help, .touring #touch, .touring #hint, .touring #prompt, .touring #message, .touring #drift{ opacity: 0; pointer-events: none; }
 .touring #touch *{ pointer-events: none; }
 #hint{ position: fixed; left: 50%; top: 22%; transform: translate(-50%, -8px); max-width: min(560px, calc(100vw - 32px)); background: var(--glass); border-left: 4px solid var(--teal); border-radius: 0 8px 8px 0; padding: 12px 18px; font-size: 17px; line-height: 1.5; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
 #hint.show{ opacity: 1; transform: translate(-50%, 0); }
+#drift{ position: fixed; left: 50%; top: 13%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 10px rgba(3,6,18,.9); opacity: 0; transition: opacity .2s; pointer-events: none; }
+#drift.show{ opacity: 1; }
+#drift b{ font-size: 40px; font-variant-numeric: tabular-nums; }
+#drift em{ font-style: normal; font-weight: 800; font-size: 26px; color: var(--yellow); margin-left: 10px; }
+#drift i{ display: block; height: 4px; width: 180px; margin: 4px auto 0; border-radius: 2px; background: var(--teal); transform-origin: left; }
+#drift.banked b{ color: var(--teal); } #drift.best b{ color: var(--purple); } #drift.lost b{ color: #ff6b6b; text-decoration: line-through; }
 #prompt{ position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 14px 22px; font: 700 17px inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
 
 #help{ position: fixed; left: 20px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 62%; background: var(--glass); padding: 9px 14px; border-radius: 8px; font-size: 13px; color: var(--dim); }
@@ -70,7 +76,7 @@ kbd{ font: 700 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); backgr
   #speed{ right: auto; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 12px; } #speed b{ font-size: 28px; } #speed em{ font-size: 20px; }
   #map{ width: 126px; height: 80px; } #prompt{ bottom: 40%; } #top a, #top button{ min-height: 44px; display: inline-flex; align-items: center; } #timing{ top: 70px; } #map{ top: 74px; }
 }
-@media (pointer: coarse) and (max-width: 560px){ #hint{ top: 262px; width: calc(100vw - 24px); font-size: 16px; }                /* a phone held upright: the buttons get their own row */
+@media (pointer: coarse) and (max-width: 560px){ #drift{ top: 268px; } #hint{ top: 284px; width: calc(100vw - 24px); font-size: 16px; }                /* a phone held upright: the buttons get their own row */
   #top{ flex-direction: column; align-items: stretch; gap: 8px; top: 10px; left: 12px; right: 12px; } #top .name{ font-size: 17px; } #top nav{ gap: 6px; } #top a, #top button{ flex: 1; justify-content: center; padding: 8px 6px; white-space: nowrap; }
   #timing{ top: 98px; left: 12px; } #map{ top: 98px; right: 12px; } #speed{ bottom: 200px; } #touch button{ width: 68px; height: 68px; font-size: 15px; } #steer{ width: 150px; }
 }

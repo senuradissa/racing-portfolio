@@ -5,6 +5,7 @@ import { nearest, pts, HALF, N } from "./track.js";
 import { groundHeight, slopes } from "./height.js";
 import { buildSparks } from "./sparks.js";
 import { buildGhost } from "./ghost.js";
+import { newDrift, scoreDrift, total } from "./drift.js";
 import { buildSmoke } from "./smoke.js";
 import { buildSound } from "./sound.js";
 import { PLACES } from "./projects.js";
@@ -53,13 +54,28 @@ const lapKey = () => "spa-best-" + carId;                       // each car keep
 function loadBest() { Object.assign(lap, { best: null, bestS: [null, null, null] }); try { const b = JSON.parse(localStorage.getItem(lapKey())); if (b && b.best > 0 && b.bestS?.length === 3) Object.assign(lap, b); } catch {} }
 loadBest();
 
+// ---------- drift score ----------
+const drift = newDrift(), driftKey = () => "spa-drift-" + carId; let bestDrift = 0, driftShown = -9;
+function loadDrift() { bestDrift = 0; Object.assign(drift, newDrift()); try { const v = +localStorage.getItem(driftKey()); if (v > 0 && v < 1e7) bestDrift = Math.round(v); } catch {} }
+loadDrift();
+function updateDrift() {
+  const r = scoreDrift(drift, s, DT); if (!r) return; const box = $("drift"); driftShown = clock;
+  let kind = r.end; if (r.end === "banked" && r.score > bestDrift) { kind = "best"; bestDrift = r.score; try { localStorage.setItem(driftKey(), bestDrift); } catch {} }
+  box.className = "show " + kind; box.querySelector("b").textContent = r.score.toLocaleString("en"); box.querySelector("em").textContent = { lost: "Lost it", banked: "", best: "Best drift!" }[kind]; box.querySelector("i").style.transform = "scaleX(0)"; if (kind === "best") sound.play("chime", true);
+}
+function showDrift() {
+  $("best-drift").textContent = bestDrift ? bestDrift.toLocaleString("en") : "–"; const box = $("drift");
+  if (drift.points > 200) { box.className = "show"; box.querySelector("b").textContent = Math.round(drift.points).toLocaleString("en"); box.querySelector("em").textContent = "×" + drift.combo; box.querySelector("i").style.transform = `scaleX(${Math.max(0, drift.left / 2.2)})`; }
+  else if (clock - driftShown > 1.8) box.classList.remove("show");
+}
+
 // ---------- messages, lights ----------
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
 const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
 function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
-  placeOnTrack(s, START); Object.assign(lap, { next: 0, seg: CHECKS - 1, running: false, marks: [] }); sectorColours = ["", "", ""];
+  placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: CHECKS - 1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
   locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
@@ -103,7 +119,7 @@ $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("pane
 function jumpTo(p) {
   Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
   Object.assign(lap, { running: false, next: 0, marks: [], seg: Math.min(CHECKS - 1, s.near.t * CHECKS | 0) }); sectorColours = ["", "", ""];
-  locked = false; race = null; $("lights").hidden = true; setLights(0); overhead = false; snapCam = true;
+  Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); overhead = false; snapCam = true;
 }
 function openMenu() { if (!paused()) { looked = true; letGo(); $("menu").showModal(); $("places").querySelector("button").focus(); } }
 $("open-menu").onclick = openMenu; $("menu").querySelector(".close").onclick = () => $("menu").close();
@@ -137,7 +153,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyE") { openPlace(place); e.preventDefault(); }
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyR") raceStart();
-  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
+  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") overhead = !overhead;
@@ -182,7 +198,7 @@ function tick() {
   if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
-  updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
+  updateDrift(); updateRace(); updateLap(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
   const hub = PLACES[0]; if (Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
 }
@@ -244,6 +260,7 @@ function draw(dt) {
   picture.draw();
 }
 function updateUi() {
+  showDrift();
   if (!query.has("demo") && !tour) updateTips();
   const kmh = Math.round(Math.abs(s.speed) * 7); $("kmh").textContent = kmh; $("gear").textContent = s.speed < -0.5 ? "R" : kmh < 3 ? "N" : engine.gear + 1;
   $("lap").textContent = lap.running ? fmt(clock - lap.start) : fmt(null); $("last").textContent = fmt(lap.last); $("best").textContent = fmt(lap.best);
