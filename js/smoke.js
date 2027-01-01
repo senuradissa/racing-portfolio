@@ -1,13 +1,14 @@
 // Tyre smoke: the same trick as the sparks, but each particle is a soft round puff that grows, drifts up and fades.
 import * as THREE from "three";
 import { softDot } from "./look.js";
+import { changesOften } from "./build.js";
 
 const MAX = 90, LIFE = 1.3;                 // fewer than the sparks, because big see-through shapes are slow to draw
 export function buildSmoke(scene, camera) {
   const puffs = Array.from({ length: MAX }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, thick: 0, turn: 0 }));
   // "Additive" means the puff's brightness is added to what's behind it, so fading out is just turning the colour down
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.55], [0.35, 0.34], [0.7, 0.09], [1, 0]]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), MAX);
-  mesh.frustumCulled = false; const o = new THREE.Object3D(), c = new THREE.Color(), grey = new THREE.Color("#a3a9ba"); for (let i = 0; i < MAX; i++) mesh.setColorAt(i, c); scene.add(mesh);
+  mesh.frustumCulled = false; const o = new THREE.Object3D(), c = new THREE.Color(), grey = new THREE.Color("#a3a9ba"); for (let i = 0; i < MAX; i++) mesh.setColorAt(i, c); scene.add(changesOften(mesh));
   let next = 0, owed = 0, alive = 0; const r = n => (Math.random() - 0.5) * n;
   return {
     /** Let off smoke at a wheel. strength 0-1, (vx, vz) = the car's speed. */

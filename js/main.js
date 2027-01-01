@@ -17,6 +17,7 @@ import { STOPS, buildGuide } from "./guide.js";
 import { buildFreeLook } from "./freelook.js";
 import { PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
+import { changesOften } from "./build.js";
 import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp, softDot } from "./look.js";
 
 const $ = id => document.getElementById(id);
@@ -56,7 +57,7 @@ $("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
 const SKIDS = 500, skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.42, 1.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#1b1d24", transparent: true, opacity: 0.45, depthWrite: false }), SKIDS);
-skids.frustumCulled = false; const dummy = new THREE.Object3D(); dummy.position.y = -50; dummy.updateMatrix(); for (let i = 0; i < SKIDS; i++) skids.setMatrixAt(i, dummy.matrix); scene.add(skids);
+skids.frustumCulled = false; const dummy = new THREE.Object3D(); dummy.position.y = -50; dummy.updateMatrix(); for (let i = 0; i < SKIDS; i++) skids.setMatrixAt(i, dummy.matrix); scene.add(changesOften(skids));
 let skidAt = 0, skidDist = 0;
 
 // ---------- state ----------

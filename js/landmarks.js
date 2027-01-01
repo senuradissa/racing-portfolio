@@ -1,7 +1,7 @@
 // The project buildings: Home Hub, the FPGA board, the F1 timing tower, Jarvis and the Touge Launcher PSP. Each one stands on the ground facing +z, where you park.
 // Every builder returns the moving parts that main.js needs, and can add a function to live.moving, which runs every frame.
 import * as THREE from "three";
-import { loft, panel, workshop } from "./build.js";
+import { changesOften, loft, panel, workshop } from "./build.js";
 import { bright } from "./look.js";
 
 const flat = (color, e) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...e }), shiny = (color, e) => new THREE.MeshStandardMaterial({ color, roughness: 0.35, ...e }), lit = (color, power = 1) => new THREE.MeshBasicMaterial({ color: bright(color, power) });
@@ -63,7 +63,7 @@ export function timingTower(g, live, screen) {
   // a chequered flag that ripples
   const squares = picture(8, 5, 32, (q, w, h) => { for (let i = 0; i < 8; i++) for (let k = 0; k < 5; k++) { q.fillStyle = (i + k) % 2 ? "#14161c" : "#f4efe6"; q.fillRect(i * w / 8, k * h / 5, w / 8, h / 5); } }), cloth = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.1, 12, 3).translate(1.7, 0, 0), new THREE.MeshLambertMaterial({ map: squares, side: THREE.DoubleSide })), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 8, 8), steel);
   pole.position.set(4.6, 4.5, 1.6); cloth.position.set(4.65, 7.3, 1.6); cloth.castShadow = pole.castShadow = true; g.add(pole, cloth); const p = cloth.geometry.attributes.position;
-  live.moving.push((t, near) => { lamps.forEach((l, i) => { l.visible = Math.floor(t * 3) % 3 === i; }); if (near("f1")) { for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.2 - t * 6) * 0.13 * x); } p.needsUpdate = true; cloth.geometry.computeVertexNormals(); } });
+  changesOften(cloth); live.moving.push((t, near) => { lamps.forEach((l, i) => { l.visible = Math.floor(t * 3) % 3 === i; }); if (near("f1")) { for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.2 - t * 6) * 0.13 * x); } p.needsUpdate = true; cloth.geometry.computeVertexNormals(); } });
   return { label: [0, 20.9, 0.4], solid: [4.6, 2.6] };
 }
 
@@ -74,7 +74,7 @@ export function smartSpeaker(g, live) {
   const shop = workshop(), dark = shiny("#1d2027"), steel = shiny("#9aa1ae", { metalness: 0.6 }); shop.add(new THREE.CylinderGeometry(4.25, 4.7, 0.7, 40), dark, 0, 0.35, 0); shop.add(new THREE.CylinderGeometry(3.6, 3.95, 0.25, 40), dark, 0, 7.1, 0); shop.add(new THREE.TorusGeometry(4.4, 0.07, 6, 40), steel, 0, 5.5, 0, Math.PI / 2);
   for (const [x, z] of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]]) shop.add(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 18), steel, x, 7.25, z); for (let k = 0; k < 6; k++) shop.add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 8), steel, Math.cos(k * 1.047) * 2.7, 7.25, Math.sin(k * 1.047) * 2.7); shop.finish(g);
   live.halo = new THREE.Mesh(new THREE.TorusGeometry(3.62, 0.2, 10, 48), lit("#3ec4bc", 2.5)); live.halo.rotation.x = Math.PI / 2; live.halo.position.y = 7.2; g.add(live.halo);
-  const COUNT = 15, bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1, 0.12), lit("#3ec4bc", 2), COUNT), o = new THREE.Object3D(); bars.frustumCulled = false; g.add(bars);
+  const COUNT = 15, bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 1, 0.12), lit("#3ec4bc", 2), COUNT), o = new THREE.Object3D(); bars.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3.6, 0), 7); g.add(changesOften(bars));
   live.moving.push(t => { const talking = 0.25 + 0.75 * Math.max(0, Math.sin(t * 0.9)); for (let i = 0; i < COUNT; i++) { const a = (i - (COUNT - 1) / 2) * 0.085; o.position.set(Math.sin(a) * 4.68, 3.6, Math.cos(a) * 4.68); o.rotation.y = a; o.scale.y = 0.25 + 2.1 * talking * Math.abs(Math.sin(t * 5 + i * 1.7) * Math.cos(t * 3.1 + i * 0.6)) * (1 - Math.abs(a) * 1.1); o.updateMatrix(); bars.setMatrixAt(i, o.matrix); } bars.instanceMatrix.needsUpdate = true; });
   return { label: [0, 9.6, 0], round: 5.1 };
 }

@@ -5,7 +5,7 @@ import { land } from "./height.js";
 import { wallAt } from "./walls.js";
 import { pitGap } from "./pitlane.js";
 import { PLACES } from "./projects.js";
-import { workshop } from "./build.js";
+import { changesOften, workshop } from "./build.js";
 import { bright, softDot } from "./look.js";
 
 const sliceAt = (px, py) => { const w = toWorld([px, py]); return nearest(w.x, w.z).i; };          // pixels on the same Spa map as track.js
@@ -56,7 +56,7 @@ export function buildTrackside(scene, live) {
   const o = new THREE.Object3D(), c = new THREE.Color(), crowd = (geometry, colors, lift) => { const m = new THREE.InstancedMesh(geometry, flat("#ffffff", { emissive: "#26221c" }), people.length); people.forEach((q, i) => { const k = Math.cos(q.f.turn), s = Math.sin(q.f.turn); o.position.set(q.f.x + q.x * k + q.z * s, q.f.y + q.y + lift * q.tall, q.f.z - q.x * s + q.z * k); o.rotation.y = q.f.turn; o.scale.setScalar(q.tall); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(colors[Math.floor(rnd() * colors.length)])); }); m.computeBoundingSphere(); scene.add(m); return m; };
   crowd(new THREE.BoxGeometry(0.46, 0.66, 0.3), shirts, 0.33); crowd(new THREE.IcosahedronGeometry(0.17, 0), skin, 0.84);
   // camera flashes: a few points of light that hop from person to person
-  const FLASH = 10, flash = new THREE.BufferGeometry(); flash.setAttribute("position", new THREE.BufferAttribute(new Float32Array(FLASH * 3), 3)); const pops = new THREE.Points(flash, new THREE.PointsMaterial({ map: softDot([[0, 1], [0.2, 0.5], [1, 0]]), color: bright("#ffffff", 2), size: 1.3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pops.frustumCulled = false; scene.add(pops); let popped = -1;
+  const FLASH = 10, flash = new THREE.BufferGeometry(); flash.setAttribute("position", new THREE.BufferAttribute(new Float32Array(FLASH * 3), 3)); const pops = new THREE.Points(flash, new THREE.PointsMaterial({ map: softDot([[0, 1], [0.2, 0.5], [1, 0]]), color: bright("#ffffff", 2), size: 1.3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); changesOften(pops).frustumCulled = false; scene.add(pops); let popped = -1;
   live.moving.push(t => { const now = Math.floor(t * 7); if (now === popped) return; popped = now; const p = flash.attributes.position; for (let i = 0; i < FLASH; i++) { const q = people[Math.floor(Math.random() * people.length)], k = Math.cos(q.f.turn), s = Math.sin(q.f.turn); Math.random() < 0.3 ? p.setXYZ(i, q.f.x + q.x * k + q.z * s, q.f.y + q.y + 0.9, q.f.z - q.x * s + q.z * k) : p.setXYZ(i, 0, -500, 0); } p.needsUpdate = true; });
 
   // marshal posts: an orange hut with a green light panel

@@ -41,6 +41,9 @@ export function workshop() {
   };
 }
 
+/** Say that this shape changes all the time. Without the hint, the graphics card stops and waits at every change, which cost up to 2 ms a picture. */
+export function changesOften(mesh) { for (const a of [mesh.instanceMatrix, mesh.instanceColor, mesh.isInstancedMesh ? null : mesh.geometry.attributes.position, mesh.isInstancedMesh ? null : mesh.geometry.attributes.normal]) a?.setUsage(THREE.DynamicDrawUsage); return mesh; }
+
 /** Joins meshes that share a material into one, because every separate mesh costs a little time each frame. */
 export function joinMeshes(list) {
   const g = new THREE.BufferGeometry(); for (const name of Object.keys(list[0].geometry.attributes)) {

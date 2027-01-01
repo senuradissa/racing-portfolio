@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { groundHeight } from "./height.js";
 import { bright } from "./look.js";
+import { changesOften } from "./build.js";
 
 const MAX = 420;
 export function buildSparks(scene) {
@@ -9,7 +10,7 @@ export function buildSparks(scene) {
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), MAX);
   mesh.frustumCulled = false; scene.add(mesh);
   const o = new THREE.Object3D(), c = new THREE.Color(), hot = bright("#ffd873", 4), cool = bright("#ff5a14", 2), ahead = new THREE.Vector3();
-  for (let i = 0; i < MAX; i++) mesh.setColorAt(i, hot);
+  for (let i = 0; i < MAX; i++) mesh.setColorAt(i, hot); changesOften(mesh);
   let next = 0, owed = 0; const r = n => (Math.random() - 0.5) * n;
 
   return {
