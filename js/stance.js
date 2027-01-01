@@ -15,6 +15,8 @@ const STANCE = {
   kei: { front: [0.13, 0, 0, 0], rear: [0.18, 0, 0, 0], bottom: [0.115, 0.064] },
   f1: { front: [0.075, 0, 0, 0], rear: [0.13, 0, 0, 0], bottom: [0.03, 0] },
 };
+// how far the body can sink at the front and rear wheels before a tyre would show, with the wheels exactly where they belong
+const FREE = { ae86: [0.01, 0.013], rx7: [0.008, 0.012], fc: [0.012, 0.05], sil80: [0.07, 0.05], gtr: [0.035, 0.05], devilz: [0.032, 0.05], kei: [0.13, 0.17], f1: [0.075, 0.13] };
 const SQUASH = 0.012;                            // tyres flatten a little under a big hit
 const between = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = (a, b, v) => { const t = between((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -23,14 +25,16 @@ const between = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = (a, b, v) => { 
  * dive = nose down, lean = left side up (radians), already smoothed. lift = extra drop from elsewhere, in metres.
  */
 export function pose(id, model, squash, clearance, dive, lean, extra = 0) {
-  const c = STANCE[id], { body, wheels } = model, q = squash / clearance, used = q <= 0 ? 0 : 1 - (1 - Math.min(1, q)) ** 1.5, deep = ramp(0.45, 1, q);      // used: 0 = level, 1 = nothing left. It slows down towards the end, like a rubber stop
+  const c = STANCE[id], room = w => FREE[id][w.front ? 0 : 1], { body, wheels } = model, q = squash / clearance, used = q <= 0 ? 0 : 1 - (1 - Math.min(1, q)) ** 1.5, deep = ramp(0.45, 1, q);      // used: 0 = level, 1 = nothing left. It slows down towards the end, like a rubber stop
   const drop = q < 0 ? 0.045 * Math.tanh(q * 1.3) : c.bottom[0] * used, calm = 1 - 0.85 * deep; let down = drop + extra * (1 - deep), nose = dive * calm - c.bottom[1] * deep, roll = lean * calm;
+  // Braking, accelerating and leaning tip the car over the wheels that are pressed down, so the other end rises instead of the body sinking onto its tyres
+  let over = 0; for (const w of wheels) { w.home ??= w.pivot.position.clone(); over = Math.max(over, dive * calm * w.home.z - roll * w.home.x - room(w)); } down -= over * (1 - deep);
   // no corner may go past its limit. If one would, the whole pose is eased back, softly
-  let most = 0; for (const w of wheels) { w.home ??= w.pivot.position.clone(); const need = down + nose * w.home.z - roll * w.home.x, [limit] = w.front ? c.front : c.rear; most = Math.max(most, need / limit); }
+  let most = 0; for (const w of wheels) { const need = down + nose * w.home.z - roll * w.home.x, [limit] = w.front ? c.front : c.rear; most = Math.max(most, need / limit); }
   if (most > 0.7) { const k = (0.7 + 0.3 * Math.tanh((most - 0.7) / 0.3)) / most, free = 1 - deep, scale = k * free + Math.min(1, 1 / most) * deep; down *= scale; nose *= scale; roll *= scale; }
   body.position.y = -down - SQUASH * deep; body.rotation.x = nose; body.rotation.z = roll;
-  for (const w of wheels) {                     // real suspension pulls a wheel inwards as it's pushed up, which is what keeps the tyre behind the bodywork
-    const [, rate, max, camber] = w.front ? c.front : c.rear, squashed = Math.max(0, down + nose * w.home.z - roll * w.home.x), tuck = Math.min(max, squashed * rate), side = Math.sign(w.home.x);
+  for (const w of wheels) {                     // only a big bump (the bottom of Eau Rouge) squashes the car far enough that a wheel has to move inwards to stay behind the bodywork
+    const [, rate, max, camber] = w.front ? c.front : c.rear, squashed = Math.max(0, down + nose * w.home.z - roll * w.home.x), tuck = Math.min(max, Math.max(0, squashed - room(w) * 0.9) * rate), side = Math.sign(w.home.x);
     w.pivot.rotation.order = "ZYX"; w.pivot.position.set(w.home.x - side * tuck, w.home.y - SQUASH * deep, w.home.z); w.pivot.rotation.z = side * tuck * camber;
   }
 }
