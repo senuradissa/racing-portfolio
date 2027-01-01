@@ -1,9 +1,7 @@
 // All the sound, made from scratch with the browser's own audio tools. There are no sound files.
 // The engines are built from single firing pulses in engine-worklet.js. The simpler voices below are the older ones: an engine as one note with a mix
-// of harmonics. The yellow RX-7 still uses its old voice, and they all do in a browser that can't run the new ones.
+// of harmonics. They're only used in a browser that can't run the new ones.
 import { settings } from "./settings.js";
-
-const KEEPS_OLD_VOICE = ["rx7"];
 
 const VOICES = {
   // harmonics = loudness of each multiple of the engine's cycle. A 4-cylinder fires 4 times a cycle, a V6 fires 6 times
@@ -25,7 +23,7 @@ const VOICES = {
 const VOLUME = 0.55;
 
 /** Builds every sound on an audio context. set() is called once a frame with what the car is doing. */
-export function makeSounds(ctx, choose = id => KEEPS_OLD_VOICE.includes(id) ? "old" : "new") {
+export function makeSounds(ctx, choose = () => "new") {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -14; limiter.ratio.value = 8; limiter.connect(ctx.destination);      // stops loud moments from crackling
   const all = gain(VOLUME, limiter), motor = gain(1, all), out = gain(1, all);           // motor = engines and turbos, out = every other sound. Each has its own volume slider
