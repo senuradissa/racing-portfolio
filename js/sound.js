@@ -62,10 +62,11 @@ export function makeSounds(ctx, choose = () => "new") {
   // overtones that don't line up, which is what makes it sound like metal. The notes and the timing are my best guess, as I found no measurements.
   // It has its own switch in the settings, so the effects slider doesn't change it.
   // The notes are high because the engine is quiet up there, and the engine dips for a moment under each hit (duck), so the chime is always clear.
+  // Each bar also keeps ringing until after the next hit. A short ding sounds quiet however hard it's hit.
   const chimeOut = gain(0, all), BARS = [2093, 1661], GAP = 0.5; let chiming = false, nextHit = 0, bar = 0;
-  function strike(hz, t) { duck.gain.setTargetAtTime(0.45, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.16, 0.09); for (const [times, loud, ring] of [[1, 1, 0.85], [2.76, 0.42, 0.4], [5.4, 0.12, 0.12]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
+  function strike(hz, t) { duck.gain.setTargetAtTime(0.45, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.28, 0.09); for (const [times, loud, ring] of [[1, 1, 2.6], [2.76, 0.42, 1.3], [5.4, 0.12, 0.25]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + ring); o.connect(g); g.connect(chimeOut); o.start(t); o.stop(t + ring + 0.02); } }
   function speedChime(kmh, close, gas) {
-    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.1 : 1) * (0.5 + 0.5 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
+    const was = chiming; chiming = kmh > (was ? 101 : 105); to(chimeOut.gain, chiming ? (close ? 1.08 : 1) * (0.45 + 0.42 * gas) : 0, chiming ? 0.03 : 0.12);      // louder on the gas, or the engine drowns it out. It stays on until 101, so it can't flicker at the limit
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
