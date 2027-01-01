@@ -157,7 +157,7 @@ $("places").append(...ALL.map((p, i) => {
 // ---------- first visit: two short tips, each shown until you've done it ----------
 const touchy = matchMedia("(pointer: coarse)").matches, tips = [
   { text: touchy ? "Hold Go to drive. Slide your thumb on the left pad to steer." : "Hold W to drive, and steer with A and D.", done: () => Math.abs(s.speed) > 9, most: 60 },
-  AKINA ? { text: touchy ? "Race to the bottom. Tap Projects, then Race start, to go again." : "Race to the bottom. Press R to go again from the top, or P to go back to Spa.", done: () => looked, most: 14 } :
+  AKINA ? { text: touchy ? "Race to the bottom. In tight bends, drop your inside wheels in the gutter and it pulls you round." : "Race to the bottom. Tight bend? Drop your inside wheels in the gutter and it pulls you round. R starts again, P goes back to Spa.", done: () => looked, most: 14 } :
   { text: touchy ? "Each beam of light is a project. Park in its ring, or tap Projects to jump there." : "Each beam of light is a project. Park in its ring and press E, or press M to jump there.", done: () => place !== null || looked, most: 14 },
 ];
 let tip = tips.length, tipFrom = 0, looked = false; try { if (!localStorage.getItem("been-here")) tip = 0; } catch {}
@@ -327,6 +327,10 @@ function tick() {
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
   if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
+  if (s.hook) {                                                         // wheels in the gutter: a clonk going in, then scraping and sparks all the way round
+    if (!hookedFor) { sound.play("bottom", carId, 0.45); hitAt = clock; hitHard = 0.45; pad.rumble(0.7, 0.6, 130); say("Gutter run!", 1100); } hookedFor += DT; pad.rumble(0.12, 0.3, 60); rattle = Math.max(rattle, 0.28);
+    const sin = Math.sin(s.h), cos = Math.cos(s.h), back = (Math.random() < 0.5 ? -1.5 : 1.5), out = s.hookSide * Math.sign(sin * pts[s.near.i].tx + cos * pts[s.near.i].tz || 1) * 1.05; sparks.emit(s.x + sin * back + cos * out, s.y - 0.05, s.z + cos * back - sin * out, s.vx, s.vz, 150, DT, 0.12);
+  } else { if (hookedFor && s.hookWait > 0.8) { sound.play("bottom", carId, 0.9); hitAt = clock; hitHard = 0.9; say("Too fast for the gutter", 1400); } hookedFor = 0; }
   updateKerbs(); hopStep(); sparks.update(DT);
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
@@ -373,13 +377,14 @@ function playReplay(dt) {
 }
 // any key or tap ends it, except the very press that started it (t is still 0 then)
 for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-let wasInPit = false, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0, lean = 0, dive = 0;
+let wasInPit = false, hookedFor = 0, dip = 0, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0, lean = 0, dive = 0;
 function draw(dt) {
   const { car, wheels, tail } = model, s = shown(), ease = k => 1 - (1 - k) ** (dt * 60);            // ease: the same softness at any frame rate
   car.position.set(s.x, s.y, s.z); car.rotation.y = s.h; spin += s.speed * dt / 0.5;
   lean = THREE.MathUtils.lerp(lean, s.steer * Math.min(1, Math.abs(s.speed) / 25) * 0.07 * (CARS[carId].roll || 1), ease(0.15));
   const tilt = slopes(s.x, s.z, s.h); car.rotation.order = "YXZ";             // tilt to match the ground
   car.rotation.x = THREE.MathUtils.lerp(car.rotation.x, s.air ? -s.vy * 0.03 : -Math.atan(tilt.fwd), ease(0.25)); car.rotation.z = THREE.MathUtils.lerp(car.rotation.z, s.air ? 0 : Math.atan(tilt.left), ease(0.25));
+  dip += ((replay ? 0 : s.hook * s.hookSide * Math.sign(Math.sin(s.h) * pts[s.near?.i ?? 0].tx + Math.cos(s.h) * pts[s.near?.i ?? 0].tz || 1)) - dip) * ease(0.3); if (Math.abs(dip) > 0.002) { car.rotation.z -= dip * 0.1 * ease(0.25); car.position.y -= Math.abs(dip) * 0.1; }      // the car leans down into the gutter
   const push = dt > 0 ? THREE.MathUtils.clamp((s.speed - lastSpeed) / dt, -30, 30) : 0; lastSpeed = s.speed;
   const hop = carId === "f1" ? bounce.at(Math.min(1, (replay ? hopLeft : left) / DT)) : 0;
   dive = THREE.MathUtils.lerp(dive, -push * 0.0022, ease(0.12)); pose(carId, model, s.squash, CARS[carId].feel.clearance, dive, lean, hop);                // nose dips under braking, lifts under power
@@ -409,7 +414,7 @@ function draw(dt) {
   const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
-  sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: carId === "f1" ? bounce.touch : 0, wall: s.wall, shifting: engine.wait > 0 }, paused());
+  sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: Math.max(carId === "f1" ? bounce.touch : 0, s.hook ? 0.55 : 0), wall: s.wall, shifting: engine.wait > 0 }, paused());
 
   smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
 

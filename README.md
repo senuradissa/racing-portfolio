@@ -65,6 +65,7 @@ Then open http://localhost:8124. On Windows you can double-click `start.bat` ins
 It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine or physics library.
 
 - **Mt. Akina:** press P. A downhill run from the top of Mount Haruna in Japan, built from the real road. It has its own best times and ghosts, and your other cars wait in the car park at the top.
+- **Gutter runs:** on Akina, drop your inside wheels into the drain while you turn into a bend, and it holds the car so you can go round faster than the tyres allow. Too fast and it throws you out.
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All eight cars run the same code with different numbers.
 - **Engines and gears:** each car's pull comes from its real torque, gears, weight and drag. One number, `PACE`, speeds them all up equally so a lap stays fun.

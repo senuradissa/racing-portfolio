@@ -17,13 +17,13 @@ export const HAIRPINS = []; if (AKINA) for (let i = 20; i < N - 20; i++) { const
 const rises = {}; if (AKINA) for (const side of [1, -1]) { const raw = pts.map((p, i) => { const [x, z] = beside(i, side, HALF + 8); return land(x, z).y - p.y > 1.1 ? 1 : 0; }); rises[side] = raw.map((_, i) => { let s = 0; for (let k = -14; k <= 14; k++) s += raw[wrap(i + k)]; return s > 14.5; }); }
 const mesh = (pos, col, material) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; return m; };
 
-/** The ground close to the road, in much finer pieces than the rest of the land: a concrete gutter, then the bank going up or down. */
+/** The ground close to the road, in much finer pieces than the rest of the land: a concrete gutter deep enough to drop a wheel into, then the bank going up or down. */
 export function layBanks(scene) {
-  const OUT = [HALF - 0.15, HALF + 0.85, HALF + 1, 7.6, 8.5, 9.6, 11, 12.6, 14.4, 16.4, 17.4], GUTTER = new THREE.Color("#757a84"), K = OUT.length, pos = [], col = [], index = [];
+  const OUT = [HALF - 0.15, HALF + 0.02, HALF + 0.08, HALF + 0.78, HALF + 0.84, HALF + 1, 7.6, 8.5, 9.6, 11, 12.6, 14.4, 16.4, 17.4], GUTTER = new THREE.Color("#757a84"), K = OUT.length, pos = [], col = [], index = [];
   for (const side of [1, -1]) {
     const base = pos.length / 3, mine = [], rows = []; for (let i = 0; i < N; i += 2) rows.push(i); if (rows.at(-1) !== N - 1) rows.push(N - 1);
     for (const i of rows) { const p = pts[i], most = Math.sign(p.bend) === side ? Math.max(HALF + 1, 0.92 / (Math.abs(p.bend) + 1e-6)) : 1e9;
-      OUT.forEach((o, k) => { const d = Math.min(o, most), [x, z] = beside(i, side, d), y = k < 5 ? p.y : land(x, z).y, c = k < 2 ? GUTTER.toArray() : groundShade(x, z); pos.push(x, y - (k === 1 ? 0.1 : k === K - 1 ? 1.2 : 0), z); col.push(...c); mine.push(k < 5 || nearest(x, z).dist > d - 1.4); }); }
+      OUT.forEach((o, k) => { const d = Math.min(o, most), [x, z] = beside(i, side, d), y = k < 8 ? p.y : land(x, z).y, c = k < 6 ? GUTTER.toArray().map(v => v * (k === 2 || k === 3 ? 0.42 : 1.1)) : groundShade(x, z); pos.push(x, y - (k === 2 || k === 3 ? 0.26 : k === K - 1 ? 1.2 : -0.02 * (k === 1 || k === 4)), z); col.push(...c); mine.push(k < 8 || nearest(x, z).dist > d - 1.4); }); }
     for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < K - 1; k++) { const a = r * K + k, b = a + K; if (!mine[a + 1] && !mine[b + 1]) continue; const q = [a, b, a + 1, b + 1].map(v => v + base); side > 0 ? index.push(q[0], q[1], q[2], q[2], q[1], q[3]) : index.push(q[0], q[2], q[1], q[1], q[2], q[3]); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals(); const m = new THREE.Mesh(worldPattern(g), SURFACE.grass); m.receiveShadow = true; scene.add(m);

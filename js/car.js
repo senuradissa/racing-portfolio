@@ -1,6 +1,7 @@
 // The car: how it looks and how it drives. The numbers in CARS are the ones to play with.
 import * as THREE from "three";
-import { nearest, pts, HALF, N } from "./track.js";
+import { nearest, pts, corner, HALF, N } from "./track.js";
+import { AKINA } from "./maps.js";
 import { solids, props, EDGE } from "./world.js";
 import { groundHeight, slopes } from "./height.js";
 import { wallHit } from "./walls.js";
@@ -200,7 +201,7 @@ export function gearbox(g, s, gas, spin, replaying, dt) {
   g.rpm += (want - g.rpm) * (1 - Math.exp(-dt * 16)); return g;
 }
 
-export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0, plough: 0, foot: 0, neutral: false });
+export const newState = () => ({ x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, vy: 0, rise: 0, air: false, speed: 0, slide: 0, steer: 0, gas: 0, brake: 0, onTrack: true, near: null, splash: false, squash: 0, squashV: 0, climb: null, scrape: 0, wall: 0, loose: 0, angle: 0, load: 0, inPit: false, gear: 0, shift: 0, plough: 0, foot: 0, neutral: false, hook: 0, hookSide: 0, hookWait: 0 });
 
 export function placeOnTrack(s, i) {
   const p = pts[(i + N) % N];
@@ -216,6 +217,23 @@ function suspension(s, climb, F, dt) {
   const push = s.climb === null ? 0 : Math.max(-40, Math.min(40, (climb - s.climb) / dt)); s.climb = climb;
   s.squashV += (push - F.spring * s.squash - F.damper * s.squashV) * dt; s.squash += s.squashV * dt;
   s.scrape = Math.max(0, Math.min(1, (s.squash - F.clearance) / 0.06));
+}
+
+/**
+ * The gutter run, straight out of Initial D. On Akina there's a drain along the edge of the road. Put your inside wheels in it while you turn into a bend
+ * and the drain's wall does the work your tyres can't, so you can take the bend much faster. Go in far too fast and it throws you back out.
+ * Returns how hard the bend is pulling while you're hooked (1 = as much as the drain can take), or 0 if you're not in it.
+ */
+const GUTTER = { wheel: 0.95, hold: 2.3, from: 7, line: HALF + 0.42 - 0.95 };      // wheel = how far out the wheels are, hold = how many times the tyres' grip it can take, line = where the car's middle runs
+function gutter(s, input, fwd, F, dt) {
+  const p = pts[s.near.i], off = (s.x - p.x) * p.tz - (s.z - p.z) * p.tx, bend = corner(s.near.i), side = Math.sign(bend), out = off * side + GUTTER.wheel; s.hookWait = Math.max(0, s.hookWait - dt);
+  const wheelIn = out > HALF - 0.05 && out < HALF + 1, along = Math.cos(s.h - Math.atan2(p.tx, p.tz)), way = Math.sign(along), turning = s.steer * side * way;
+  if (!s.hook) { if (!(wheelIn && Math.abs(bend) > 0.018 && Math.abs(along) > 0.86 && turning > 0.25 && fwd > GUTTER.from && !input.drift && !s.hookWait)) return 0; s.hookSide = side; }
+  if (s.hookSide !== side || Math.abs(bend) < 0.011 || turning < -0.3 || input.drift || fwd < GUTTER.from * 0.8 || out < HALF - 0.5 || out > HALF + 1.3) { s.hook = 0; s.hookWait = 0.5; return 0; }
+  const inner = Math.abs(bend) / Math.max(0.3, 1 - Math.abs(bend) * Math.abs(off)), pull = fwd * fwd * inner / (F.cornering * (1 + F.downforce * Math.min(1, fwd / F.topSpeed) ** 2) * GUTTER.hold);
+  if (pull > 1.15) { s.hook = 0; s.hookWait = 1.1; s.loose = 0.85; return 0; }                       // too fast: the wheels jump out
+  s.hook = Math.min(1, s.hook + dt * 7); const road = Math.atan2(p.tx * way, p.tz * way), aim = Math.max(-0.24, Math.min(0.24, (side * GUTTER.line - off) * 1.1)) * way, wrong = Math.atan2(Math.sin(road + aim - s.h), Math.cos(road + aim - s.h));
+  s.h += (side * way * inner * fwd + wrong * 7) * s.hook * dt; return Math.max(0.01, pull);
 }
 
 /** One small physics step. input: {gas, brake, left, right, drift} as 0..1 */
@@ -267,7 +285,9 @@ export function step(s, input, dt) {
     const pushing = Math.max((F.plough ? 0 : F.power) * s.gas * (1 - F.fade * Math.min(1, v / F.topSpeed)), F.kick * s.brake * Math.min(1, holding * 3));      // less shove in the higher gears
     const rear = 1 - F.weight * s.load;                                                // grip the back has left once the weight has moved forwards
     const demand = Math.hypot(holding, pushing) / rear, sideways = Math.abs(s.angle) > 0.12;
-    if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
+    const hooked = AKINA && fwd > 0 ? gutter(s, input, fwd, F, dt) : 0;
+    if (hooked) s.loose -= 6 * dt;
+    else if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
     else if (demand > 1 && v > 5) s.loose += (demand - 1) * 16 * dt;
     else if (F.plough && s.foot - s.gas > 0.3 && Math.abs(s.steer) > 0.5 && v > 11 && !s.air) s.loose += F.flick * (s.foot - s.gas) * dt;      // lifting off mid-corner throws the weight forwards and the tail comes round
     else s.loose -= (sideways && s.gas > 0.5 ? F.hold ?? 0.3 + 1.6 * F.awd : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
@@ -278,14 +298,15 @@ export function step(s, input, dt) {
     const out = -Math.sign(side);                                                      // the way that makes the angle bigger
     let turn = s.steer * rate * (1 + 0.3 * s.loose) + out * s.loose * s.gas * (1 - 1.35 * F.awd) * Math.min(1, Math.abs(s.angle) * 4) * 0.4 * tyres / Math.max(v, 6);
     if (turn * out > 0) turn *= Math.max(0, Math.min(1, (F.maxAngle - Math.abs(s.angle)) / 0.25));
-    s.h += turn * Math.sign(fwd || 1) * dt;
+    if (!hooked) s.h += turn * Math.sign(fwd || 1) * dt;
     fwd -= Math.sign(fwd) * Math.min(v, 3 * holding ** 2 * dt);                        // cornering hard costs a little speed
 
     // Sideways grip: full when the tyres hold, much less when they slide, and never more than the tyres can give
     const full = s.onTrack ? F.grip : F.grassGrip, hold = full + ((input.drift ? F.driftGrip : Math.min(full, F.slideGrip)) - full) * s.loose;
     const before = side * side;
     side -= Math.sign(side) * Math.min(Math.abs(side) * (1 - Math.exp(-hold * dt)), F.cornering * (1 + F.downforce) * (s.onTrack ? 1.15 : 0.6) * dt);
-    if (s.onTrack && fwd > 2) fwd = Math.sqrt(fwd * fwd + (before - side * side) * (input.brake ? 0.2 : s.gas > 0.5 ? F.carry : 0.6));     // some of the sideways speed turns into forward speed, or every slide would kill it
+    if (hooked) { side *= Math.exp(-16 * dt); fwd = Math.sqrt(fwd * fwd + Math.max(0, before - side * side)) - 0.9 * dt; }      // the drain holds the car, and scrapes a little speed off
+    else if (s.onTrack && fwd > 2) fwd = Math.sqrt(fwd * fwd + (before - side * side) * (input.brake ? 0.2 : s.gas > 0.5 ? F.carry : 0.6));     // some of the sideways speed turns into forward speed, or every slide would kill it
   }
   // the car keeps its sideways momentum relative to its old heading, which is what makes it slide
   s.vx = fwd * sin + side * cos; s.vz = fwd * cos - side * sin;
