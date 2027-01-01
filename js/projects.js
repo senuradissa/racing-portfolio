@@ -37,7 +37,7 @@ export const ALL = [
     links: [["Write-up", SITE + "blog/follow-the-bill.html"], ["Code", GH + "senuradissa/follow-the-bill"]] },
   { id: "nightwatch", title: "Nightwatch", spot: [1257, 625], color: "#ff6ec7",
     tag: "FastAPI · Next.js · OpenStreetMap · CUMSA Hacks",
-    text: "Directions for walking home at night. Instead of only the shortest way, it finds the best-lit one.\n\nIt reached the top 5 at CUMSA Hacks. My part was finding the street lights: 91,488 of them across Ottawa, from OpenStreetMap. Every safe route is worked out from that list.",
+    text: "Directions for walking home at night. Instead of only the shortest way, it finds the best-lit one.\n\nWe built it at CUMSA Hacks and came 6th. My part was finding the street lights: 91,488 of them across Ottawa, from OpenStreetMap. Every safe route is worked out from that list.",
     links: [["Write-up", SITE + "blog/nightwatch.html"], ["Code", GH + "anakafeel/Nightwatch"]] },
   { id: "ecolo", title: "Ecolo-AV", spot: [1112, 875], color: "#4f7bff",
     tag: "ROS 2 · Rust · Raspberry Pi · ESP32",
