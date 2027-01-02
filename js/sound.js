@@ -84,7 +84,7 @@ export function makeSounds(ctx, choose = () => "new", titled) {
     /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, skim 0-1 = the F1 car's floor brushing the road, close = the bonnet camera */
     set(c) {
       const fresh = pulses && !c.silent && choose(c.car) === "new"; if (pulses) { const car = fresh ? c.car : null; if (fresh || told !== car) pulses.port.postMessage({ car, rpm: c.rpm, gas: c.gas, shifting: c.shifting }); told = car; }
-      speedChime(c.car === "ae86" && c.chime !== 0 ? c.kmh : 0, c.close, c.gas, c.chime ?? 0.45);
+      speedChime(c.car === "ae86" && c.chime !== 0 ? c.kmh : 0, c.close, c.gas, c.chime ?? 0.4);
       for (const [id, e] of Object.entries(engines)) {
         if (id !== c.car || fresh || c.silent) { to(e.level.gain, 0); continue; }
         for (const n of e.notes) to(n.frequency, c.rpm / 120, 0.02);                          // one engine cycle takes two turns
