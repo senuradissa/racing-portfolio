@@ -48,7 +48,7 @@ export function makeSounds(ctx, choose = () => "new") {
     engines[id] = { ...v, notes, muffler, level };
   }
   let pulses = null, told = null; const pulseLevel = gain(0.86, motor); ctx.audioWorklet?.addModule(new URL("./engine-worklet.js", import.meta.url)).then(() => { pulses = new AudioWorkletNode(ctx, "engine", { numberOfInputs: 0, outputChannelCount: [1] }); pulses.connect(pulseLevel); }).catch(() => {});
-  const to = (param, value, time = 0.04) => param.setTargetAtTime(value, ctx.currentTime, time);
+  const to = (param, value, time = 0.04) => { if (Number.isFinite(value)) param.setTargetAtTime(value, ctx.currentTime, time); };      // the browser throws an error at anything that isn't a number, so skip those
   const tone = (hz, length, loud, type = "square", end = hz, bus = out) => { const o = ctx.createOscillator(), g = gain(0, bus), t = ctx.currentTime; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(end, t + length); g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(g); o.start(t); o.stop(t + length); };
   const whistle = ctx.createOscillator(), air = gain(0, motor); whistle.type = "sine"; whistle.connect(air); whistle.start(); let boost = 0;
   const buzzer = ctx.createOscillator(), buzz = gain(0, motor); buzzer.type = "square"; buzzer.frequency.value = 2050; buzzer.connect(buzz); buzzer.start();
@@ -130,6 +130,7 @@ export function makeSounds(ctx, choose = () => "new") {
 /** The switch: browsers only allow sound after a key press or a tap, so nothing is built until then. */
 export function buildSound(changed) {
   let ctx = null, sounds = null, on = true; try { on = localStorage.getItem("sound") !== "off"; } catch {}
+  let moaned = false; const safely = job => { try { job(); } catch (e) { if (!moaned) console.warn("A sound was skipped", e); moaned = true; } };      // a sound that goes wrong must never stop the picture
   const wake = () => { if (!on) return; if (!ctx) { try { ctx = new AudioContext(); sounds = makeSounds(ctx); } catch { on = false; changed(on); return; } } if (ctx.state === "suspended") ctx.resume(); };
   for (const n of ["keydown", "pointerdown"]) addEventListener(n, wake);
   document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : on && ctx.resume(); });
@@ -137,8 +138,8 @@ export function buildSound(changed) {
   return {
     wake,
     toggle() { on = !on; try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} if (on) wake(); else ctx?.suspend(); changed(on); },
-    set(c, quiet) { if (!sounds || !on) return; sounds.volume(quiet ? 0 : 1); sounds.levels(settings.engine, settings.effects); if (!quiet) sounds.set({ ...c, chime: settings.chime }); },
-    play(name, ...more) { if (sounds && on) sounds[name](...more); },
+    set(c, quiet) { if (!sounds || !on) return; safely(() => { sounds.volume(quiet ? 0 : 1); sounds.levels(settings.engine, settings.effects); if (quiet) return; const clean = { ...c, chime: settings.chime }; for (const k in clean) if (typeof clean[k] === "number" && !Number.isFinite(clean[k])) clean[k] = 0; sounds.set(clean); }); },
+    play(name, ...more) { if (sounds && on) safely(() => sounds[name](...more)); },
     get state() { return ctx ? ctx.state : "none"; },
   };
 }

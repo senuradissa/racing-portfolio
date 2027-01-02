@@ -226,7 +226,7 @@ function changeGear(way) { if (replay || tour || paused() || locked) return; con
 let refused = -9;
 /** The little panel by the gauge in sequential mode: your gear, and when to shift. */
 function showGear() {
-  if (!BOX.manual) return; const d = BOX.drive, box = $("shifter"), k = engine.rpm / d.redline, go = s.gas > 0.3, kmh = Math.max(0, s.speed) * 7;
+  if (!BOX.manual) return; const d = BOX.drive; s.gear = Math.min(s.gear, d.gears.length - 1); const box = $("shifter"), k = engine.rpm / d.redline, go = s.gas > 0.3, kmh = Math.max(0, s.speed) * 7;
   const hint = clock - refused < 0.9 && clock >= refused ? "no" : s.neutral ? "" : go && s.gear < d.gears.length - 1 && kmh > d.up[s.gear] * 0.955 ? "up" : s.gear > 0 && go && d.pull(s.gear - 1, kmh) > d.pull(s.gear, kmh) * 1.15 && kmh < d.up[s.gear - 1] * 0.8 ? "down" : "";
   const gear = s.speed < -0.5 ? "R" : s.neutral ? "N" : String(s.gear + 1); if (box.dataset.now === gear + hint) return; box.dataset.now = gear + hint; box.className = hint; box.querySelector("b").textContent = gear; box.querySelector("span").textContent = { up: "▲ Shift up", down: "▼ Shift down", no: "Too fast", "": "Gear" }[hint];
 }
@@ -408,9 +408,11 @@ async function meet() {
     toTop(side) { raceStart(); const p = pts[START]; s.x = p.x + p.tz * side; s.z = p.z - p.tx * side; s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z); cams.snap(); },
     /** Build the prize while they're still talking, so nothing has to wait for it later. */
     async prepare() { const was = BOX.drive, feel = { ...FEEL }, m = chooseCar("ecolo"); for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, feel); BOX.drive = was; await picture.ready(m.car); },
-    win() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.last = null; placeOnTrack(s, START); noLap(); fitGear(s); cams.snap(); say("You won the Ecolo-AV!", 3600); sound.play("chime", true); setTimeout(() => tell("Press V any time to change car"), 6500); },
+    win() { later.push(takePrize); },
   }); return true; } catch (e) { console.warn("the mystery driver didn't turn up", e); return false; }
 }
+/** Hands over the car. It waits for the start of the next picture, because swapping cars halfway through one mixes up the old car and the new one. */
+function takePrize() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.last = null; placeOnTrack(s, START); noLap(); fitGear(s); cams.snap(); say("You won the Ecolo-AV!", 3600); sound.play("chime", true); setTimeout(() => tell("Press V any time to change car"), 6500); }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null; const tvWork = placeTvCameras(world.trees);
@@ -468,7 +470,7 @@ function draw(dt) {
 
   const gasNow = locked ? drive.gas : s.gas, slip = s.air ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2) / 7), revving = locked ? drive.gas * 3.2 : s.loose * s.gas;
   gearbox(engine, s, gasNow, revving, !!replay, dt); showGear(); if (locked || tour || paused() || s.speed < 5) flames.quiet(); else flames.overrun(dt, s.gas, engine.rpm / BOX.drive.redline, !calm.matches, (bang, strong) => sound.play("pop", bang, strong)); if (replay && dt > 0) { if (engine.gear > wasGear && s.gas > 0.45) fire(); wasGear = engine.gear; }
-  const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
+  if (!Number.isFinite(engine.boost)) engine.boost = 0; const puff = gasNow * Math.min(1, engine.rpm / 5500); engine.boost += ((engine.wait > 0 ? 0.15 : puff) - engine.boost) * Math.min(1, dt * (puff > engine.boost ? 2.6 : 9));      // a turbo takes a moment to wake up
   if (dt > 0) { const ax = (s.vx - engine.vx) / dt, az = (s.vz - engine.vz) / dt, sin = Math.sin(s.h), cos = Math.cos(s.h), cap = v => THREE.MathUtils.clamp(v, -30, 30); engine.vx = s.vx; engine.vz = s.vz; const kmh = Math.round(Math.abs(s.speed) * 7);
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: Math.max(carId === "f1" ? bounce.touch : 0, s.hook ? 0.55 : 0), wall: s.wall, shifting: engine.wait > 0 }, paused());
@@ -507,7 +509,9 @@ function trouble(e) {
   let last = 0; try { last = +sessionStorage.getItem("restarted") || 0; sessionStorage.setItem("restarted", Date.now()); } catch { return; } if (Date.now() - last > 60000) location.reload();
 }
 function frame(now) { requestAnimationFrame(frame); try { onePicture(now); broken = 0; } catch (e) { trouble(e); } }
+const later = [];                                                    // things to do before the next picture, when nothing is half finished
 function onePicture(now) {
+  while (later.length) later.shift()();
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
   if (replay && !paused()) playReplay(dt);
   if (!paused() && !replay) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open

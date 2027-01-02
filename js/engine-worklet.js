@@ -96,7 +96,7 @@ class Engine {
 registerProcessor("engine", class extends AudioWorkletProcessor {
   constructor(o) {
     super(); this.on = new Map(); this.now = null; this.to = { rpm: 1000, gas: 0, shifting: false }; const first = o?.processorOptions; if (first?.car) { this.now = first.car; this.script = first.script; }
-    this.port.onmessage = ({ data }) => { if ("car" in data) this.now = ENGINES[data.car] ? data.car : null; Object.assign(this.to, data); };
+    this.port.onmessage = ({ data }) => { if ("car" in data) this.now = ENGINES[data.car] ? data.car : null; for (const k in data) if (typeof data[k] !== "number" || Number.isFinite(data[k])) this.to[k] = data[k]; };
   }
   process(_, [[out]]) {
     if (this.script) { const t = currentTime, a = this.script; let i = 0; while (i < a.length - 2 && a[i + 1][0] <= t) i++; const [t0, r0, g0, s0] = a[i], [t1, r1, g1] = a[Math.min(a.length - 1, i + 1)], k = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 0; this.to = { rpm: r0 + (r1 - r0) * k, gas: g0 + (g1 - g0) * k, shifting: !!s0 }; }      // a fixed script of revs, used for testing

@@ -239,7 +239,8 @@ function buildF1() {
 
 /** How fast the engine is spinning, for the sound and the gauges. g remembers it between frames. */
 export function gearbox(g, s, gas, spin, replaying, dt) {
-  const d = BOX.drive, kmh = Math.abs(s.speed) * KMH; if (replaying) g.gear = autoGear(d, Math.min(g.gear, d.gears.length - 1), kmh); else g.gear = s.gear; g.wait = s.shift;
+  const d = BOX.drive, kmh = Math.abs(s.speed) * KMH; if (replaying) g.gear = autoGear(d, Math.min(g.gear, d.gears.length - 1), kmh); else g.gear = Math.min(s.gear, d.gears.length - 1); g.wait = s.shift;      // never a gear this car doesn't have, even if the car was swapped a moment ago
+  if (!Number.isFinite(g.rpm)) g.rpm = d.idle;                            // one bad number would otherwise stay in here for good
   if (s.neutral && !replaying) { g.cut = gas > 0.3 && g.rpm > d.redline * 0.955 ? 0.07 : Math.max(0, (g.cut ?? 0) - dt); const free = g.cut > 0 ? d.redline * 0.72 : d.idle + (d.redline * 1.01 - d.idle) * Math.min(1, gas); g.rpm += (free - g.rpm) * (1 - Math.exp(-dt * (free > g.rpm ? 6.5 : 3))); return g; }      // revving freely: up fast, down slower, and it bounces off the limiter
   let want = Math.max(d.idle, d.rpm(s.speed < -0.5 ? 0 : g.gear, kmh)); if (g.gear === 0) want = Math.max(want, d.idle + (d.redline * 0.45 - d.idle) * Math.min(1, gas) * (kmh < 30 ? 1 : 0)); want = Math.min(want + (d.redline - d.idle) * 0.18 * spin, d.redline * 1.02);
   if (BOX.manual && !replaying && gas > 0.3 && want >= d.redline * 0.985) { g.cut = ((g.cut ?? 0) + dt) % 0.09; want = d.redline * (g.cut < 0.045 ? 1 : 0.955); }          // bouncing off the limiter
@@ -283,7 +284,7 @@ function gutter(s, input, fwd, F, dt) {
 
 /** One small physics step. input: {gas, brake, left, right, drift} as 0..1 */
 export function step(s, input, dt) {
-  const F = FEEL, sin = Math.sin(s.h), cos = Math.cos(s.h);
+  const F = FEEL, sin = Math.sin(s.h), cos = Math.cos(s.h); s.gear = Math.min(s.gear, BOX.drive.gears.length - 1);      // the last car may have had more gears than this one
   let fwd = s.vx * sin + s.vz * cos, side = s.vx * cos - s.vz * sin;
   s.near = nearest(s.x, s.z); s.onTrack = s.near.dist < HALF + 1.3;
   s.inPit = !s.onTrack && pitGap(s.x, s.z) < 0; if (s.inPit) s.onTrack = true;          // the pit lane is tarmac too, but with a speed limit
