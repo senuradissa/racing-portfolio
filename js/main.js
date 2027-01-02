@@ -349,13 +349,18 @@ function shown() {
   if (!(Math.hypot(s.x - stepped.x, s.y - stepped.y, s.z - stepped.z) < 2.5 && Math.abs(turn) < 0.5)) { remember(); cams.snap(); return seen; }
   const k = Math.min(1, left / DT); for (const f of BLEND) seen[f] = stepped[f] + (s[f] - stepped[f]) * k; seen.h = s.h - turn * (1 - k); return seen;
 }
+// What you think when the car starts to go off, halfway down Akina. The second and third are the name shown and how long it stays up (ms)
+const FADING = {
+  fc: ["My front tire grip! Are they overheating, right at the end? Still, even if my tires are losing a little of their grip, my technique is as good as ever! The winner... will be me!", "You", 10000],
+  other: ["I think my brakes are starting to fade. Gotta finish this quick!"],
+};
 function tick() {
   if (moved()) cams.snap(); remember(); clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
   if (guide.on) { if (drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.2 || drive.right > 0.2 || drive.drift) endGuide("You're driving"); else Object.assign(drive, guide.steer(s, DT)); }
   if (duel?.holding) for (const k in drive) drive[k] = k === "brake" && s.speed > 1 ? 1 : 0;      // they're talking to you, so the car stops by itself
   if (eggs.held) for (const k in drive) drive[k] = 0;                     // you're in the air, so the pedals do nothing
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else { s.bite = brakes.bite; step(s, drive, DT); }
-  if (brakes.step(DT, s.brake, FEEL.brake, s.speed, s.air, AKINA ? progress(s.near.i) : 0)) think("I think my brakes are starting to fade. Gotta finish this quick!");
+  if (brakes.step(DT, s.brake, FEEL.brake, s.speed, s.air, AKINA ? progress(s.near.i) : 0)) think(...(FADING[carId] ?? FADING.other));
   if (s.scrape > 0 && !grounded && !s.air && Math.abs(s.speed) > 5 && clock - hitAt > 0.3) { const hard = THREE.MathUtils.clamp((s.squashV - 0.05) / 0.3, 0.2, 1); hitAt = clock; hitHard = hard; sound.play("bottom", carId, hard); pad.rumble(0.35 + 0.65 * hard, 0.3 + 0.4 * hard, 120); } grounded = s.scrape > 0;      // the floor has just met the road
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
