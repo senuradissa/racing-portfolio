@@ -55,6 +55,11 @@ const FACES = {
     still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 147, 142, 46, 27, 5, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
     move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 156, 22, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); },
   },
+  // a tablet stuck to the dashboard: speed, how hard the motor is working, and a battery that never goes down
+  ecolo: {
+    still(g) { round(g, 8, 24, 234, 162, 16, "#0c1118"); round(g, 16, 32, 218, 146, 10, "#05080d"); write(g, "km/h", 125, 128, 11, "#7fb2ff", 600); write(g, "ECOLO-AV", 62, 46, 10, "#8d93a3", 700); round(g, 196, 40, 26, 12, 3, "#3dff7c"); round(g, 222, 43, 3, 6, 1, "#3dff7c"); write(g, "POWER", 47, 166, 9, "#8d93a3", 600); write(g, "SELF-DRIVING: NOPE", 168, 166, 9, "#ffd166", 700); },
+    move(g, d) { write(g, d.kmh, 125, 96, 62, "#f4f8ff", 800); write(g, d.gear === "R" || d.gear === "N" ? d.gear : "D", 212, 74, 26, "#3dff7c", 800); round(g, 26, 142, 198, 9, 4, "#1a2230"); const k = Math.min(1, d.rpm / 18000); if (k > 0.03) round(g, 26, 142, 198 * k, 9, 4, k > 0.85 ? "#ff5a3c" : "#4f9bff"); },
+  },
   // like the screen on a steering wheel: shift lights along the top and the gear as big as it can be
   f1: {
     still(g) { g.fillStyle = "#17191f"; g.beginPath(); g.roundRect(6, 22, 238, 166, 30); g.fill(); g.strokeStyle = "#383c47"; g.lineWidth = 2; g.stroke(); round(g, 26, 56, 198, 112, 8, "#04050a"); for (const [x, y, c] of [[16, 84, "#e1263c"], [16, 112, "#ffd166"], [16, 140, "#3ec4bc"], [234, 84, "#3dff7c"], [234, 112, "#7fb2ff"], [234, 140, "#ff8a3d"]]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); } write(g, "km/h", 54, 128, 10, "#8d93a3", 600); write(g, "rpm", 196, 128, 10, "#8d93a3", 600); round(g, 36, 150, 178, 8, 4, "#20232d"); },

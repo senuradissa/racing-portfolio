@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
 import { bright } from "./look.js";
+import { ecoloCar } from "./landmarks.js";
 import { MODELS, modelCar } from "./models.js";
 
 // ---------- tools ----------
@@ -270,6 +271,14 @@ export function buildGt86() {
   const numerals = new THREE.CanvasTexture(sheet); numerals.colorSpace = THREE.SRGBColorSpace; numerals.anisotropy = 8; const vinyl = new THREE.MeshStandardMaterial({ map: numerals, transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -3 });
   both(q => { const shape = new THREE.BufferGeometry(), pos = [], uv = [], index = []; for (let r = 0; r < 5; r++) for (let n = 0; n < 5; n++) { pos.push(q * (DOOR[r][n] + 0.0035), 0.34 + r * 0.08, 0.56 - n * 0.08); uv.push(q > 0 ? n / 4 : 1 - n / 4, r / 4); } for (let r = 0; r < 4; r++) for (let n = 0; n < 4; n++) { const a = r * 5 + n; q > 0 ? index.push(a, a + 1, a + 5, a + 5, a + 1, a + 6) : index.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } shape.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index); shape.computeVertexNormals(); body.add(new THREE.Mesh(shape, vinyl)); });
   const W = [0.25, 0.246]; return done(c, wheels(c.car, [[1.24, 0.765], [-1.24, 0.785]].flatMap(([z, x]) => [-x, x].map(s => [s, z, 0.322, ...W])), k, starRim(gun, k)), 1.25);
+}
+
+// ---------- the prize ----------
+/** The Ecolo-AV from the capstone project, the same one that stands at Spa, but with wheels that turn. Still tiny: about three quarters the length of the other cars. */
+export function buildEcolo() {
+  const c = start(), inner = new THREE.Group(), MID = 0.78, R = 0.2275; inner.rotation.y = -Math.PI / 2; inner.position.z = -MID; c.body.add(inner); const { lidar, wheel } = ecoloCar(inner, { loose: true, glow: c.k.glow });      // it was drawn facing sideways
+  const wheels = [[0, 0.425], [1.561, 0.4]].flatMap(([x, z]) => [1, -1].map(s => { const pivot = new THREE.Group(), roll = new THREE.Group(), side = new THREE.Group(), shop = workshop(); pivot.position.set(-s * z, R, x - MID); side.rotation.y = -Math.PI / 2; pivot.add(roll); roll.add(side); wheel(shop, 0, 0, 0, s); shop.finish(side); c.car.add(pivot); return { pivot, roll, front: x > 1 }; }));
+  return Object.assign(done(c, wheels, 1.72), { lidar });
 }
 
 // ---------- the tofu truck ----------

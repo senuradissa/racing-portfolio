@@ -20,6 +20,7 @@ export const SPEC = {
   gt86: { torque: [[1000, 130], [2000, 190], [3000, 262], [4000, 294], [4820, 303], [5600, 298], [6320, 288], [7000, 255], [7400, 220]], ratios: [3.626, 2.188, 1.541, 1.213, 1, 0.767], final: 4.1, weight: 1315, tyre: 0.318, drag: 0.66, hook: 0.64, redline: 7400, idle: 800, shift: 0.3 },
   kei: { torque: [[1000, 45], [2500, 59], [3500, 63], [5000, 62], [5800, 60], [7000, 44]], ratios: [4.2, 2.5, 1.55, 1], final: 5.571, weight: 810, tyre: 0.268, drag: 1.1, hook: 0.5, redline: 7000, idle: 950, shift: 0.85 },
   f1: { torque: [[4000, 380], [7000, 470], [9000, 520], [11000, 530], [13000, 500], [15000, 455]], ratios: [3.9, 2.72, 2.1, 1.72, 1.47, 1.29, 1.15, 1.0], final: 5.95, weight: 800, tyre: 0.36, drag: 1.12, hook: 1.1, grows: 0.16, spin: 0.0002, bog: 0.12, redline: 15000, idle: 4000, shift: 0.107 },
+  ecolo: { torque: [[0, 640], [8200, 640], [10000, 525], [13000, 404], [18000, 292]], ratios: [1], final: 4.6, weight: 420, tyre: 0.3, drag: 0.5, hook: 2.1, grows: 0.05, spin: 0.0004, bog: 1, redline: 18000, idle: 0, shift: 0.1 },      // one electric motor and one gear. All made up: the real one does about 30 km/h
 };
 const along = (points, x) => { if (x <= points[0][0]) return points[0][1]; for (let i = 1; i < points.length; i++) if (x <= points[i][0]) { const [a, p] = points[i - 1], [b, q] = points[i]; return p + (q - p) * (x - a) / (b - a); } return points.at(-1)[1]; };
 

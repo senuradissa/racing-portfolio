@@ -46,6 +46,13 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #message.show{ opacity: 1; }
 #egg{ position: fixed; left: 50%; top: 11%; transform: translate(-50%, -10px); background: var(--glass); border-radius: 999px; padding: 10px 20px; font-size: 17px; font-weight: 700; color: var(--yellow); text-align: center; white-space: nowrap; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
 #egg.show{ opacity: 1; transform: translate(-50%, 0); }
+#story{ position: fixed; left: 50%; bottom: 30px; z-index: 3; width: min(760px, calc(100vw - 32px)); transform: translate(-50%, 12px); background: rgba(10,11,16,.94); border: 2px solid #3a3e49; border-left: 6px solid var(--red); border-radius: 6px; padding: 18px 24px 16px; min-height: 104px; opacity: 0; transition: opacity .25s, transform .25s; cursor: pointer; }
+#story.show{ opacity: 1; transform: translate(-50%, 0); }
+#story b{ display: block; color: var(--yellow); font-size: 15px; letter-spacing: .06em; margin-bottom: 6px; }
+#story span{ display: block; font-size: clamp(18px, 2.2vw, 22px); line-height: 1.45; min-height: 1.45em; }
+#story small{ display: block; margin-top: 8px; color: var(--dim); font-size: 13px; }
+#story.quiet small{ display: none; }
+#story p{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #fade{ position: fixed; inset: 0; background: #04110d; opacity: 0; pointer-events: none; }
 #replay{ position: fixed; left: 28px; bottom: 26px; text-shadow: 0 2px 12px rgba(3,6,18,.9); pointer-events: none; }
 #replay b{ display: inline-block; background: var(--red); padding: 4px 12px; border-radius: 4px; margin-right: 12px; }
@@ -160,3 +167,5 @@ body:has(#message.show) #hint{ opacity: 0; }                                   /
   .sequential #speed{ bottom: 140px; } .sequential #gauge{ width: 160px; } #speed #shifter{ left: calc(50% + 88px); right: auto; bottom: 100%; margin: 0; min-width: 78px; }
 }
 #intro-map{ background: rgba(20,22,28,.82); margin-left: 8px; } #menu-map{ background: #2c3140; }
+
+@media (max-width: 700px){ #egg{ top: 38%; } #story{ padding: 14px 18px 12px; } }

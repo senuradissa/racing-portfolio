@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
-import { BOX, CARS, FEEL, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
+import { BOX, CARS, FEEL, TO_BEAT, garage, unlock, unlocked, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
 import { kerbAt, nearest, progress, pts, wrap, HALF, LOOP, N, START as LINE } from "./track.js";
 import { AKINA, MAP, openMap } from "./maps.js";
 import { groundHeight, slopes } from "./height.js";
@@ -42,7 +42,7 @@ beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.posit
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
 const ghost = buildGhost(scene), gauge = buildGauge($("gauge")); let carId = query.get("car") || "ae86", model; const parked = {};
-try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!CARS[carId]) carId = "ae86";
+try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!garage().includes(carId)) carId = "ae86";
 // pop-up headlights: 1 = up, 0 = shut. They take half a second to move
 const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
@@ -50,7 +50,7 @@ const flames = buildBackfire(); let wasShifting = false, wasGear = 0, flash = 0;
 const bounce = buildBounce();                                  // the F1 car's porpoising
 function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
   // the cars you're not driving wait in the garages
-  Object.keys(CARS).filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = Object.keys(CARS).length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
+  garage().filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = garage().length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
     const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
     c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
   try { localStorage.setItem("car", id); } catch {} }
@@ -120,6 +120,7 @@ function updateLap() {
     if (done) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best); if (lap.best != null && time < lap.best) eggs.best(); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? LOOP ? "First lap: " : "First run: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
+    if (done && AKINA) challenge(lap.last);
     if (!begun) { Object.assign(lap, { running: false, next: 0 }); return; }      // the bottom of the mountain
     ghost.start(); Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = LOOP ? (lap.next + 1) % CHECKS : lap.next + 1; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
@@ -144,7 +145,7 @@ $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("pane
 /** Put the car in front of a project. The lap doesn't count, because you skipped part of it. */
 function jumpTo(p) {
   if (!PLACES.includes(p)) return openMap("spa", p.id);                 // the projects are at Spa
-  endGuide();
+  endGuide(); duel?.cancel();
   Object.assign(s, newState(), { x: p.zx + Math.sin(p.a) * 5, z: p.zz + Math.cos(p.a) * 5, h: p.a + Math.PI }); s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z);
   Object.assign(lap, { running: false, next: 0, marks: [], seg: segAt(s.near.i) }); sectorColours = ["", "", ""];
   Object.assign(drift, newDrift()); locked = false; race = null; $("lights").hidden = true; setLights(0); cams.snap();
@@ -184,16 +185,16 @@ addEventListener("keydown", e => {
   if (e.code === "KeyX") useGearbox(!BOX.manual, true);
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyO") { openSettings(); e.preventDefault(); }
-  if (e.code === "KeyR") raceStart();
+  if (e.code === "KeyR") { duel?.cancel(); raceStart(); }
   if (e.code === "KeyP") openMap(AKINA ? "spa" : "akina");
-  if (e.code === "KeyV") { const ids = Object.keys(CARS); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
+  if (e.code === "KeyV") { duel?.cancel(); const ids = garage(); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
   if (e.code === "KeyL") { if (model.popups) popups.up = !popups.up; say(!model.popups ? "This car has no pop-ups" : popups.up ? "Pop-ups up" : "Pop-ups down"); }
   if (e.code === "KeyT") startReplay();
   if (e.code === "KeyG") { autoQuality = false; picture.change((picture.wanted + 2) % 3); say("Graphics: " + QUALITY[picture.wanted]); try { localStorage.setItem("graphics", picture.wanted); } catch {} }
-  if (e.code === "KeyF" && !locked) { placeOnTrack(s, s.near.i); }
+  if (e.code === "KeyF" && !locked && !duel?.holding) { placeOnTrack(s, s.near.i); }
 });
 // the row of buttons in the menu presses the same keys, so phones can use them too
 for (const b of document.querySelectorAll("#extras [data-press]")) b.onclick = () => { $("menu").close(); dispatchEvent(new KeyboardEvent("keydown", { code: b.dataset.press })); };
@@ -329,6 +330,7 @@ function shown() {
 function tick() {
   if (moved()) cams.snap(); remember(); clock += DT; if (query.has("demo")) autopilot(); for (const k in drive) drive[k] = Math.max(input[k], pad.drive[k]);
   if (guide.on) { if (drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.2 || drive.right > 0.2 || drive.drift) endGuide("You're driving"); else Object.assign(drive, guide.steer(s, DT)); }
+  if (duel?.holding) for (const k in drive) drive[k] = k === "brake" && s.speed > 1 ? 1 : 0;      // they're talking to you, so the car stops by itself
   if (eggs.held) for (const k in drive) drive[k] = 0;                     // you're in the air, so the pedals do nothing
   if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
   if (s.scrape > 0 && !grounded && !s.air && Math.abs(s.speed) > 5 && clock - hitAt > 0.3) { const hard = THREE.MathUtils.clamp((s.squashV - 0.05) / 0.3, 0.2, 1); hitAt = clock; hitHard = hard; sound.play("bottom", carId, hard); pad.rumble(0.35 + 0.65 * hard, 0.3 + 0.4 * hard, 120); } grounded = s.scrape > 0;      // the floor has just met the road
@@ -376,13 +378,30 @@ const eggs = buildEggs({
   shadowCar: () => parked[carId === "ae86" ? "gtr" : "ae86"].clone(),
 }, tell);
 
+// ---------- the mystery driver of Mt. Akina ----------
+let duel = null;
+/** After every run down the mountain: was it quick enough to get their attention? */
+async function challenge(time) {
+  if (duel?.finished() || duel?.on || unlocked() || guide.on) return; const beat = TO_BEAT[carId]; if (!beat) return;
+  if (time >= beat) { setTimeout(() => tell(`Somebody has done it in ${fmt(beat)}`), 2800); return; }
+  await new Promise(r => setTimeout(r, 1500)); if (await meet()) duel.begin(time, beat);
+}
+async function meet() {
+  try { duel ??= (await import("./duel.js")).buildDuel({
+    scene, camera, world, calm, fmt, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade: k => { $("fade").style.opacity = k; }, locked: () => locked,
+    /** Both cars on the line, side by side, and the lights come on. */
+    toTop(side) { raceStart(); const p = pts[START]; s.x = p.x + p.tz * side; s.z = p.z - p.tx * side; s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z); cams.snap(); },
+    win() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.last = null; placeOnTrack(s, START); noLap(); fitGear(s); cams.snap(); say("You won the Ecolo-AV!", 3600); sound.play("chime", true); setTimeout(() => tell("Press V any time to change car"), 6500); },
+  }); return true; } catch (e) { console.warn("the mystery driver didn't turn up", e); return false; }
+}
+
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null; const tvWork = placeTvCameras(world.trees);
 /** Work out the replay's cameras in spare moments, so the first replay starts without a pause. enough = when to stop for now. */
 function planTv(enough) { while (!tvShots && !enough()) { const step = tvWork.next(); if (step.done) tvShots = step.value; } }
 const spare = window.requestIdleCallback ?? (f => setTimeout(() => f({ timeRemaining: () => 4 }), 60)), planLater = () => spare(time => { planTv(() => time.timeRemaining() < 3); if (!tvShots) planLater(); });
 function startReplay() {
-  if (replay || tour || paused()) return; if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
+  if (replay || tour || paused() || duel?.on) return; if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
   letGo(); planTv(() => false); flames.quiet(); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
 }
 function endReplay() { if (!replay) return; Object.assign(s, replay.saved); replay = null; flames.quiet(); drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
@@ -407,6 +426,7 @@ function draw(dt) {
   const hop = carId === "f1" ? bounce.at(Math.min(1, (replay ? hopLeft : left) / DT)) : 0;
   dive = THREE.MathUtils.lerp(dive, -push * 0.0022, ease(0.12)); pose(carId, model, s.squash, CARS[carId].feel.clearance, dive, lean, hop);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
+  if (model.lidar) model.lidar.rotation.y = -clock * 9;
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
   tail.material.color.copy(drive.brake ? RED : DIM); if (flash > 0) { rear.intensity = drive.brake ? 26 : 5; rear.color.copy(TAIL); } rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); flash = flames.update(dt); if (flash > 0) { rear.color.copy(FIRE); rear.intensity = Math.max(rear.intensity, (calm.matches ? 0 : 24) * flash); } under.visible = !s.air && !eggs.lift;
   if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
@@ -421,7 +441,7 @@ function draw(dt) {
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1]?.[0] ?? 130) - far) / 25, 0, 1);
-  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, allowed: !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight);
+  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, allowed: !duel?.on && !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight); duel?.update(paused() ? 0 : dt, s);
   beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const q of world.still) q.visible = Math.hypot(q.position.x - camera.position.x, q.position.z - camera.position.z) < LOOK.fogFar + 12;
@@ -436,7 +456,7 @@ function draw(dt) {
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: Math.max(carId === "f1" ? bounce.touch : 0, s.hook ? 0.55 : 0), wall: s.wall, shifting: engine.wait > 0 }, paused());
 
-  smoke.update(dt); ghost.show(lap.running && !replay ? Math.max(0, clock - DT + left - lap.start) : null, s);
+  smoke.update(dt); ghost.show(lap.running && !replay && !duel?.on ? Math.max(0, clock - DT + left - lap.start) : null, s);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
@@ -479,7 +499,7 @@ if (query.has("view") || query.has("top")) cams.view = query.has("top") ? 3 : Ma
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("guide")) startGuide();
-if (query.has("egg")) { const id = query.get("egg"), p = PLACES.find(q => q.id === id); if (p) jumpTo(p); eggs.ask(id); }      // try one out: ?egg=ufo
+if (query.get("egg") === "duel") { if (AKINA) meet().then(ok => ok && duel.begin(TO_BEAT[carId] - 0.5, TO_BEAT[carId])); else openMap("akina", "", "egg=duel"); } else if (query.has("egg")) { const id = query.get("egg"), p = PLACES.find(q => q.id === id); if (p) jumpTo(p); eggs.ask(id); }      // try one out: ?egg=ufo
 if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
 { let seen = false; try { seen = sessionStorage.getItem("toured-" + MAP) === "1"; sessionStorage.setItem("toured-" + MAP, "1"); } catch {} if (query.has("tour") || ((!query.size || query.toString() === "map=akina") && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }

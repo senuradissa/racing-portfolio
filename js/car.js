@@ -9,7 +9,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildEcolo } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -87,7 +87,19 @@ export const CARS = {
     grip: 7.5, driftGrip: 1.7, grassGrip: 4.2, grassSpeed: 23,
     gravity: 24, hills: 0.7,
   } },
+  // You can't pick this one until you've won it (see duel.js). Electric, weighs nothing, grips like glue, and far too fast
+  ecolo: { name: "Ecolo-AV", build: buildEcolo, prize: true, sparks: { back: 0.8, long: 0.6, wide: 0.5 }, roll: 0.8, feel: {
+    topSpeed: 58, brake: 46, reverse: 14, coast: 4, pedal: 8, turn: 3.5, calm: 36,
+    cornering: 32, downforce: 1.1, brakeShare: 0.55, gasShare: 0.25, power: 0.5, kick: 0.3, slideGrip: 3.4, maxAngle: 0.6, carry: 0.92, awd: 0.3,
+    weight: 0.14, clearance: 0.06, spring: 110, damper: 12,
+    grip: 9, driftGrip: 1.9, grassGrip: 6, grassSpeed: 40, gravity: 24, hills: 0.5,
+  } },
 };
+/** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
+export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, kei: 190, f1: 120 };
+const WON = "won-ecolo"; export const unlocked = () => { try { return localStorage.getItem(WON) === "1"; } catch { return false; } }, unlock = () => { try { localStorage.setItem(WON, "1"); } catch {} };
+/** The cars you can choose. */
+export const garage = () => Object.keys(CARS).filter(id => !CARS[id].prize || unlocked());
 for (const c of Object.values(CARS)) {
   const f = c.feel; f.awd ??= 0;                                         // how much the front wheels help: 0 = rear-wheel drive
   f.fade ??= 0.45;                                                       // how much of its shove the back loses at speed. Lower = the gas can still break the tail loose in a fast corner
