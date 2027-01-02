@@ -3,7 +3,7 @@ import { pts, LOOP, START, FINISH } from "./track.js";
 import { AKINA } from "./maps.js";
 
 const ALL = ["ufo", "snowplow", "nightwatch", "ecolo", "bill", "hub", "star", "fireworks", "rival"];
-const WAIT = 20, UFO = 45, KEY = "easter-eggs";                        // seconds parked at a project, seconds parked anywhere
+const WAIT = 10, UFO = 30, KEY = "easter-eggs";                        // seconds parked at a project, seconds parked anywhere
 const between = (a, b) => a + Math.random() * (b - a);
 
 /**
