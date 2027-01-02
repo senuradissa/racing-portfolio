@@ -2,6 +2,7 @@
 // The engines are built from single firing pulses in engine-worklet.js. The simpler voices below are the older ones: an engine as one note with a mix
 // of harmonics. They're only used in a browser that can't run the new ones.
 import { settings } from "./settings.js";
+import { buildBand } from "./eurobeat.js";
 
 const VOICES = {
   // harmonics = loudness of each multiple of the engine's cycle. A 4-cylinder fires 4 times a cycle, a V6 fires 6 times
@@ -30,7 +31,7 @@ const VOICES = {
 const VOLUME = 0.55;
 
 /** Builds every sound on an audio context. set() is called once a frame with what the car is doing. */
-export function makeSounds(ctx, choose = () => "new") {
+export function makeSounds(ctx, choose = () => "new", titled) {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
   const limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -14; limiter.ratio.value = 8; limiter.connect(ctx.destination);      // stops loud moments from crackling
   const all = gain(VOLUME, limiter), motor = gain(1, all), out = gain(1, all);           // motor = engines and turbos, out = every other sound. Each has its own volume slider
@@ -77,7 +78,7 @@ export function makeSounds(ctx, choose = () => "new") {
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
-  const hums = {};
+  const hums = {}, stage = gain(0, all); let band = null;
   return {
     skims: true,
     /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, skim 0-1 = the F1 car's floor brushing the road, close = the bonnet camera */
@@ -128,23 +129,27 @@ export function makeSounds(ctx, choose = () => "new") {
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },
     /** The two sliders, 0 to 1. Squared, because that's closer to how loudness feels. */
-    levels(engine, effects) { to(motor.gain, engine ** 2, 0.03); to(out.gain, effects ** 2, 0.03); },
+    levels(engine, effects, music = 0) { const loud = !band || !music ? 1 : band.loud ? 0.6 : 0.88; to(motor.gain, engine ** 2 * loud, 0.03 / loud ** 4); to(out.gain, effects ** 2, 0.03); to(stage.gain, music ** 2 * 0.95, 0.05); if (music > 0) band?.tick(); },      // the engine makes room for the big part of the song
+    /** The playlist on Akina. what: start, go, muffle, cut or drop (see eurobeat.js). */
+    music(what, value) { band ??= buildBand(ctx, stage, hiss, titled); band[what](value); }, get song() { return band?.playing ?? ""; },
   };
 }
 
 /** The switch: browsers only allow sound after a key press or a tap, so nothing is built until then. */
-export function buildSound(changed) {
+export function buildSound(changed, titled) {
   let ctx = null, sounds = null, on = true; try { on = localStorage.getItem("sound") !== "off"; } catch {}
   let moaned = false; const safely = job => { try { job(); } catch (e) { if (!moaned) console.warn("A sound was skipped", e); moaned = true; } };      // a sound that goes wrong must never stop the picture
-  const wake = () => { if (!on) return; if (!ctx) { try { ctx = new AudioContext(); sounds = makeSounds(ctx); } catch { on = false; changed(on); return; } } if (ctx.state === "suspended") ctx.resume(); };
+  const wake = () => { if (!on) return; if (!ctx) { try { ctx = new AudioContext(); sounds = makeSounds(ctx, undefined, titled); } catch { on = false; changed(on); return; } } if (ctx.state === "suspended") ctx.resume(); };
   for (const n of ["keydown", "pointerdown"]) addEventListener(n, wake);
   document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : on && ctx.resume(); });
   changed(on);
   return {
     wake,
     toggle() { on = !on; try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} if (on) wake(); else ctx?.suspend(); changed(on); },
-    set(c, quiet) { if (!sounds || !on) return; safely(() => { sounds.volume(quiet ? 0 : 1); sounds.levels(settings.engine, settings.effects); if (quiet) return; const clean = { ...c, chime: settings.chime }; for (const k in clean) if (typeof clean[k] === "number" && !Number.isFinite(clean[k])) clean[k] = 0; sounds.set(clean); }); },
+    set(c, quiet) { if (!sounds || !on) return; safely(() => { sounds.volume(quiet ? 0 : 1); if (!quiet) sounds.levels(settings.engine, settings.effects, settings.music); if (quiet) return; const clean = { ...c, chime: settings.chime }; for (const k in clean) if (typeof clean[k] === "number" && !Number.isFinite(clean[k])) clean[k] = 0; sounds.set(clean); }); },
     play(name, ...more) { if (sounds && on) safely(() => sounds[name](...more)); },
+    /** The song that's on, or "". */
+    get song() { return sounds?.song ?? ""; },
     get state() { return ctx ? ctx.state : "none"; },
   };
 }

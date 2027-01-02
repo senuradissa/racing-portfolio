@@ -30,12 +30,12 @@ export function buildKansei(kit) {
   }
   // the big words, and the lines rushing in behind them
   const box = document.createElement("div"); box.id = "kansei"; box.hidden = true; box.innerHTML = '<i></i><u lang="ja" aria-hidden="true">慣性ドリフト</u><p role="status"><b></b><em></em></p>'; document.body.append(box); let wordsTimer;
-  function words(ms) { clearTimeout(wordsTimer); box.hidden = false; box.querySelector("b").textContent = "NANI?!"; box.querySelector("em").textContent = "KANSEI DORIFTO?!"; void box.offsetWidth; box.classList.add("show"); kit.sound("slam"); wordsTimer = setTimeout(quiet, ms); }
+  function words(ms) { clearTimeout(wordsTimer); box.hidden = false; box.querySelector("b").textContent = "NANI?!"; box.querySelector("em").textContent = "KANSEI DORIFTO?!"; void box.offsetWidth; box.classList.add("show"); kit.sound("slam"); kit.sound("music", "drop"); wordsTimer = setTimeout(quiet, ms); }
   function quiet() { clearTimeout(wordsTimer); box.classList.remove("show"); box.hidden = true; }
 
   let phase = "off", id = null, it = null, j = 0, v = 0, off = 0, yaw = null, was = null, pos = null, lastI = 0, stuck = 0, spin = 0, leave = 0, goal = 0, told = new Set(), rec = [], clip = null, ramp = 1, after = -1, side = 0, sideAt = -9, flip = 0, last = 0, hit = false, caught = -1, clock = 0, trail = null, memory = null, zoom = 50;
   const once = (key, job) => { if (!told.has(key)) { told.add(key); job(); } }, mine86 = () => id === "ae86";
-  function cancel() { if (phase === "off") return; if (it) { kit.scene.remove(it.car); it.car.visible = true; } phase = "off"; rec = []; clip = null; ramp = 1; kit.light.intensity = 0; kit.light.color.set("#fff"); kit.sound("hum", "engine", 0, 200); quiet(); document.body.classList.remove("filming"); }
+  function cancel() { if (phase === "off") return; kit.sound("music", "muffle", false); if (it) { kit.scene.remove(it.car); it.car.visible = true; } phase = "off"; rec = []; clip = null; ramp = 1; kit.light.intensity = 0; kit.light.color.set("#fff"); kit.sound("hum", "engine", 0, 200); quiet(); document.body.classList.remove("filming"); }
 
   /** Where the other car is: a spot along the road, a bit to one side, and how far its nose points away from where it's going. */
   function spot(slip) {
@@ -49,7 +49,7 @@ export function buildKansei(kit) {
   }
   const mix = (a, b, k) => { const o = { ...b }; for (const f of KEEP) if (typeof a[f] === "number") o[f] = a[f] + (b[f] - a[f]) * k; if ("slip" in a) o.slip = a.slip + (b.slip - a.slip) * k; o.h = a.h + Math.atan2(Math.sin(b.h - a.h), Math.cos(b.h - a.h)) * k; return o; };
   /** Play the last couple of seconds again, from the FD. */
-  function roll() { const from = Math.max(0, flip - Math.round(0.85 * RATE)); it.car.visible = !mine86(); clip = { at: from, flip, end: rec.length - 1.01, slammed: false, slow: clamp((rec.length - flip) / RATE / 3.6, 0.26, 0.7) }; phase = "clip"; zoom = 50; document.body.classList.add("filming"); kit.sound("whoosh"); if (trail) { trail.at = trail.now - (rec.length - flip) / RATE; memory = trail; } }
+  function roll() { const from = Math.max(0, flip - Math.round(0.85 * RATE)); it.car.visible = !mine86(); clip = { at: from, flip, end: rec.length - 1.01, slammed: false, slow: clamp((rec.length - flip) / RATE / 3.6, 0.26, 0.7) }; phase = "clip"; kit.sound("music", "cut"); zoom = 50; document.body.classList.add("filming"); kit.sound("whoosh"); if (trail) { trail.at = trail.now - (rec.length - flip) / RATE; memory = trail; } }
 
   return {
     get on() { return phase !== "off"; }, get playing() { return phase === "clip"; }, cancel,
@@ -75,6 +75,7 @@ export function buildKansei(kit) {
       const t = kit.lapTime(); if (t !== null) { trail ??= { from: t, path: [] }; trail.now = t; while (trail.path.length / 4 * 0.1 <= t - trail.from) trail.path.push(...[pos.x, pos.y, pos.z, pos.h].map(q => Math.round(q * 100) / 100)); } else trail = null;
 
       // ---------- what gets said ----------
+      if (Math.max(i, j) > READY && (mine86() ? gap < 0 : gap > 0)) once("hush", () => kit.sound("music", "muffle", true));      // the music holds its breath
       if (mine86()) { if (gap < 32) once("see", () => kit.think("A yellow FD. I can take it.", YOU, 3000)); if (gap < -8 && i > 820) once("passed", () => kit.think("An old eighty-six just passed ME?!", FD, 3400)); if (i > READY && gap < 0) once("ready", () => { kit.think("That's way too fast! You'll never make that corner!", FD, 3200); kit.tell("Flick it right, then throw it left!"); }); }
       else { if (gap > -42) once("see", () => kit.think("Headlights? They're catching up fast...", YOU, 3000)); if (gap > 5) once("passed", () => kit.think("An old eighty-six?! Passing ME?", YOU, 3000)); if (j > READY && gap > 0) once("ready", () => kit.think("That's way too fast! It's going to hit the barrier!", YOU, 3200)); }
       if (phase === "bye" && after >= 0 && (after += dt) > 1.1) { after = -1; kit.think(...(mine86() ? ["It swung out the wrong way first... and used its own weight. In THAT old thing?!", FD, 5200] : ["It used its own weight to swing round... Who IS that driver?", YOU, 5200])); }
@@ -82,11 +83,11 @@ export function buildKansei(kit) {
 
       // ---------- did it happen? ----------
       const me2 = {}; for (const k of KEEP) me2[k] = s[k]; rec.push({ me: me2, it: pos }); if (rec.length > 6 * RATE) { rec.shift(); flip--; }
-      if (!mine86()) { if (j >= FLIP) once("flip", () => { flip = rec.length - 1; }); if (j < LEFT) return; if (gap > 3 && gap < 50 && i > FROM - 30 && told.has("flip")) { kit.won(); return roll(); } phase = "bye"; after = 0; return; }
+      if (!mine86()) { if (j >= FLIP) once("flip", () => { flip = rec.length - 1; }); if (j < LEFT) return; if (gap > 3 && gap < 50 && i > FROM - 30 && told.has("flip")) { kit.won(); return roll(); } phase = "bye"; after = 0; kit.sound("music", "muffle", false); return; }
       if (caught >= 0) { caught += dt; if (caught > 0.6) roll(); return; }
       if (Math.sign(s.angle) !== Math.sign(last)) flip = rec.length - 1; last = s.angle; if (s.wall > 0.3) { side = 0; hit = true; }
       if (i >= FROM && gap < 0 && !s.air && s.onTrack && s.speed > SLOWEST && Math.abs(s.angle) > ENOUGH) { const way = Math.sign(s.angle); if (side && way !== side && clock - sideAt < WITHIN) { caught = 0; kit.won(); } side = way; sideAt = clock; }
-      if (i > TO && caught < 0) { phase = "bye"; kit.think(hit ? "Told you. Straight into the barrier." : "Hah! Just an old car after all.", FD, 3600); }
+      if (i > TO && caught < 0) { phase = "bye"; kit.sound("music", "muffle", false); kit.think(hit ? "Told you. Straight into the barrier." : "Hah! Just an old car after all.", FD, 3600); }
     },
     /** While the clip plays, this moves it on. Returns where your car was at that moment, or null when it's over. */
     play(dt) {

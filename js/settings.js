@@ -1,5 +1,5 @@
 // Your choices, remembered by the browser. Volumes go from 0 to 1.
-const START = { engine: 1, effects: 1, chime: 0.45, shake: true }, KEY = "settings";
+const START = { engine: 1, effects: 1, music: 0.8, chime: 0.45, shake: true }, KEY = "settings";
 export const settings = { ...START };
 try { const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; if (saved.chime === false) saved.chime = 0; for (const k in START) if (typeof saved[k] === typeof START[k]) settings[k] = typeof START[k] === "number" ? Math.min(1, Math.max(0, saved[k])) : saved[k]; } catch {}
 export function change(name, value) { settings[name] = value; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }

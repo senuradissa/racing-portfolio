@@ -26,6 +26,7 @@ import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp,
 
 const $ = id => document.getElementById(id);
 if (AKINA) { $("scene").setAttribute("aria-label", "A 3D version of Mount Akina, a mountain road in Japan. Drive from the top to the bottom."); document.title = "Mt. Akina | " + document.title; $("intro").querySelector("b").textContent = "Mt. Akina"; $("intro").querySelector("span").textContent = "The downhill, from the top of the pass to the lights of Ikaho"; $("intro-guide").hidden = true; $("intro-map").textContent = "Drive Spa"; $("timing").querySelector("span").textContent = "Run"; }
+if (!AKINA) $("help-song").hidden = true;
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
 
 // ---------- scene ----------
@@ -68,7 +69,7 @@ function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth
 picture.level = picture.wanted = startLevel;
 addEventListener("resize", resize); resize();
 
-const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
+const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }, showSong), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
 $("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
@@ -113,11 +114,11 @@ function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.
 function raceStart() {
   brakes.cool(); shocks = 0; lastShock = -1; placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
-  locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
+  if (AKINA) sound.play("music", "start", true); locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
 function updateRace() {
   if (!race) return; const t = clock - race.from;
-  if (locked) { if (t >= race.out) { locked = false; setLights(0); say("Go!", 900); sound.play("go"); } else { const lit = Math.min(5, Math.floor(t)); if (lit > race.lit) sound.play("light"); race.lit = lit; setLights(lit); } }
+  if (locked) { if (t >= race.out) { locked = false; setLights(0); say("Go!", 900); sound.play("go"); if (AKINA) sound.play("music", "go"); } else { const lit = Math.min(5, Math.floor(t)); if (lit > race.lit) sound.play("light"); race.lit = lit; setLights(lit); } }
   else if (t > race.out + 1) { $("lights").hidden = true; race = null; }
 }
 
@@ -205,6 +206,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; const ids = garage(); changeTo(version(ids[(ids.indexOf(base(carId)) + 1) % ids.length])); say(CARS[carId].name); if (versions(carId).length > 1) tell(touchy ? "This one has two versions: see the menu" : "Press U for its other version"); }
   if (e.code === "KeyU") { const all = versions(carId); if (all.length < 2) say("Only the GT86 has a second version", 2200); else { duel?.cancel(); changeTo(all[(all.indexOf(carId) + 1) % all.length]); say(CARS[carId].versionOf ? "GT86: early version, 200 PS" : "GT86: turbo version, 258 PS", 2400); } }
   if (e.code === "KeyN") sound.toggle();
+  if (e.code === "KeyJ") { if (!AKINA) say("The music is on Mt. Akina", 2200); else if (settings.music === 0) say("The music is turned down in the settings", 2400); else sound.play("music", "start", false); }
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
   if (e.code === "KeyL") { if (model.popups) popups.up = !popups.up; say(!model.popups ? "This car has no pop-ups" : popups.up ? "Pop-ups up" : "Pop-ups down"); }
@@ -263,7 +265,7 @@ $("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
 const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => settings[name] ? 0 : 1, set: i => change(name, i === 0) });
 const settingsBox = buildSettings($("settings"), [
   ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
-  ["AE86 speed chime", "slider", { get: () => settings.chime, set: v => change("chime", v) }], ["Camera shake", "choice", toggle("shake")],
+  ["Music volume", "slider", { get: () => settings.music, set: v => change("music", v) }], ["AE86 speed chime", "slider", { get: () => settings.chime, set: v => change("chime", v) }], ["Camera shake", "choice", toggle("shake")],
   ["Map", "choice", { names: ["Spa", "Mt. Akina"], get: () => AKINA ? 1 : 0, set: i => { if (i !== (AKINA ? 1 : 0)) openMap(i ? "akina" : "spa"); } }],
   ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
   ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.wanted + 1, set: i => { autoQuality = i === 0; if (i) picture.change(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
@@ -322,6 +324,11 @@ function hopStep() {
   const k = bounce.touch; if (k > 0.05 && !s.scrape) { const sin = Math.sin(s.h), cos = Math.cos(s.h), back = 0.9 + Math.random() * 1.4, out = (Math.random() - 0.5) * 0.7; sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 40 + 130 * k, DT, 0.1); if (!replay) pad.rumble(0.05, 0.16 * k, 50); }
 }
 
+// ---------- the playlist on Mt. Akina ----------
+let songTimer; function showSong(name) { const el = $("song"); if (settings.music === 0) return; el.textContent = "♪ " + name; el.classList.add("show"); clearTimeout(songTimer); songTimer = setTimeout(() => el.classList.remove("show"), 5000); }
+/** The music starts with the first key you press, once the opening flight is over. After that it looks after itself. */
+let musicOn = false; function startMusic() { if (musicOn || !AKINA || tour || sound.state !== "running") return; musicOn = true; if (!sound.song) sound.play("music", "start", false); }
+
 // ---------- frame ----------
 /** How hard the front tyres are spinning or scrubbing on a front-wheel-drive car, 0-1: flooring it from a standstill, or asking for too much in a corner. */
 const frontSpin = () => !FEEL.fwd || s.air || !s.onTrack || locked || s.speed < 0.2 ? 0 : Math.min(1, Math.max(0, s.gas - 0.5) * 3.6 * Math.max(0, 1 - s.speed / 10) + Math.max(0, s.plough - 0.42) * 3 * Math.max(0, s.gas - 0.25));
@@ -378,7 +385,7 @@ function tick() {
     const sin = Math.sin(s.h), cos = Math.cos(s.h), back = (Math.random() < 0.5 ? -1.5 : 1.5), out = s.hookSide * Math.sign(sin * pts[s.near.i].tx + cos * pts[s.near.i].tz || 1) * 1.05; sparks.emit(s.x + sin * back + cos * out, s.y - 0.05, s.z + cos * back - sin * out, s.vx, s.vz, 150, DT, 0.12);
   } else { if (hookedFor && s.hookWait > 0.8) { sound.play("bottom", carId, 0.9); hitAt = clock; hitHard = 0.9; say("Too fast for the gutter", 1400); } hookedFor = 0; }
   if (wasShifting && s.shift === 0 && !s.neutral && s.gas > 0.45 && drive.gas > 0.45) fire(); wasShifting = s.shift > 0;      // the power has just come back
-  updateKerbs(); hopStep(); sparks.update(DT);
+  updateKerbs(); hopStep(); sparks.update(DT); startMusic();
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
   kansei?.tick(DT, s); inertia();

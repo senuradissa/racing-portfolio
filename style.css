@@ -184,3 +184,7 @@ body:has(#message.show) #hint{ opacity: 0; }                                   /
 .filming::before, .filming::after{ content: ""; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; pointer-events: none; } .filming::before{ top: 0; } .filming::after{ bottom: 0; }
 .filming #timing, .filming #map, .filming #speed, .filming #help, .filming #touch, .filming #hint, .filming #prompt, .filming #message, .filming #drift, .filming #story, .filming #egg{ opacity: 0; }
 @media (prefers-reduced-motion: reduce){ #kansei.show b, #kansei.show em, #kansei.show i{ animation: none; } }
+
+/* what's playing on Mt. Akina */
+#song{ position: fixed; right: 20px; top: 190px; padding: 7px 14px; border-radius: 999px; background: var(--glass); color: var(--paper); font-size: 15px; font-weight: 700; opacity: 0; transform: translateX(14px); transition: opacity .4s, transform .4s; pointer-events: none; }
+#song.show{ opacity: 1; transform: none; } .touring #song, .filming #song{ opacity: 0; }
