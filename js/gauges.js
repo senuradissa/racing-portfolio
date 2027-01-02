@@ -55,6 +55,11 @@ const FACES = {
     still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 147, 142, 46, 27, 5, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
     move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 156, 22, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); },
   },
+  // two big round dials with a little screen between them, like a sensible family car
+  pajero: {
+    still(g) { for (const x of [62, 188]) plate(g, x, 112, 60, ["#1d2027", "#0a0b0f"], "#9aa0ac"); dial(g, { x: 62, y: 112, r: 58, max: 8, step: 1, small: 0.5, red: 6, ink: "#eef2f6", redInk: "#ff3b30", size: 14 }); dial(g, { x: 188, y: 112, r: 58, max: 220, step: 20, small: 10, red: 999, ink: "#eef2f6", size: 9 }); write(g, "x1000", 62, 88, 8, "#8d93a3", 600); write(g, "km/h", 188, 88, 8, "#8d93a3", 600); round(g, 100, 146, 50, 42, 7, "#1a0d08"); },
+    move(g, d) { write(g, d.gear === "R" || d.gear === "N" ? d.gear : "D", 117, 168, 24, "#ff9a4a", 800); write(g, d.gear === "R" || d.gear === "N" ? "" : d.gear, 137, 171, 17, "#ff9a4a", 700); write(g, d.kmh, 188, 148, 22, "#ffffff", 800); needle(g, 62, 112, 45, on(d.rpm / 8000), "#ff5a3c", 5, 2.6); needle(g, 188, 112, 45, on(d.kmh / 220), "#ff5a3c", 5, 2.6); },
+  },
   // a tablet stuck to the dashboard: speed, how hard the motor is working, and a battery that never goes down
   ecolo: {
     still(g) { round(g, 8, 24, 234, 162, 16, "#0c1118"); round(g, 16, 32, 218, 146, 10, "#05080d"); write(g, "km/h", 125, 128, 11, "#7fb2ff", 600); write(g, "ECOLO-AV", 62, 46, 10, "#8d93a3", 700); round(g, 196, 40, 26, 12, 3, "#3dff7c"); round(g, 222, 43, 3, 6, 1, "#3dff7c"); write(g, "POWER", 47, 166, 9, "#8d93a3", 600); write(g, "SELF-DRIVING: NOPE", 168, 166, 9, "#ffd166", 700); },

@@ -9,7 +9,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildEcolo } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildPajero, buildEcolo } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -81,6 +81,13 @@ export const CARS = {
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
+  pajero: { name: "Mitsubishi Pajero (Dad's car)", build: buildPajero, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.3, feel: {       // tall, heavy and in no hurry. It leans a lot and runs out of grip early, but it hardly notices the grass
+    topSpeed: 25, brake: 13, reverse: 7, coast: 2.6,
+    pedal: 4, turn: 2.7, calm: 17,
+    cornering: 12.4, downforce: 0, brakeShare: 0.76, gasShare: 0.25, power: 0.6, fade: 0.4, keep: 0.3, kick: 0.6, slideGrip: 2.3, maxAngle: 0.5, carry: 0.8, awd: 0.5,
+    weight: 0.36, clearance: 0.19, spring: 60, damper: 5.5,
+    grip: 5.6, driftGrip: 1.5, grassGrip: 5, grassSpeed: 24, gravity: 24, hills: 0.5,
+  } },
   f1: { name: "F1 car (2025 style)", build: buildF1, headlights: false, sparks: { back: 0.7, long: 1.5, wide: 0.55 }, feel: {
     topSpeed: 44, brake: 23, reverse: 12, coast: 4,
     pedal: 6, turn: 3, calm: 32,
@@ -98,7 +105,7 @@ export const CARS = {
   } },
 };
 /** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
-export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, kei: 190, f1: 120 };
+export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, kei: 190, f1: 120 };
 // The prize only lasts for this visit. Close the tab and it goes back to its owner, so you have to win it again next time
 const WON = "won-ecolo"; let mine = false; try { mine = sessionStorage.getItem(WON) === "1"; localStorage.removeItem(WON); } catch {}
 export const unlocked = () => mine, unlock = () => { mine = true; try { sessionStorage.setItem(WON, "1"); } catch {} };

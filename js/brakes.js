@@ -9,7 +9,7 @@ import { bright, softDot } from "./look.js";
  * hot: how quickly they heat up. Starts from the car's weight, because a heavy car has more to stop.   fade: the most they can lose, 0.5 = half. Also mostly down to weight: the light AE86 barely suffers, the heavy GT-R suffers a lot
  * The truck has tiny brakes. tired: it's so slow that the same effort counts for more. The F1 car's are carbon, which glow brightly but love the heat. The Ecolo mostly slows down with its motor.
  */
-const CARS = { ae86: { fade: 0.42 }, rx7: { fade: 0.5 }, fc: { fade: 0.54 }, sil80: { fade: 0.53 }, gtr: { fade: 0.66 }, devilz: { fade: 0.52 }, gt86: { fade: 0.47 }, kei: { hot: 5, fade: 0.5, tired: 1.4 }, f1: { hot: 0.75, fade: 0 }, ecolo: { hot: 0.25, fade: 0 } };
+const CARS = { ae86: { fade: 0.42 }, rx7: { fade: 0.5 }, fc: { fade: 0.54 }, sil80: { fade: 0.53 }, gtr: { fade: 0.66 }, devilz: { fade: 0.52 }, gt86: { fade: 0.47 }, pajero: { hot: 1.1, fade: 0.62 }, kei: { hot: 5, fade: 0.5, tired: 1.4 }, f1: { hot: 0.75, fade: 0 }, ecolo: { hot: 0.25, fade: 0 } };
 const WARM = 0.0023, GENTLE = 4, ROUGH = 10, FROM = 0.5, TO = 0.64,      // GENTLE, ROUGH: how much work the brakes do over a whole run if you're kind to them, or not. FROM, TO: where on the road they go, 0.5 = halfway
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const DULL = bright("#ff2a08", 1), BRIGHT = bright("#ff8a2c", 3.4);
