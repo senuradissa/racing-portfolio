@@ -71,6 +71,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Mt. Akina:** press P. A downhill run from the top of Mount Haruna in Japan, built from the real road. It has its own best times and ghosts, and your other cars wait in the car park at the top.
 - **Easter eggs:** there are a few. Park somewhere for a while and see what happens. And they say there's somebody on Mt. Akina who has never lost.
 - **Backfire:** after a gear change at high revs, the road cars spit flames and bang as the power comes back. Each one has its own. Lift off quickly after a long hard pull and you might get a string of small pops too.
+- **The inertia drift:** drive down Akina in the AE86 and catch the yellow FD, or take the FD and watch your mirrors. Adding `?map=akina&kansei` to the address makes it happen on every run.
 - **Gutter runs:** on Akina, drop your inside wheels into the drain while you turn into a bend, and it holds the car so you can go round faster than the tyres allow. Too fast and it throws you out.
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All nine cars run the same code with different numbers.

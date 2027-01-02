@@ -169,3 +169,18 @@ body:has(#message.show) #hint{ opacity: 0; }                                   /
 #intro-map{ background: rgba(20,22,28,.82); margin-left: 8px; } #menu-map{ background: #2c3140; }
 
 @media (max-width: 700px){ #egg{ top: 38%; } #story{ padding: 14px 18px 12px; } }
+
+/* the inertia drift: black bars, lines rushing in, and the words slamming on top */
+#kansei{ position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+#kansei[hidden]{ display: none; }
+#kansei i{ position: absolute; inset: -20%; background: repeating-conic-gradient(from 3deg, rgba(255,255,255,.5) 0 .7deg, transparent .7deg 4.3deg, rgba(255,255,255,.28) 4.3deg 4.7deg, transparent 4.7deg 9.1deg); -webkit-mask: radial-gradient(closest-side, transparent 52%, #000 88%); mask: radial-gradient(closest-side, transparent 52%, #000 88%); }
+#kansei u{ position: absolute; top: 9%; text-decoration: none; font: 900 clamp(40px, 11vw, 170px)/1 "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif; color: rgba(255,255,255,.2); white-space: nowrap; }
+#kansei p{ position: absolute; bottom: 4%; margin: 0; text-align: center; font-style: italic; font-weight: 900; line-height: 1; transform: rotate(-4deg); }
+#kansei b, #kansei em{ display: block; white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: .14em #0b0c11; }
+#kansei b{ font-size: clamp(54px, min(11vw, 20vh), 160px); color: var(--yellow); }
+#kansei em{ font-size: clamp(28px, min(6.4vw, 12vh), 92px); color: #fff; margin-top: .08em; }
+#kansei.show b{ animation: slam .28s cubic-bezier(.2,1.6,.4,1) both; } #kansei.show em{ animation: slam .28s .32s cubic-bezier(.2,1.6,.4,1) both; } #kansei.show i{ animation: rush .12s steps(2) 12; }
+@keyframes slam{ from{ transform: scale(2.6); opacity: 0; } } @keyframes rush{ to{ transform: rotate(2.4deg) scale(1.03); } }
+.filming::before, .filming::after{ content: ""; position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; pointer-events: none; } .filming::before{ top: 0; } .filming::after{ bottom: 0; }
+.filming #timing, .filming #map, .filming #speed, .filming #help, .filming #touch, .filming #hint, .filming #prompt, .filming #message, .filming #drift, .filming #story, .filming #egg{ opacity: 0; }
+@media (prefers-reduced-motion: reduce){ #kansei.show b, #kansei.show em, #kansei.show i{ animation: none; } }

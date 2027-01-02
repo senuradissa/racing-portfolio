@@ -19,7 +19,7 @@ export function buildGhost(scene) {
     /** Called every step of a lap. t = seconds since the line. */
     note(t, s) { while (notes.length / 4 * GAP <= t) notes.push(round(s.x), round(s.y), round(s.z), round(s.h)); },
     /** The lap is over: keep it if it's the best one, or if there's no ghost yet. */
-    finish(id, time, isBest) { if (notes.length > 40 && (isBest || !best)) { best = { gap: GAP, time: round(time), path: notes }; try { localStorage.setItem(key(id), JSON.stringify(best)); } catch {} } notes = []; },
+    finish(id, time, isBest, kansei) { if (notes.length > 40 && (isBest || !best)) { best = { gap: GAP, time: round(time), path: notes }; if (kansei?.path.length > 20) best.kansei = kansei; try { localStorage.setItem(key(id), JSON.stringify(best)); } catch {} } notes = []; },
     toggle() { shown = !shown; try { localStorage.setItem("ghost", shown ? "on" : "off"); } catch {} return shown; },
     /** Put the ghost where it was at this moment of its lap. t = null hides it. */
     show(t, s) {

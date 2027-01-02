@@ -119,6 +119,10 @@ export function makeSounds(ctx, choose = () => "new") {
       const h = hums[kind] ??= (() => { const f = ctx.createBiquadFilter(), g = gain(0, out), sway = ctx.createOscillator(), deep = gain(kind === "ufo" ? 9 : 0, f.detune); f.type = "lowpass"; f.frequency.value = kind === "ufo" ? 700 : 1100; f.connect(g); sway.frequency.value = 5.5; sway.connect(deep); sway.start(); const notes = (kind === "ufo" ? [1, 1.498, 2.01] : [1, 0.5, 1.51]).map(k => { const o = ctx.createOscillator(); o.type = kind === "ufo" ? "triangle" : "sawtooth"; o.connect(f); if (kind === "ufo") { const bend = gain(7, o.detune); sway.connect(bend); } o.start(); return [o, k]; }); return { g, notes }; })();
       to(h.g.gain, level, 0.08); for (const [o, k] of h.notes) to(o.frequency, hz * k, 0.06);
     },
+    /** Time slowing down: a rush of air and a falling note. */
+    whoosh() { thump({ hz: 150, fall: 0.3, length: 0.55, loud: 0.3, slap: 0.55, slapHz: 900 }); tone(520, 0.5, 0.05, "sine", 90); },
+    /** The big moment: a deep hit, a crash on top, and a stab of brass that doesn't quite agree with itself. */
+    slam() { thump({ hz: 92, fall: 0.35, length: 0.7, loud: 0.9, slap: 0.9, slapHz: 1500 }); thump({ hz: 46, fall: 0.6, length: 1.1, loud: 0.7, at: 0.02 }); for (const [hz, loud] of [[155.6, 0.075], [233.1, 0.06], [246.9, 0.045], [370, 0.04], [466.2, 0.03]]) tone(hz, 1.3, loud, "sawtooth", hz * 0.985); },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },
