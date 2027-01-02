@@ -7,11 +7,11 @@ async function load(id) {
     const answer = await fetch(new URL(`../models/${id}.car`, import.meta.url)); if (!answer.ok) throw new Error(answer.status);
     const file = await new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), size = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, size))); let at = 4 + size;
     const take = (Type, count) => { const list = new Type(file, at, count); at += Math.ceil(list.byteLength / 4) * 4; return list; };
-    for (const p of head.parts) { p.spots = take(Int16Array, p.points * 3); p.facing = take(Int8Array, p.points * 3); p.faces = take(p.big ? Uint32Array : Uint16Array, p.corners); }
+    for (const p of head.parts) { p.spots = take(Int16Array, p.points * 3); p.facing = take(Int8Array, p.points * 3); p.faces = take(p.big ? Uint32Array : Uint16Array, p.corners); if (p.uv) p.picture = take(Uint16Array, p.points * 2); }
     return head;
   } catch (e) { console.warn(`Couldn't load the ${id} model, so a simpler one is used.`, e); return null; }
 }
-const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz", "gt86", "altima"];
+const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz", "gt86", "altima", "pajero"];
 export const MODELS = Object.fromEntries(await Promise.all(IDS.map(async id => [id, await load(id)])));
 
 const FINISH = { shiny: { roughness: 0.3 }, metal: { roughness: 0.26, metalness: 0.65 }, dull: { roughness: 0.88 } }, ready = {};
@@ -24,6 +24,13 @@ function assemble(model, group, paints) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(points > 65535 ? index : Uint16Array.from(index), 1));
     if (FINISH[finish]) g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return { finish, g, material: FINISH[finish] && new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.5, ...FINISH[finish] }) };
   });
+}
+/** A car whose colours come from a picture wrapped round it, instead of from paint. A second picture says how shiny each spot is. Returns the finished body. */
+export function wrappedCar(id) {
+  const [p] = MODELS[id].parts, kit = ready[id] ??= (() => {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(p.spots, v => v / 10000), 3)); g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(p.facing, v => v / 127), 3)); g.setAttribute("uv", new THREE.BufferAttribute(Float32Array.from(p.picture, v => v / 65535), 2)); g.setIndex(new THREE.BufferAttribute(p.faces, 1));
+    const picture = (name, colour) => { const t = new THREE.TextureLoader().load(new URL(`../models/${name}.webp`, import.meta.url).href); t.flipY = false; t.anisotropy = 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; }, shine = picture(id + "-shine"); return { g, m: new THREE.MeshStandardMaterial({ map: picture(id, true), roughnessMap: shine, metalnessMap: shine, roughness: 1, metalness: 1, envMapIntensity: 1.5, side: THREE.DoubleSide }) };
+  })(), mesh = new THREE.Mesh(kit.g, kit.m); mesh.castShadow = true; return mesh;
 }
 /**
  * Puts a downloaded car together in the same way as the home-made ones. Pop-up headlights are a separate piece that turns on a hinge.

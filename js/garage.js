@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
 import { bright } from "./look.js";
 import { ecoloCar } from "./landmarks.js";
-import { MODELS, modelCar } from "./models.js";
+import { MODELS, modelCar, wrappedCar } from "./models.js";
 
 // ---------- tools ----------
 const paint = (color, e) => new THREE.MeshStandardMaterial({ color, roughness: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide, ...e });
@@ -280,10 +280,10 @@ const sixSpoke = (silver, grey, k) => (sh, q, h, rim) => { sh.add(new THREE.Lath
 
 // ---------- Dad's cars ----------
 /**
- * A Mitsubishi Pajero Mk4 with five doors, in beige. Built from scratch from the real car's published size (4.9 m long with the spare wheel, 1.875 wide, 2.78 between the axles) and photos of real ones.
+ * A spare Pajero Mk4, for when the real one's file can't be loaded. Built from scratch from the real car's published size (4.9 m long with the spare wheel, 1.875 wide, 2.78 between the axles) and photos of real ones.
  * The sides are one sheet whose width is worked out at every point: a slab, pinched in above the belt line, with the wide square-shouldered arches pressed out of it.
  */
-export function buildPajero() {
+function homemadePajero() {
   const c = start(), { k, shop, box, both, body } = c, beige = paint("#ad9c7a", { roughness: 0.26, metalness: 0.25 }), low = paint("#96866a", { roughness: 0.34, metalness: 0.15 }), grey = paint("#3b3e45", { roughness: 0.62 }), silver = paint("#b4b9c1", { roughness: 0.3, metalness: 0.6 }), red = k.glow, smoke = paint("#5c1a1d", { roughness: 0.12 }), F = 1.39, B = -1.39, R = 0.388, NOSE = 2.2, TAIL = -2.3, SILL = 0.46;
   // a box with soft edges, like a pillow with most of the air let out
   const block = (w, h, d) => { const s = new THREE.SphereGeometry(1, 20, 14), q = s.attributes.position, f = v => Math.sign(v) * Math.abs(v) ** 0.42; for (let n = 0; n < q.count; n++) { const x = f(q.getX(n)), y = f(q.getY(n)), z = f(q.getZ(n)), m = Math.max(1, (Math.abs(x) ** 7 + Math.abs(y) ** 7 + Math.abs(z) ** 7) ** (1 / 7)); q.setXYZ(n, x / m * w / 2, y / m * h / 2, z / m * d / 2); } s.computeVertexNormals(); return s; };
@@ -355,6 +355,15 @@ function homemadeAltima() {
   return done(c, wheels(c.car, [[-0.768, F, R, 0.205, 0.212], [0.768, F, R, 0.205, 0.212], [-0.768, B, R, 0.205, 0.212], [0.768, B, R, 0.205, 0.212]], k, sixSpoke(silver, grey, k)), 1.17);
 }
 
+/** Dad's beige Pajero. I made this body myself, by turning a picture into a 3D model with TRELLIS. The wheels that were melted into it are cut out and replaced, and the lights are added. */
+export function buildPajero() {
+  if (!MODELS.pajero) return homemadePajero();
+  const c = start(), { k, body, shop, box, both } = c, silver = paint("#c3c7ce", { roughness: 0.25, metalness: 0.7 }), { half, radius: R } = MODELS.pajero; body.add(wrappedCar("pajero"));
+  for (const z of [half, -half]) both(q => { shop.add(new THREE.CylinderGeometry(R + 0.05, R + 0.05, 0.42, 26, 1, true, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), k.dark, q * 0.66, R, z); shop.add(new THREE.CircleGeometry(R + 0.05, 26).rotateY(q * Math.PI / 2), k.dark, q * 0.46, R, z); });      // dark inside the wheel arches
+  both(q => { for (const [x, y, z, r, m] of [[0.6, 0.965, 2.075, 0.062, k.lens], [0.725, 0.955, 1.99, 0.055, k.clear]]) shop.add(new THREE.SphereGeometry(r, 18, 12).scale(1, 1, 0.5), m, q * x, y, z, 0, q * 0.35); box(0.07, 0.19, 0.03, q * 0.755, 1.03, -2.366, k.glow, 0.06, q * -0.24); box(0.1, 0.06, 0.03, q * 0.7, 0.62, -2.505, k.glow, 0, q * -0.2); });      // working lights
+  shop.add(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 6).rotateX(Math.PI / 2), silver, 0, 0.985, 2.215, -0.14); const number = plate("PAJERO", "#f4f4ee", "#1c2a4a"); label(body, 0.42, 0.13, 96, 0, 0.66, 2.325, 0, number); label(body, 0.42, 0.13, 96, 0.4, 0.84, -2.375, Math.PI, number);
+  return done(c, wheels(c.car, [[-0.79, half, R, 0.265, 0.245], [0.79, half, R, 0.265, 0.245], [-0.79, -half, R, 0.265, 0.245], [0.79, -half, R, 0.265, 0.245]], k, spoked(7, silver, silver, k, 0.024, 0.04, 0.12)), 1.14);
+}
 /** Dad's 2004 Nissan Altima, in white. The body is SalDev73's model. The wheels, plates and lights are ours. */
 export function buildAltima() {
   if (!MODELS.altima) return homemadeAltima();
