@@ -98,13 +98,13 @@ function showDrift() {
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
 /** The quiet message at the bottom, for when you find an easter egg. */
 let eggTimer; function tell(text) { $("egg").textContent = text; $("egg").classList.add("show"); clearTimeout(eggTimer); eggTimer = setTimeout(() => $("egg").classList.remove("show"), 4200); }
-/** Your driver thinking out loud, in the same box the mystery driver uses. */
-function think(text) { const box = $("story"); if (!box.hidden || guide.on) return; box.querySelector("b").textContent = "You"; box.querySelector("span").textContent = text; box.querySelector("p").textContent = text; box.hidden = false; box.className = "quiet thought"; requestAnimationFrame(() => box.classList.add("show")); setTimeout(() => { if (!box.classList.contains("thought")) return; box.classList.remove("show", "thought"); box.hidden = true; }, 5200); }
+/** Somebody says something in the box at the bottom: you, or a car behind you. It never talks over the mystery driver. */
+let thoughtTimer; function think(text, name = "You", ms = 5200) { const box = $("story"); if (!box.hidden && !box.classList.contains("thought") || guide.on) return; box.querySelector("b").textContent = name; for (const e of ["span", "p"]) box.querySelector(e).textContent = text; box.hidden = false; box.classList.add("quiet", "thought"); requestAnimationFrame(() => box.classList.add("show")); clearTimeout(thoughtTimer); thoughtTimer = setTimeout(() => { if (!box.classList.contains("thought")) return; box.classList.remove("show", "thought"); box.hidden = true; }, ms); }
 const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
 function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
-  brakes.cool(); placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
+  brakes.cool(); shocks = 0; lastShock = -1; placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
   locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
@@ -317,6 +317,12 @@ function tyreSmoke(dt) {
 }
 /** Bang! How big depends on the revs and how far down your foot is. */
 const fire = () => { const hard = Math.min(1, Math.max(0, engine.rpm / BOX.drive.redline - 0.35) * 2) * Math.min(1, s.gas * 1.1); if (flames.shift(hard, (bang, strong, wait) => sound.play("backfire", bang, strong, wait))) pad.rumble(0.25, 0.15, 60); };
+// The AE86 in the gutter on Akina's five hairpins in a row: whoever is behind you can't believe it. My own lines, not ones from the show
+const FIVE = [2062, 2177, 2318, 2427, 2555], SHOCK = ["No way... in the gutter?! Nobody takes a hairpin at that speed!", "Again?! There isn't even any road there!", "How is an old eighty-six pulling away from me?!", "That's not a racing line. That's insane!", "All five?! Who IS that driver?"]; let shocks = 0, lastShock = -1;
+function shocked() {
+  if (!AKINA || carId !== "ae86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
+  think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
+}
 let left = 0;                                                       // time the physics hasn't used yet
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
 // The physics moves in steps of 1/120 s, but screens don't refresh in step with it. So the picture is drawn part-way between the last two steps,
@@ -344,7 +350,7 @@ function tick() {
   if (s.scrape > 0.15 && !s.air) pad.rumble(0.3 + 0.5 * s.scrape, 0.8, 90); if (s.wall > 0.25) pad.rumble(s.wall, 0.4, 140);
   if (s.wall > 0.25) sparks.emit(s.x + s.wallX * 1.05, s.y + 0.6, s.z + s.wallZ * 1.05, s.vx - s.wallX * 12, s.vz - s.wallZ * 12, 380 * s.wall, DT, 0.3);                       // bodywork on the barrier
   if (s.hook) {                                                         // wheels in the gutter: a clonk going in, then scraping and sparks all the way round
-    if (!hookedFor) { sound.play("bottom", carId, 0.45); hitAt = clock; hitHard = 0.45; pad.rumble(0.7, 0.6, 130); say("Gutter run!", 1100); } hookedFor += DT; pad.rumble(0.12, 0.3, 60); rattle = Math.max(rattle, 0.28);
+    if (!hookedFor) { sound.play("bottom", carId, 0.45); hitAt = clock; hitHard = 0.45; pad.rumble(0.7, 0.6, 130); say("Gutter run!", 1100); } if (hookedFor < 0.5 && hookedFor + DT >= 0.5) shocked(); hookedFor += DT; pad.rumble(0.12, 0.3, 60); rattle = Math.max(rattle, 0.28);
     const sin = Math.sin(s.h), cos = Math.cos(s.h), back = (Math.random() < 0.5 ? -1.5 : 1.5), out = s.hookSide * Math.sign(sin * pts[s.near.i].tx + cos * pts[s.near.i].tz || 1) * 1.05; sparks.emit(s.x + sin * back + cos * out, s.y - 0.05, s.z + cos * back - sin * out, s.vx, s.vz, 150, DT, 0.12);
   } else { if (hookedFor && s.hookWait > 0.8) { sound.play("bottom", carId, 0.9); hitAt = clock; hitHard = 0.9; say("Too fast for the gutter", 1400); } hookedFor = 0; }
   if (wasShifting && s.shift === 0 && !s.neutral && s.gas > 0.45 && drive.gas > 0.45) fire(); wasShifting = s.shift > 0;      // the power has just come back
