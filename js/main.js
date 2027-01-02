@@ -27,7 +27,7 @@ import { LOOK, QUALITY, bright, buildLight, buildPicture, buildSky, buildWarmUp,
 
 const $ = id => document.getElementById(id);
 if (AKINA) { $("scene").setAttribute("aria-label", "A 3D version of Mount Akina, a mountain road in Japan. Drive from the top to the bottom."); document.title = "Mt. Akina | " + document.title; $("intro").querySelector("b").textContent = "Mt. Akina"; $("intro").querySelector("span").textContent = "The downhill, from the top of the pass to the lights of Ikaho"; $("intro-guide").hidden = true; $("intro-map").textContent = "Drive Spa"; $("timing").querySelector("span").textContent = "Run"; }
-if (!AKINA) $("help-song").hidden = true;
+if (!AKINA) $("help-song").hidden = $("help-stories").hidden = true;
 const query = new URLSearchParams(location.search);          // ?demo drives itself, used for testing
 
 // ---------- scene ----------
@@ -210,6 +210,7 @@ addEventListener("keydown", e => {
   if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; noDelivery(); noTale(); const ids = garage(); changeTo(version(ids[(ids.indexOf(base(carId)) + 1) % ids.length])); say(CARS[carId].name); if (versions(carId).length > 1) tell(touchy ? "This one has two versions: see the menu" : "Press U for its other version"); }
   if (e.code === "KeyU") { const all = versions(carId); if (all.length < 2) say("Only the GT86 has a second version", 2200); else { duel?.cancel(); changeTo(all[(all.indexOf(carId) + 1) % all.length]); say(CARS[carId].versionOf ? "GT86: early version, 200 PS" : "GT86: turbo version, 258 PS", 2400); } }
   if (e.code === "KeyN") sound.toggle();
+  if (e.code === "KeyK") { if (!AKINA) say("The stories are on Mt. Akina", 2200); else { setStories(!settings.stories); say(settings.stories ? s.near.i > START + 20 ? "Stories on, from the next run" : "Stories on" : "Stories off: just you and the clock", 2600); } }
   if (e.code === "KeyJ") { if (!AKINA) say("The music is on Mt. Akina", 2200); else if (settings.music === 0) say("The music is turned down in the settings", 2400); else sound.play("music", "start", false); }
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
@@ -270,6 +271,7 @@ const ON_OFF = ["On", "Off"], toggle = name => ({ names: ON_OFF, get: () => sett
 const settingsBox = buildSettings($("settings"), [
   ["Engine volume", "slider", { get: () => settings.engine, set: v => change("engine", v) }], ["Effects volume", "slider", { get: () => settings.effects, set: v => change("effects", v) }],
   ["Music volume", "slider", { get: () => settings.music, set: v => change("music", v) }], ["AE86 speed chime", "slider", { get: () => settings.chime, set: v => change("chime", v) }], ["Camera shake", "choice", toggle("shake")],
+  ["Akina stories", "choice", { ...toggle("stories"), set: i => setStories(i === 0) }],
   ["Map", "choice", { names: ["Spa", "Mt. Akina"], get: () => AKINA ? 1 : 0, set: i => { if (i !== (AKINA ? 1 : 0)) openMap(i ? "akina" : "spa"); } }],
   ["Gearbox", "choice", { names: ["Automatic", "Sequential"], get: () => BOX.manual ? 1 : 0, set: i => useGearbox(i === 1) }],
   ["Graphics", "choice", { names: ["Auto", ...QUALITY], get: () => autoQuality ? 0 : picture.wanted + 1, set: i => { autoQuality = i === 0; if (i) picture.change(i - 1); try { i ? localStorage.setItem("graphics", i - 1) : localStorage.removeItem("graphics"); } catch {} } }],
@@ -467,7 +469,7 @@ function takePrize() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.l
 let kansei = null, kanseiRun = null;
 /** Every time you drive down in either car, there's somebody waiting. */
 function inertia() {
-  if (!AKINA || kansei?.on || s.near.i > 470) return; if (s.near.i < START + 20) { kanseiRun = null; kansei?.forget(); return; } if (kanseiRun || s.speed < 8 || carId !== "ae86" && carId !== "rx7") return; kanseiRun = carId;
+  if (!AKINA || !settings.stories || kansei?.on || s.near.i > 470) return; if (s.near.i < START + 20) { kanseiRun = null; kansei?.forget(); return; } if (kanseiRun || s.speed < 8 || carId !== "ae86" && carId !== "rx7") return; kanseiRun = carId;
   if (duel?.on || query.has("demo")) return;
   const id = carId; meetKansei().then(k => k?.begin(id, () => carId === id && !duel?.on && s.near.i < 500));
 }
@@ -487,7 +489,7 @@ addEventListener("keydown", e => { if (kansei?.playing && !KEYS[e.code]) { e.pre
 let tofu = null, tofuRun = false; try { gauge.water.gold = localStorage.getItem("tofu-cup") === "1"; } catch {}
 /** Every run down Akina in the truck is a delivery. It starts as soon as you set off, or while you wait for the lights. */
 function delivery() {
-  if (!AKINA || carId !== "kei" || tofuRun || tour || duel?.on || query.has("demo")) return; if (s.near.i > 300 || s.speed < 1 && !locked) return; tofuRun = true; if (sound.song !== TOFU_SONG) sound.play("music", "only", TOFU_SONG, locked); musicOn = true; meetTofu().then(d => { if (carId === "kei" && tofuRun) d?.begin(); });
+  if (!AKINA || !settings.stories || carId !== "kei" || tofuRun || tour || duel?.on || query.has("demo")) return; if (s.near.i > 300 || s.speed < 1 && !locked) return; tofuRun = true; if (sound.song !== TOFU_SONG) sound.play("music", "only", TOFU_SONG, locked); musicOn = true; meetTofu().then(d => { if (carId === "kei" && tofuRun) d?.begin(); });
 }
 const TOFU_SONG = "Four in the Morning"; function noDelivery() { tofuRun = false; tofu?.cancel(); }
 async function meetTofu() {
@@ -495,10 +497,12 @@ async function meetTofu() {
 }
 
 // ---------- a story for some of the other cars ----------
+/** The switch for everything that turns up on the way down Akina: the inertia drift, the delivery and the stories. Off = just you and the clock. Switching it on takes effect from the next run. */
+function setStories(on) { change("stories", on); if (!on) { kansei?.cancel(); noDelivery(); noTale(); } else if (s.near.i > START + 20) kanseiRun = carId, tofuRun = taleRun = true; }
 let tales = null, taleRun = false; const TELLERS = ["ae86", "gtr", "devilz", "fc", "sil80", "pajero", "psport", "altima"], noTale = () => { taleRun = false; tales?.cancel(); };
 /** One every run, from the top. What happens is in tales.js. */
 function story() {
-  if (!AKINA || taleRun || !TELLERS.includes(carId) || tour || duel?.on || query.has("demo") || locked || s.speed < 4 || s.near.i > 300) return; taleRun = true; const id = carId; meetTales().then(t => { if (carId === id && taleRun) t?.begin(id); });
+  if (!AKINA || !settings.stories || taleRun || !TELLERS.includes(carId) || tour || duel?.on || query.has("demo") || locked || s.speed < 4 || s.near.i > 300) return; taleRun = true; const id = carId; meetTales().then(t => { if (carId === id && taleRun) t?.begin(id); });
 }
 async function meetTales() {
   try { return tales ??= (await import("./tales.js")).buildTales({ scene, calm, think, tell, touch: touchy, lights(on) { if (on !== undefined) popups.up = on; return popups.at > 0.6; }, shout(big, small, jp) { meetKansei().then(k => k?.words(2300, big, small, jp)); }, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), sparks: (...a) => sparks.emit(...a) }); } catch (e) { console.warn("no story today", e); return null; }
@@ -552,7 +556,7 @@ function draw(dt) {
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1]?.[0] ?? 130) - far) / 25, 0, 1);
-  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, allowed: !duel?.on && !kansei?.on && !tofu?.on && !tales?.on && !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight); duel?.update(paused() ? 0 : dt, s); if (!replay) { kansei?.draw(paused() ? 0 : dt, Math.min(1, left / DT)); kansei?.light(s); tofu?.draw(paused() ? 0 : dt, Math.min(1, left / DT), s); tales?.draw(paused() ? 0 : dt, Math.min(1, left / DT), s); }
+  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, quiet: AKINA && !settings.stories, allowed: !duel?.on && !kansei?.on && !tofu?.on && !tales?.on && !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight); duel?.update(paused() ? 0 : dt, s); if (!replay) { kansei?.draw(paused() ? 0 : dt, Math.min(1, left / DT)); kansei?.light(s); tofu?.draw(paused() ? 0 : dt, Math.min(1, left / DT), s); tales?.draw(paused() ? 0 : dt, Math.min(1, left / DT), s); }
   beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9)) * (tales?.dim ?? 1);       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const q of world.still) q.visible = Math.hypot(q.position.x - camera.position.x, q.position.z - camera.position.z) < LOOK.fogFar + 12;

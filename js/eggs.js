@@ -55,7 +55,7 @@ export function buildEggs(kit, tell) {
       else if (place && ALL.includes(place.id) && !done.has(place.id)) { if (still > WAIT) { done.add(place.id); start(place.id, waiting); } }
       else if (still > UFO && !ufoDone) { ufoDone = true; start("ufo", waiting); }
       if (driven > nextStar && speed > 6) { nextStar = driven + between(200, 480); start("star", () => true); }
-      if (rivalAt !== null && speed > 11 && s.near && (s.near.i - START) / (FINISH - START) > rivalAt) { rivalAt = null; start("rival", () => true); }
+      if (rivalAt !== null && speed > 11 && s.near && (s.near.i - START) / (FINISH - START) > rivalAt) { rivalAt = null; if (!info.quiet) start("rival", () => true); }
       if (AKINA && rivalAt === null && s.near?.i < START + 20 && speed < 1) rivalAt = Math.random() < 0.006 ? between(0.15, 0.7) : null;      // back at the top: maybe again on the next run
     },
     /** Lets a show move the camera. Called after the normal camera has been worked out. */

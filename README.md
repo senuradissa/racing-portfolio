@@ -73,6 +73,7 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Backfire:** after a gear change at high revs, the road cars spit flames and bang as the power comes back. Each one has its own. Lift off quickly after a long hard pull and you might get a string of small pops too.
 - **The inertia drift:** drive down Akina in the AE86 and catch the yellow FD, or take the FD and watch your mirrors.
 - **The blind attack:** further down Akina in the AE86, a yellow Civic won't let you past. It can see your headlights, so press L.
+- **Just want to set a time?** Press K on Akina, or use the settings, to switch all the stories off.
 - **Stories on Akina:** the GT-R, the Devil Z, the white FC, the Sil-Eighty and Dad's cars each have one. Take any of them down from the top and see what happens.
 - **The 4 a.m. delivery:** take the tofu truck down Akina before the sun comes up, without spilling the water. Mind the sports cars.
 - **Two GT86s in one:** press U in the GT86 to switch between the turbo version with the big wing and the standard 200 PS car it started out as. Each keeps its own best times and ghost.
