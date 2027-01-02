@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { loft, panel, workshop } from "./build.js";
 import { bright } from "./look.js";
 import { ecoloCar } from "./landmarks.js";
-import { MODELS, modelCar, wrappedCar } from "./models.js";
+import { MODELS, modelCar, paintedCar, wrappedCar } from "./models.js";
 
 // ---------- tools ----------
 const paint = (color, e) => new THREE.MeshStandardMaterial({ color, roughness: 0.3, envMapIntensity: 1.5, side: THREE.DoubleSide, ...e });
@@ -310,11 +310,35 @@ const sixSpoke = (silver, grey, k) => (sh, q, h, rim) => { sh.add(new THREE.Lath
 const chunky = (silver, grey, k) => (sh, q, h, rim) => { sh.add(new THREE.LatheGeometry([[rim * 0.72, h - 0.07], [rim * 0.86, h - 0.05], [rim * 0.94, h - 0.02], [rim, h - 0.005], [rim * 1.03, h - 0.014]].map(p => new THREE.Vector2(...p)), 34), silver, 0, 0, 0, 0, 0, -Math.PI / 2 * q); sh.add(new THREE.CircleGeometry(rim * 0.9, 26), k.dark, q * (h - 0.105), 0, 0, 0, q * Math.PI / 2, 0); for (let i = 0; i < 6; i++) sh.add(new THREE.CylinderGeometry(rim * 0.27, rim * 0.33, rim * 0.5, 4, 1).rotateY(Math.PI / 4).scale(0.24, 1, 1).translate(0, rim * 0.62, 0), silver, q * (h - 0.05), 0, 0, i / 6 * Math.PI * 2, 0, 0); sh.add(new THREE.CylinderGeometry(rim * 0.44, rim * 0.48, 0.05, 6), silver, q * (h - 0.045), 0, 0, 0, 0, Math.PI / 2); sh.add(new THREE.CylinderGeometry(rim * 0.24, rim * 0.27, 0.06, 20), grey, q * (h - 0.03), 0, 0, 0, 0, Math.PI / 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; sh.add(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 8), k.chrome, q * (h - 0.018), Math.cos(a) * rim * 0.35, Math.sin(a) * rim * 0.35, 0, 0, Math.PI / 2); } };
 
 // ---------- the yellow hatchback that only turns up on Mt. Akina ----------
+/** The picture for the yellow Civic, painted from scratch to fit Goss_Bross' model: 512 by 512, with the side of the car upside down at the top left. */
+function paintCivic(g) {
+  const shape = (colour, ...p) => { g.fillStyle = colour; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); }, line = (w, colour, ...p) => { g.strokeStyle = colour; g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }, rect = (colour, x, y, w, h) => { g.fillStyle = colour; g.fillRect(x, y, w, h); }, GAP = "#7a5c06", DARK = "#0c0d10"; g.lineJoin = g.lineCap = "round";
+  rect("#f2c313", 0, 0, 512, 512); rect("#121317", 420, 380, 62, 62);                       // yellow all over, and a black square that the bonnet borrows its colour from
+  // the side: skirt, moulding, door, handle
+  rect("#1a1a1c", 64, 24, 186, 4.5); line(1, GAP, [64, 43], [262, 43]); line(1, GAP, [64, 46.5], [262, 46.5]); line(1.2, GAP, [110, 93], [108, 62], [110, 32], [113, 16], [247, 16], [251, 40], [251, 62], [246, 93]); g.fillStyle = "#d9ab08"; g.beginPath(); g.ellipse(131.5, 72, 10, 4, 0, 0, Math.PI * 2); g.fill(); line(0.9, GAP, [122, 72], [141, 72]); rect("#d9600f", 263, 55, 10, 3);
+  // the side windows, with the door pillar between them
+  const glass = (...p) => { const q = g.createLinearGradient(20, 95, 200, 140); q.addColorStop(0, "#10141a"); q.addColorStop(0.55, "#2a323c"); q.addColorStop(1, "#12161c"); shape(DARK, ...p); g.save(); g.clip(); g.fillStyle = q; g.fillRect(0, 90, 300, 60); g.restore(); line(2.4, DARK, ...p, p[0]); }; glass([20, 97], [26, 94], [262, 92], [240, 109], [205, 131], [180, 140], [160, 142], [68, 140], [54, 132], [22, 102]); rect(DARK, 106, 93, 14, 48); rect("#f2c313", 118.5, 95, 2, 42);
+  shape(DARK, [8, 126], [14, 123], [42, 131], [62, 149], [60, 153], [8, 153]); rect(DARK, 64, 159, 100, 30); rect("#17181b", 184, 157, 60, 32); rect(DARK, 338, 96, 50, 30); rect(DARK, 2, 160, 14, 24); rect("#b9bec6", 25, 165, 18, 18);
+  // the front bumper, then the lamps and the grille
+  shape(DARK, [18, 234], [19, 218], [28, 211], [68, 210], [68, 212], [35, 217], [33, 232], [70, 234]); shape(DARK, [96, 210], [262, 210], [262, 238], [95, 238]); for (let y = 215; y < 238; y += 5) line(0.9, "#33363c", [98, y], [261, y]);
+  const lamp = [[3, 274], [10, 270], [72, 267], [80, 271], [76, 281], [62, 295], [46, 303], [16, 304], [7, 296]]; shape("#c4ccd6", ...lamp); g.save(); g.clip(); rect("#e07a14", 8, 272, 17, 26); for (const [x, y, r] of [[42, 284, 10], [60, 280, 7]]) { const q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, "#ffffff"); q.addColorStop(0.6, "#e6edf6"); q.addColorStop(1, "#8d97a5"); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); } g.restore(); line(1.8, DARK, ...lamp, lamp[0]);
+  line(2.6, DARK, [74, 285], [272, 285]); const grille = [[110, 284], [128, 270], [182, 266], [240, 269], [261, 284]]; shape("#16171a", ...grille); for (let x = 114; x < 258; x += 7) { line(0.6, "#3a3d44", [x, 283], [x + 8, 271]); line(0.6, "#3a3d44", [x + 8, 283], [x, 271]); } line(2.2, "#0a0a0c", [108, 288], [260, 288]);
+  // the windscreen, the wing, the back window
+  const pane = (...p) => { const q = g.createLinearGradient(320, 0, 500, 0); q.addColorStop(0, "#11161d"); q.addColorStop(0.45, "#39434f"); q.addColorStop(1, "#11161d"); g.fillStyle = q; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); line(2, DARK, ...p, p[0]); }; pane([321, 154], [326, 151], [490, 151], [495, 156], [498, 186], [484, 226], [335, 226], [319, 186]); rect("#101114", 333, 215, 158, 29); pane([382, 254], [496, 254], [489, 312], [483, 316], [396, 316], [390, 310]);
+  // the back: bonnet line on the roof edge, hatch, number plate and the tall lamps
+  line(1, GAP, [47, 511], [46, 442], [52, 436], [290, 436], [298, 442], [300, 511]); line(1, GAP, [105, 486], [108, 452], [118, 445], [230, 445], [240, 452], [244, 486]); g.save(); g.translate(174, 470); g.scale(1, -1); rect("#f4f4ee", -34, -16, 68, 32); g.fillStyle = "#1f6b3c"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = '700 7px "Yu Gothic", "Hiragino Sans", sans-serif'; g.fillText("57", 0, -10); g.font = '800 17px "Segoe UI", sans-serif'; g.fillText("10-547", 0, 4, 62); g.restore();
+  for (const m of [0, 1]) { g.save(); if (m) { g.translate(347, 0); g.scale(-1, 1); } const back = [[-2, 440], [45, 441], [40, 511], [18, 511], [4, 492], [-2, 476]]; shape("#a10f17", ...back); g.save(); g.clip(); rect("#e07a14", 0, 458, 46, 14); rect("#dfe5ec", 28, 459, 12, 12); rect("#c4161f", 0, 441, 46, 16); g.restore(); line(2.6, DARK, ...back, back[0]); g.restore(); }
+}
+/** The yellow Civic from the race where the blind attack was invented: Goss_Bross' model with our own paint, a black bonnet and white wheels. You can't drive it. It's only there to get in your way. */
+export function buildHatch() {
+  if (!MODELS.civic) return homemadeHatch(); const c = start(), { k, body } = c, white = paint("#eceae4", { roughness: 0.35 }); body.add(paintedCar("civic", paintCivic));
+  return done(c, wheels(c.car, [1.215, -1.392].flatMap(z => [-0.7, 0.7].map(x => [x, z, 0.311, 0.2, 0.215])), k, spoked(10, white, white, k, 0.032, 0.03)), 1.25);
+}
 /**
- * A late-90s three-door hatchback, like the one in the race where the blind attack was invented. You can't drive it: it's only there to get in your way.
+ * A spare yellow Civic, for when the model's file can't be loaded.
  * Built from scratch, from the real car's published size (4.18 m long, 1.695 wide, 1.36 tall, 2.62 between the axles) and photos. Everything is fitted onto its curved skin, so nothing floats.
  */
-export function buildHatch() {
+function homemadeHatch() {
   const c = start(), { k, shop, box, both, body } = c, yellow = paint("#f2c313", { roughness: 0.22, metalness: 0.05, side: THREE.DoubleSide }), black = paint("#111216", { roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), white = paint("#eceae4", { roughness: 0.35 }), grey = paint("#26282e", { roughness: 0.6 }), red = paint("#8d1016", { roughness: 0.15 }), lamp = paint("#b6bec8", { roughness: 0.1, metalness: 0.7 }), F = 1.31, B = -1.31, R = 0.3, ARCH = 0.345, SILL = 0.19;
   const round = new THREE.CatmullRomCurve3([[0, 2.1], [0.3, 2.085], [0.54, 2.02], [0.7, 1.88], [0.785, 1.66], [0.822, 1.35], [0.842, 0.8], [0.847, 0], [0.846, -1], [0.836, -1.6], [0.8, -1.9], [0.7, -2.045], [0.45, -2.088], [0, -2.1]].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal"), LONG = 260, plan = round.getSpacedPoints(LONG);
   const at = f => { const q = Math.max(0, Math.min(LONG, f * LONG)), n = Math.min(LONG - 1, Math.floor(q)), a = plan[n], b = plan[n + 1], m = q - n, l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: a.x + (b.x - a.x) * m, z: a.z + (b.z - a.z) * m, nx: -(b.z - a.z) / l, nz: (b.x - a.x) / l }; }, find = (x, z) => { let best = 0, d = 9; plan.forEach((q, n) => { const e = Math.hypot(q.x - x, q.z - z); if (e < d) { d = e; best = n; } }); return best / LONG; };

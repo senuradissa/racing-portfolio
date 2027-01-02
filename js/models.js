@@ -11,7 +11,7 @@ async function load(id) {
     return head;
   } catch (e) { console.warn(`Couldn't load the ${id} model, so a simpler one is used.`, e); return null; }
 }
-const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz", "gt86", "altima", "pajero", "psport"];
+const IDS = ["ae86", "rx7", "fc", "gtr", "sil80", "devilz", "gt86", "altima", "pajero", "psport", "civic"];
 export const MODELS = Object.fromEntries(await Promise.all(IDS.map(async id => [id, await load(id)])));
 
 const FINISH = { shiny: { roughness: 0.3 }, metal: { roughness: 0.26, metalness: 0.65 }, dull: { roughness: 0.88 } }, ready = {};
@@ -24,6 +24,13 @@ function assemble(model, group, paints) {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(points > 65535 ? index : Uint16Array.from(index), 1));
     if (FINISH[finish]) g.setAttribute("color", new THREE.BufferAttribute(col, 3)); return { finish, g, material: FINISH[finish] && new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 1.5, ...FINISH[finish] }) };
   });
+}
+/** A car whose picture is painted here, by the game: draw(g) gets a canvas 512 wide, laid out the way the model expects. Returns the finished body. */
+export function paintedCar(id, draw) {
+  const [p] = MODELS[id].parts, kit = ready[id] ??= (() => {
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(p.spots, v => v / 10000), 3)); g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(p.facing, v => v / 127), 3)); g.setAttribute("uv", new THREE.BufferAttribute(Float32Array.from(p.picture, v => v / 65535), 2)); g.setIndex(new THREE.BufferAttribute(p.faces, 1));
+    const c = document.createElement("canvas"), q = c.getContext("2d"); c.width = c.height = 1024; q.scale(2, 2); draw(q); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return { g, m: new THREE.MeshStandardMaterial({ map: t, roughness: 0.32, metalness: 0.05, envMapIntensity: 1.4, side: THREE.DoubleSide }) };
+  })(), mesh = new THREE.Mesh(kit.g, kit.m); mesh.castShadow = true; return mesh;
 }
 /** A car whose colours come from a picture wrapped round it, instead of from paint. A second picture says how shiny each spot is. Returns the finished body. */
 export function wrappedCar(id) {
