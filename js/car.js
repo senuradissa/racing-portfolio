@@ -9,7 +9,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildPajero, buildPajeroSport, buildAltima, buildEcolo } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildEarlyGt86, buildGt86, buildKei, buildPajero, buildPajeroSport, buildAltima, buildEcolo } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -74,6 +74,14 @@ export const CARS = {
     weight: 0.27, clearance: 0.078, spring: 114, damper: 12,
     grip: 7.1, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
   } },
+  // the GT86 as it was in its first race: no wing, no turbo, softer springs. Less grip and less push, but light on its feet, and it tells you early when it's about to slide. Not a car of its own in the garage: press U in the GT86
+  gt86early: { name: "GT86, early version", versionOf: "gt86", build: buildEarlyGt86, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, roll: 1.35, feel: {
+    topSpeed: 33, brake: 15.4, reverse: 9, coast: 2.4,
+    pedal: 4.9, turn: 2.95, calm: 21,
+    cornering: 15, downforce: 0.03, brakeShare: 0.76, gasShare: 0.32, power: 1, fade: 0.34, keep: 0.72, kick: 0.72, slideGrip: 2.2, maxAngle: 0.74, carry: 0.87,
+    weight: 0.3, clearance: 0.085, spring: 92, damper: 9.5,
+    grip: 6.6, driftGrip: 1.25, grassGrip: 3, grassSpeed: 19, gravity: 24, hills: 0.55,
+  } },
   kei: { name: "Tofu delivery truck", build: buildKei, sparks: { back: 0.9, long: 0.6, wide: 0.7 }, roll: 2.6, feel: {   // slow, soft and top-heavy. Mind the tofu
     topSpeed: 17.5, brake: 10.5, reverse: 6, coast: 2.2,
     pedal: 4, turn: 3.1, calm: 15,
@@ -122,12 +130,14 @@ export const CARS = {
   } },
 };
 /** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
-export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, psport: 180, altima: 180, kei: 190, f1: 120 };
+export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, gt86early: 150, pajero: 180, psport: 180, altima: 180, kei: 190, f1: 120 };
 // The prize only lasts for this visit. Close the tab and it goes back to its owner, so you have to win it again next time
 const WON = "won-ecolo"; let mine = false; try { mine = sessionStorage.getItem(WON) === "1"; localStorage.removeItem(WON); } catch {}
 export const unlocked = () => mine, unlock = () => { mine = true; try { sessionStorage.setItem(WON, "1"); } catch {} };
 /** The cars you can choose. */
-export const garage = () => Object.keys(CARS).filter(id => !CARS[id].prize || unlocked());
+export const garage = () => Object.keys(CARS).filter(id => !CARS[id].versionOf && (!CARS[id].prize || unlocked()));
+/** Some cars come in two versions, which share one place in the garage. base: which car it is. versions: all of them, the usual one first. */
+export const base = id => CARS[id]?.versionOf ?? id, versions = id => Object.keys(CARS).filter(k => base(k) === base(id));
 for (const c of Object.values(CARS)) {
   const f = c.feel; f.awd ??= 0;                                         // how much the front wheels help: 0 = rear-wheel drive
   f.fade ??= 0.45;                                                       // how much of its shove the back loses at speed. Lower = the gas can still break the tail loose in a fast corner

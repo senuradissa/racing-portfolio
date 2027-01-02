@@ -17,6 +17,7 @@ const VOICES = {
   gtr: { harmonics: { 1: 0.06, 3: 0.55, 6: 1, 9: 0.3, 12: 0.6, 18: 0.35, 24: 0.16 }, open: 2800, growl: 1.9, level: 0.3, turbo: 0.09 },
   // three tiny cylinders doing their best
   devilz: { harmonics: { 1: 0.1, 3: 0.8, 6: 1, 9: 0.45, 12: 0.5, 18: 0.25, 24: 0.1 }, open: 2400, growl: 2.6, level: 0.32, turbo: 0.11 },
+  gt86early: { harmonics: { 1: 0.15, 2: 0.5, 3: 0.18, 4: 1, 5: 0.15, 6: 0.45, 8: 0.4, 12: 0.18, 16: 0.08 }, open: 2600, growl: 1.9, level: 0.3 },
   gt86: { harmonics: { 1: 0.3, 2: 0.7, 3: 0.35, 4: 1, 5: 0.3, 6: 0.6, 8: 0.5, 12: 0.25, 16: 0.12 }, open: 3000, growl: 2.3, level: 0.3, turbo: 0.09 },
   ecolo: { harmonics: { 2: 0.3, 4: 1, 8: 0.35, 12: 0.15 }, open: 5200, growl: 0.8, level: 0.14 },
   psport: { harmonics: { 1: 0.07, 3: 0.65, 6: 1, 9: 0.3, 12: 0.45, 18: 0.18 }, open: 2100, growl: 1.5, level: 0.26 },

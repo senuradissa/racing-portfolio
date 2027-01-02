@@ -11,6 +11,7 @@ The engine model in `js/drivetrain.js` works in real units. `PACE` (2.8) then ma
 | GT-R R32 | 280 PS, 353 Nm | 1,430 kg | 5.6 to 5.7 s | 5.9 s | 251 km/h | 252 km/h | 0.45 s |
 | Devil Z (S30) | 600 PS, 650 Nm | about 1,150 kg (guess) | none | 4.7 s | none, "over 300" in the story | 320 km/h | 0.38 s |
 | GT86, turbo | 258 PS, 303 Nm | 1,240 kg | none (standard car: 7.6 s) | 6.0 s | over 230 km/h | 257 km/h | 0.30 s |
+| GT86, early version | 200 PS, 205 Nm | about 1,230 kg (guess) | 7.6 s | 7.6 s | 226 km/h | 228 km/h | 0.30 s |
 | Pajero Mk4, 3.5 V6 automatic | 200 PS, 309 Nm | about 2,100 kg (guess) | about 13 s | 12.4 s | about 182 km/h | 191 km/h | 0.55 s |
 | Altima 2.5 S, automatic (2004) | 175 hp, 244 Nm | 1,378 kg | 0-60 mph in 7.5 to 8.4 s | 9.6 s | 205 km/h | 210 km/h | 0.50 s |
 | Pajero Sport, 3.0 V6 automatic (2000) | 177 PS, 255 Nm | 1,940 kg | 11.6 to 14.4 s | 13.8 s | 175 km/h | 185 km/h | 0.55 s |
@@ -25,6 +26,7 @@ A real F1 gearbox changes gear almost instantly. The game's is slower on purpose
 
 ## Sources
 
+- GT86, early version: how the car was in its first race in the story, before the turbo. The [fan wiki](https://mfghost.fandom.com/wiki/Kanata_Rivington%27s_Toyota_86) lists its parts, and [Best Car](https://bestcarweb.jp/mf-ghost/365034) says the turbo came after the second race. Standard figures from [Australian Car Reviews](https://australiancar.reviews/_pdfs/Toyota_86_ZN6_Specifications_201206.pdf) and [CarExpert](https://www.carexpert.com.au/toyota/86/2012-gt-2l-coupe-rwd-petrol-manual-jo85wkgs20121012). The dip in the torque curve is well known, but its exact shape is my estimate.
 - Pajero Sport: my dad's old one. [Auto-Data](https://www.auto-data.net/en/mitsubishi-pajero-sport-i-k90-3.0-i-v6-24v-177hp-automatic-24529) for the 3.0 V6 automatic, which is a guess at which engine it had. The gear ratios and drag are my estimates.
 - Altima: my dad's too. [Auto123](https://www.auto123.com/en/new-cars/technical-specs/nissan/altima/2004/base/25-s/) and [MyCarSpecs](https://www.mycarspecs.com/car/2004-nissan-altima-base-25-s) for the 2.5 S, the same 2.5 litre four-cylinder engine as his. The automatic's gear ratios come from a single listing.
 - Pajero: my dad's car. I made its body myself by turning a picture into a 3D model with [TRELLIS](https://huggingface.co/microsoft/TRELLIS-image-large) (MIT licence), then the wheels were cut out and replaced and the colours evened out. Power, torque and road-test figures are from a [3.5 V6 Brazilian Pajero](https://www.fichacompleta.com.br/en/carros/mitsubishi/pajero-hpe-3-5-v6-2016), which may differ a little from this one. The gear ratios are from Mitsubishi's manual for the [V5A51 automatic](https://gearboxlist.com/mitsubishi/v5a51/). Its weight, its drag and its final drive (4.3) aren't confirmed.

@@ -16,6 +16,7 @@ const CARS = {
   sil80: { pipes: [[-0.48, 0.24, -2.26]], size: 1, bang: [0.7, 112, 1700], often: 0.9, blue: 0.2, pops: [0.6, 5] },
   gtr: { pipes: [[0.5, 0.25, -2.26]], size: 1.05, bang: [0.7, 98, 1500], often: 0.85, blue: 0.3, pops: [0.5, 4] },
   devilz: { pipes: [[0.53, 0.3, -2.12]], size: 1.5, bang: [1, 82, 1400], often: 1, blue: 0.15, pops: [0.9, 6] },
+  gt86early: { pipes: [[0.545, 0.318, -2], [-0.545, 0.318, -2]], size: 0.6, bang: [0.35, 135, 1700], often: 0.3, blue: 0.3, pops: [0.18, 3] },      // the standard exhaust keeps nearly all of it quiet
   gt86: { pipes: [[0.56, 0.325, -2.08], [-0.56, 0.325, -2.08]], size: 0.95, bang: [0.7, 120, 1800], often: 0.9, blue: 0.35, pops: [0.55, 4] },
 };
 // for the pops. Revs are a share of the redline, times are in seconds

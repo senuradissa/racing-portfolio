@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { buildWorld, drawMap, props } from "./world.js";
-import { BOX, CARS, FEEL, TO_BEAT, garage, unlock, unlocked, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
+import { BOX, CARS, FEEL, TO_BEAT, base, garage, versions, unlock, unlocked, chooseCar, fitGear, gearbox, newState, placeOnTrack, shiftGear, step } from "./car.js";
 import { kerbAt, nearest, progress, pts, wrap, HALF, LOOP, N, START as LINE } from "./track.js";
 import { AKINA, MAP, openMap } from "./maps.js";
 import { groundHeight, slopes } from "./height.js";
@@ -43,7 +43,7 @@ beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.posit
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
 const ghost = buildGhost(scene), gauge = buildGauge($("gauge")); let carId = query.get("car") || "ae86", model; const parked = {};
-try { carId = query.get("car") || (unlocked() && sessionStorage.getItem("car")) || localStorage.getItem("car") || carId; } catch {} if (!garage().includes(carId)) carId = "ae86";
+try { carId = query.get("car") || (unlocked() && sessionStorage.getItem("car")) || localStorage.getItem("car") || carId; } catch {} if (!garage().includes(base(carId))) carId = "ae86";
 // pop-up headlights: 1 = up, 0 = shut. They take half a second to move
 const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
@@ -51,7 +51,7 @@ const flames = buildBackfire(); let wasShifting = false, wasGear = 0, flash = 0;
 const bounce = buildBounce();                                  // the F1 car's porpoising
 /** The cars you're not driving wait in the garages at Spa, or in the car park on Akina. Dad's cars always stand together: in one garage of their own, or in spaces next to each other. */
 function parkCars(id) {
-  const others = garage().filter(k => k !== id), dads = others.filter(k => CARS[k].dad), rest = others.filter(k => !CARS[k].dad), bays = world.pits.bays, n = bays.length, where = [];
+  const others = garage().filter(k => k !== base(id)), dads = others.filter(k => CARS[k].dad), rest = others.filter(k => !CARS[k].dad), bays = world.pits.bays, n = bays.length, where = [];
   if (others.length <= n) [...rest, ...dads].forEach((k, i) => where.push([k, bays[i], 0]));                     // a space each
   else { dads.forEach((k, i) => where.push([k, bays[n - 1], (i - (dads.length - 1) / 2) * (dads.length > 2 ? 2.3 : 3)])); const two = rest.length - (n - 1); rest.forEach((k, i) => { const second = i >= n - 1, at = second ? i - (n - 1) : i; where.push([k, bays[at], at < two ? second ? 1.75 : -1.75 : 0]); }); }      // more cars than garages, so some of them share
   for (const [k, bay, aside] of where) {
@@ -61,7 +61,7 @@ function parkCars(id) {
 }
 const brakes = buildBrakes();                                  // glowing discs, and the fade on Mt. Akina
 function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car); brakes.use(id, model);
-  parkCars(id); if (parked[id]) scene.remove(parked[id]);
+  parkCars(id); if (parked[base(id)]) scene.remove(parked[base(id)]); if (versions(id).length > 1) try { localStorage.setItem("version-" + base(id), id); } catch {}
   try { if (CARS[id].prize) sessionStorage.setItem("car", id); else { sessionStorage.removeItem("car"); localStorage.setItem("car", id); } } catch {} }
 useCar(carId);
 function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
@@ -186,6 +186,10 @@ function updateTips() {
 }
 
 // ---------- controls ----------
+/** The version of a car you drove last. */
+const version = id => { let v = null; try { v = localStorage.getItem("version-" + id); } catch {} return versions(id).includes(v) ? v : id; };
+/** Swap to another car on the spot. Each one has its own best times and ghost, so the lap starts again. */
+function changeTo(id) { useCar(id); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; }
 const KEYS = { KeyW: "gas", ArrowUp: "gas", KeyS: "brake", ArrowDown: "brake", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right", Space: "drift", KeyB: "look" };
 addEventListener("keydown", e => {
   if (paused() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -198,7 +202,8 @@ addEventListener("keydown", e => {
   if (e.code === "KeyO") { openSettings(); e.preventDefault(); }
   if (e.code === "KeyR") { duel?.cancel(); kansei?.cancel(); raceStart(); }
   if (e.code === "KeyP") openMap(AKINA ? "spa" : "akina");
-  if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; const ids = garage(); useCar(ids[(ids.indexOf(carId) + 1) % ids.length]); fitGear(s); loadBest(); loadDrift(); Object.assign(lap, { running: false, next: 0, last: null, marks: [] }); sectorColours = ["", "", ""]; say(CARS[carId].name); }
+  if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; const ids = garage(); changeTo(version(ids[(ids.indexOf(base(carId)) + 1) % ids.length])); say(CARS[carId].name); if (versions(carId).length > 1) tell(touchy ? "This one has two versions: see the menu" : "Press U for its other version"); }
+  if (e.code === "KeyU") { const all = versions(carId); if (all.length < 2) say("Only the GT86 has a second version", 2200); else { duel?.cancel(); changeTo(all[(all.indexOf(carId) + 1) % all.length]); say(CARS[carId].versionOf ? "GT86: early version, 200 PS" : "GT86: turbo version, 258 PS", 2400); } }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyH") say(ghost.toggle() ? ghost.best ? "Ghost on" : "Ghost on: finish a lap first" : "Ghost off");
   if (e.code === "KeyC") say("Camera: " + cams.next());
@@ -334,7 +339,7 @@ const FIVE = [2062, 2177, 2318, 2427, 2555], SHOCK = ["No way... in the gutter?!
 // The GT86 belongs to somebody who learned to drive from the AE86's driver, and one person watching is old enough to recognise the trick. Said once a run
 const TAUGHT = "Heh... so you finally pulled it out, huh? That's no circuit technique. I've only ever seen one other car do that here: an old eighty-six. So that's who taught you.";
 function shocked() {
-  if (!AKINA || carId !== "ae86" && carId !== "gt86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (carId === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
+  if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
   think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
 }
 let left = 0;                                                       // time the physics hasn't used yet
