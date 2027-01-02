@@ -454,7 +454,7 @@ async function challenge(time) {
 }
 async function meet() {
   try { duel ??= (await import("./duel.js")).buildDuel({
-    scene, camera, world, calm, fmt, car: () => carId, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade, locked: () => locked,
+    scene, camera, world, calm, fmt, car: () => carId, beat: () => TO_BEAT[carId], ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade, locked: () => locked,
     /** Both cars on the line, side by side, and the lights come on. */
     toTop(side) { raceStart(); const p = pts[START]; s.x = p.x + p.tz * side; s.z = p.z - p.tx * side; s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z); cams.snap(); },
     /** Build the prize while they're still talking, so nothing has to wait for it later. */

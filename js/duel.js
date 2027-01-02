@@ -6,7 +6,9 @@ import { groundHeight } from "./height.js";
 import { CARS } from "./car.js";
 import { pts, corner, wrap, HALF, N, START, FINISH, LENGTH } from "./track.js";
 
-const QUICKER = [5, 3, 2, 1];                                        // how many seconds faster than you they go: the first time, and after each race you lose
+const EASIER = [1, 0.65, 0.4, 0.25];                                 // how much of that gap is left after each race you lose
+/** How many seconds faster than you they go. About 5 if you only just beat the time, down to 2 if you were a fifth quicker than it, because the last few seconds are the hardest to find. */
+export const gap = (time, beat, lost) => Math.max(0.5, (5 - 3 * Math.min(1, Math.max(0, 1 - time / beat) / 0.2)) * EASIER[Math.min(lost, EASIER.length - 1)]);
 const STEP = LENGTH / N, GRID = START - 9, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** When the mystery car passes each slice of road, in seconds after the green light, so that it takes exactly `time` from the start line to the finish. */
 export function plan(time) {
@@ -18,7 +20,7 @@ export function plan(time) {
 }
 
 /**
- * kit: { scene, camera, world, calm, ready, sound, fade, fmt, car(), toTop(side), locked(), win() }
+ * kit: { scene, camera, world, calm, ready, sound, fade, fmt, car(), beat(): the time this car had to beat, toTop(side), locked(), win() }
  * Goes through: talking -> black screen -> lights and race -> talking -> the prize.
  */
 export function buildDuel(kit) {
@@ -46,7 +48,7 @@ export function buildDuel(kit) {
     get on() { return phase !== "off"; }, get holding() { return holding; }, get racing() { return phase === "race"; }, cancel,
     /** You've just been quick enough. time: yours. */
     begin(time) {
-      const tries = lost[kit.car()] ?? 0; target = Math.round((time - QUICKER[Math.min(tries, QUICKER.length - 1)]) * 1000) / 1000; result = null; talk([["???", tries ? `${kit.fmt(time)}. Back again? I like that.` : `${kit.fmt(time)}. So you're the one who beat my time.`], ["???", `I can do ${kit.fmt(target)}. Come back up to the top, and let's settle this properly.`]], async () => {
+      const tries = lost[kit.car()] ?? 0; target = Math.round((time - gap(time, kit.beat(), tries)) * 1000) / 1000; result = null; talk([["???", tries ? `${kit.fmt(time)}. Back again? I like that.` : `${kit.fmt(time)}. So you're the one who beat my time.`], ["???", `I can do ${kit.fmt(target)}. Come back up to the top, and let's settle this properly.`]], async () => {
         phase = "black"; t = 0; holding = true; at = plan(target); i = 0; clock = 0; h = null; off = -SIDE * HALF; shown = 1; await kit.ready(group); if (phase !== "black") return; while (t < 0.75) await new Promise(r => setTimeout(r, 30)); if (phase !== "black") return;
         kit.toTop(SIDE * HALF); kit.scene.add(group); phase = "race"; holding = false; t = 0;
       });
