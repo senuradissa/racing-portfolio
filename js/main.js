@@ -500,8 +500,14 @@ function watchSpeed(now) {
   if (slow >= 3 && picture.level > 0 && picture.wanted === picture.level) { slow = 0; picture.change(picture.level - 1); say("Graphics turned down to run smoother"); }
 }
 let prev = performance.now();
-function frame(now) {
-  requestAnimationFrame(frame);                            // first, so one mistake further down can never stop the game
+/** If something goes wrong while drawing, carry on with the next picture. Nothing but failures for two seconds means it's stuck, so start the page again, at most once a minute. On my own PC it also says what broke. */
+let broken = 0; const HOME = ["localhost", "127.0.0.1"].includes(location.hostname);
+function trouble(e) {
+  if (!broken++) { console.error(e); try { localStorage.setItem("last-problem", new Date().toISOString() + " " + (e?.stack || e)); } catch {} tell(HOME ? "Broke: " + (e?.message || e) : "Sorry, something went wrong"); } if (broken !== 120) return;
+  let last = 0; try { last = +sessionStorage.getItem("restarted") || 0; sessionStorage.setItem("restarted", Date.now()); } catch { return; } if (Date.now() - last > 60000) location.reload();
+}
+function frame(now) { requestAnimationFrame(frame); try { onePicture(now); broken = 0; } catch (e) { trouble(e); } }
+function onePicture(now) {
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
   if (replay && !paused()) playReplay(dt);
   if (!paused() && !replay) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
