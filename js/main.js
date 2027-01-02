@@ -343,10 +343,10 @@ function brakeDust(dt) {
 }
 function tyreSmoke(dt) {
   brakeDust(dt);
-  const spin = frontSpin(); if (spin > 0.05) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * 1.65 + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * 1.65 - Math.sin(s.h) * o, s.vx, s.vz, spin, dt);
+  const spin = frontSpin(); if (spin > 0.05) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * 1.65 + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * 1.65 - Math.sin(s.h) * o, s.vx, s.vz, spin * 0.55, dt);
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
   const four = FEEL.rally && Math.abs(s.slide) > 1.6;                     // a four-wheel drift smokes from all four tyres, a little each
-  if (four && !s.air && s.onTrack && !locked) { const k = 0.3 + 0.5 * sliding; for (const f of [1.5, -1.6]) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o, s.vx, s.vz, k, dt); }
+  if (four && !s.air && s.onTrack && !locked) { const k = 0.15 + 0.28 * sliding; for (const f of [1.5, -1.6]) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o, s.vx, s.vz, k, dt); }
   else if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
 }
 /** Bang! How big depends on the revs and how far down your foot is. */
@@ -495,13 +495,13 @@ async function meetTofu() {
 }
 
 // ---------- a story for some of the other cars ----------
-let tales = null, taleRun = false; const TELLERS = ["gtr", "devilz", "fc", "sil80", "pajero", "psport", "altima"], noTale = () => { taleRun = false; tales?.cancel(); };
+let tales = null, taleRun = false; const TELLERS = ["ae86", "gtr", "devilz", "fc", "sil80", "pajero", "psport", "altima"], noTale = () => { taleRun = false; tales?.cancel(); };
 /** One every run, from the top. What happens is in tales.js. */
 function story() {
   if (!AKINA || taleRun || !TELLERS.includes(carId) || tour || duel?.on || query.has("demo") || locked || s.speed < 4 || s.near.i > 300) return; taleRun = true; const id = carId; meetTales().then(t => { if (carId === id && taleRun) t?.begin(id); });
 }
 async function meetTales() {
-  try { return tales ??= (await import("./tales.js")).buildTales({ scene, calm, think, tell, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), sparks: (...a) => sparks.emit(...a) }); } catch (e) { console.warn("no story today", e); return null; }
+  try { return tales ??= (await import("./tales.js")).buildTales({ scene, calm, think, tell, touch: touchy, lights(on) { if (on !== undefined) popups.up = on; return popups.at > 0.6; }, shout(big, small, jp) { meetKansei().then(k => k?.words(2300, big, small, jp)); }, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), sparks: (...a) => sparks.emit(...a) }); } catch (e) { console.warn("no story today", e); return null; }
 }
 
 // ---------- replay: your best lap, filmed by the TV cameras ----------

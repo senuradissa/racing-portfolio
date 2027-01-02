@@ -30,7 +30,7 @@ export function buildKansei(kit) {
   }
   // the big words, and the lines rushing in behind them
   const box = document.createElement("div"); box.id = "kansei"; box.hidden = true; box.innerHTML = '<i></i><u lang="ja" aria-hidden="true">慣性ドリフト</u><p role="status"><b></b><em></em></p>'; document.body.append(box); let wordsTimer;
-  function words(ms) { clearTimeout(wordsTimer); box.hidden = false; box.querySelector("b").textContent = "NANI?!"; box.querySelector("em").textContent = "KANSEI DORIFTO?!"; void box.offsetWidth; box.classList.add("show"); kit.sound("slam"); kit.sound("music", "drop"); wordsTimer = setTimeout(quiet, ms); }
+  function words(ms, big = "NANI?!", small = "KANSEI DORIFTO?!", jp = "慣性ドリフト") { clearTimeout(wordsTimer); box.hidden = false; box.querySelector("b").textContent = big; box.querySelector("em").textContent = small; box.querySelector("u").textContent = jp; box.classList.toggle("long", jp.length > 6); box.classList.toggle("one", !small); void box.offsetWidth; box.classList.add("show"); kit.sound("slam"); kit.sound("music", "drop"); wordsTimer = setTimeout(quiet, ms); }
   function quiet() { clearTimeout(wordsTimer); box.classList.remove("show"); box.hidden = true; }
 
   let phase = "off", id = null, it = null, j = 0, v = 0, off = 0, yaw = null, was = null, pos = null, lastI = 0, stuck = 0, spin = 0, leave = 0, goal = 0, told = new Set(), rec = [], clip = null, ramp = 1, after = -1, side = 0, sideAt = -9, flip = 0, last = 0, hit = false, caught = -1, clock = 0, trail = null, memory = null, zoom = 50;
@@ -52,7 +52,7 @@ export function buildKansei(kit) {
   function roll() { const from = Math.max(0, flip - Math.round(0.85 * RATE)); it.car.visible = !mine86(); clip = { at: from, flip, end: rec.length - 1.01, slammed: false, slow: clamp((rec.length - flip) / RATE / 3.6, 0.26, 0.7) }; phase = "clip"; kit.sound("music", "cut"); zoom = 50; document.body.classList.add("filming"); kit.sound("whoosh"); if (trail) { trail.at = trail.now - (rec.length - flip) / RATE; memory = trail; } }
 
   return {
-    get on() { return phase !== "off"; }, get playing() { return phase === "clip"; }, cancel,
+    get on() { return phase !== "off"; }, get playing() { return phase === "clip"; }, cancel, words,
     /** What the replay needs to show it again: when it happened in the lap, and where the other car was. */
     get memory() { return memory; }, forget() { memory = null; },
     async begin(car, still) {
