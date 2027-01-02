@@ -1,4 +1,4 @@
-// The mystery driver of Mt. Akina. Beat their time and they want a race. They always run exactly the time you had to beat. Win, and their car is yours.
+// The mystery driver of Mt. Akina. Beat their time and they want a race. They look at the time you've just set, and go a few seconds faster. Win, and their car is yours.
 // This file only loads when somebody is fast enough.
 import * as THREE from "three";
 import { bright, softDot } from "./look.js";
@@ -6,6 +6,7 @@ import { groundHeight } from "./height.js";
 import { CARS } from "./car.js";
 import { pts, corner, wrap, HALF, N, START, FINISH, LENGTH } from "./track.js";
 
+const QUICKER = [5, 3, 2, 1];                                        // how many seconds faster than you they go: the first time, and after each race you lose
 const STEP = LENGTH / N, GRID = START - 9, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** When the mystery car passes each slice of road, in seconds after the green light, so that it takes exactly `time` from the start line to the finish. */
 export function plan(time) {
@@ -25,7 +26,7 @@ export function buildDuel(kit) {
   const group = new THREE.Group(), body = CARS.ecolo.build(), paint = new THREE.MeshStandardMaterial({ color: "#07080c", roughness: 0.3, metalness: 0.4, transparent: true }), DOT = softDot([[0, 1], [0.3, 0.5], [0.65, 0.12], [1, 0]]);
   body.car.traverse(o => { if (o.isMesh) { o.material = paint; o.castShadow = false; } o.frustumCulled = false; }); const car = new THREE.Group(); car.rotation.order = "YXZ"; car.add(body.car); group.add(car);
   const light = (color, size, x, y, z) => { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); l.scale.setScalar(size); l.position.set(x, y, z); car.add(l); return l; }, lamps = [light(bright("#ffe9b8", 1.5), 2, 0.57, 1.13, 1.75), light(bright("#ffe9b8", 1.5), 2, -0.57, 1.13, 1.75), light(bright("#ff2a1f", 1.5), 1.3, 0.55, 1.3, -2.05), light(bright("#ff2a1f", 1.5), 1.3, -0.55, 1.3, -2.05), light(bright("#4f9bff", 2), 1, 0, 2.62, -0.5)];      // the blue one is a clue
-  let phase = "off", t = 0, lines = [], n = 0, typed = 0, after = null, holding = false, at = [], i = 0, clock = 0, h = null, off = 0, target = 0, shown = 1, result = null;
+  let phase = "off", t = 0, lines = [], n = 0, typed = 0, after = null, holding = false, at = [], i = 0, clock = 0, h = null, off = 0, target = 0, shown = 1, result = null; const lost = {};      // races lost in each car
 
   function talk(list, next, hold = true) { lines = list; n = 0; after = next; holding = hold; phase = "talk"; line(); }
   function line() { t = typed = 0; who.textContent = lines[n][0]; whole.textContent = lines[n].join(": "); words.textContent = ""; box.hidden = false; box.classList.remove("thought"); box.classList.toggle("quiet", !holding); requestAnimationFrame(() => box.classList.add("show")); }
@@ -43,16 +44,16 @@ export function buildDuel(kit) {
   }
   return {
     get on() { return phase !== "off"; }, get holding() { return holding; }, get racing() { return phase === "race"; }, cancel,
-    /** You've just been quick enough. time: yours, beat: theirs. */
-    begin(time, beat) {
-      target = beat; result = null; talk([["???", `${kit.fmt(time)}. So you're the one who beat my time.`], ["???", "Come back up to the top. Let's settle this properly."]], async () => {
+    /** You've just been quick enough. time: yours. */
+    begin(time) {
+      const tries = lost[kit.car()] ?? 0; target = Math.round((time - QUICKER[Math.min(tries, QUICKER.length - 1)]) * 1000) / 1000; result = null; talk([["???", tries ? `${kit.fmt(time)}. Back again? I like that.` : `${kit.fmt(time)}. So you're the one who beat my time.`], ["???", `I can do ${kit.fmt(target)}. Come back up to the top, and let's settle this properly.`]], async () => {
         phase = "black"; t = 0; holding = true; at = plan(target); i = 0; clock = 0; h = null; off = -SIDE * HALF; shown = 1; await kit.ready(group); if (phase !== "black") return; while (t < 0.75) await new Promise(r => setTimeout(r, 30)); if (phase !== "black") return;
         kit.toTop(SIDE * HALF); kit.scene.add(group); phase = "race"; holding = false; t = 0;
       });
     },
     /** You crossed the finish line. Returns true if this was the race. */
     finished() {
-      if (phase !== "race") return false; result = "won"; kit.prepare().catch(() => {}); kit.sound("chime", true);
+      if (phase !== "race") return false; result = "won"; lost[kit.car()] = 0; kit.prepare().catch(() => {}); kit.sound("chime", true);
       talk([["???", "...No way."], ["???", "I've never lost on this mountain. Fine. A deal's a deal."], ["???", "The car's yours. Take good care of it."]], () => { phase = "prize"; t = 0; holding = true; }); return true;
     },
     update(dt, s) {
@@ -64,7 +65,7 @@ export function buildDuel(kit) {
       if (!kit.locked()) clock += dt; const p = place(), gap = (p.j - s.near.i) * STEP, mine = (s.x - pts[s.near.i].x) * pts[s.near.i].tz - (s.z - pts[s.near.i].z) * pts[s.near.i].tx; if (Math.abs(gap) < 12 && clock > 2) off += ((mine > 0 ? -1 : 1) * SIDE * HALF - off) * Math.min(1, dt * 1.6);      // it gives you room
       h = h === null ? p.want : h + Math.atan2(Math.sin(p.want - h), Math.cos(p.want - h)) * Math.min(1, dt * 8); car.position.set(p.x, groundHeight(p.x, p.z), p.z); car.rotation.y = h; car.rotation.x = -Math.atan((groundHeight(p.x + Math.sin(h) * 1.5, p.z + Math.cos(h) * 1.5) - groundHeight(p.x - Math.sin(h) * 1.5, p.z - Math.cos(h) * 1.5)) / 3);
       const close = Math.hypot(p.x - s.x, p.z - s.z), ended = p.j > N - 12 ? 0 : 1; shown += ((close < 3.4 ? 0.3 : 1) * ended - shown) * Math.min(1, dt * 6); paint.opacity = shown; for (const l of lamps) l.material.opacity = shown; const v = clock > 0 ? STEP / Math.max(0.01, at[i + 1] - at[i]) : 0; kit.sound("hum", "engine", 0.07 * shown * clamp(1 - Math.abs(gap) / 60) ** 1.5, 180 + v * 17);      // you can drive through it, and it turns see-through when you do
-      if (phase === "race" && p.j >= FINISH) { result = "lost"; kit.sound("blip", 330, 0.5, 0.1, "triangle", 165); talk([["???", "Too slow."], ["???", `Do ${kit.fmt(target)} again and I might give you another go.`]], () => { gone(); }, false); }
+      if (phase === "race" && p.j >= FINISH) { result = "lost"; lost[kit.car()] = (lost[kit.car()] ?? 0) + 1; kit.sound("blip", 330, 0.5, 0.1, "triangle", 165); talk([["???", "Too slow."], ["???", `Set me another good time and you'll get another go. I might even take it a little easier.`]], () => { gone(); }, false); }
     },
   };
 }

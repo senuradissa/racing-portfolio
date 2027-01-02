@@ -450,11 +450,11 @@ let duel = null;
 async function challenge(time) {
   if (duel?.finished() || duel?.on || unlocked() || guide.on) return; const beat = TO_BEAT[carId]; if (!beat) return;
   if (time >= beat) { setTimeout(() => tell(`Somebody has done it in ${fmt(beat)}`), tofu?.on || CARS[carId].dad ? 7600 : 2800); return; }
-  await new Promise(r => setTimeout(r, tofu?.on || CARS[carId].dad ? 7000 : 1500)); if (await meet()) duel.begin(time, beat);
+  await new Promise(r => setTimeout(r, tofu?.on || CARS[carId].dad ? 7000 : 1500)); if (await meet()) duel.begin(time);
 }
 async function meet() {
   try { duel ??= (await import("./duel.js")).buildDuel({
-    scene, camera, world, calm, fmt, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade, locked: () => locked,
+    scene, camera, world, calm, fmt, car: () => carId, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade, locked: () => locked,
     /** Both cars on the line, side by side, and the lights come on. */
     toTop(side) { raceStart(); const p = pts[START]; s.x = p.x + p.tz * side; s.z = p.z - p.tx * side; s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z); cams.snap(); },
     /** Build the prize while they're still talking, so nothing has to wait for it later. */
@@ -622,7 +622,7 @@ if (query.has("view") || query.has("top")) cams.view = query.has("top") ? 3 : Ma
 for (let t = 0; t < (+query.get("ff") || 0); t += DT) tick();
 if (query.has("demo")) document.documentElement.dataset.state = JSON.stringify({ last: lap.last, best: lap.best, sectors: lap.bestS, speed: s.speed, onTrack: s.onTrack, clock });
 if (query.has("guide")) startGuide();
-if (query.get("egg") === "duel") { if (AKINA) meet().then(ok => ok && duel.begin(TO_BEAT[carId] - 0.5, TO_BEAT[carId])); else openMap("akina", "", "egg=duel"); } else if (query.has("egg")) { const id = query.get("egg"), p = PLACES.find(q => q.id === id); if (p) jumpTo(p); eggs.ask(id); }      // try one out: ?egg=ufo
+if (query.get("egg") === "duel") { if (AKINA) meet().then(ok => ok && duel.begin(TO_BEAT[carId] - 0.5)); else openMap("akina", "", "egg=duel"); } else if (query.has("egg")) { const id = query.get("egg"), p = PLACES.find(q => q.id === id); if (p) jumpTo(p); eggs.ask(id); }      // try one out: ?egg=ufo
 if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
 { let seen = false; try { seen = sessionStorage.getItem("toured-" + MAP) === "1"; sessionStorage.setItem("toured-" + MAP, "1"); } catch {} if (query.has("tour") || ((!query.size || query.toString() === "map=akina") && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
