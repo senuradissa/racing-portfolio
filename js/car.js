@@ -81,21 +81,21 @@ export const CARS = {
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
-  pajero: { name: "Mitsubishi Pajero (Dad's car)", build: buildPajero, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.3, feel: {       // tall, heavy and in no hurry. It leans a lot and runs out of grip early, but it hardly notices the grass
+  pajero: { name: "Mitsubishi Pajero (Dad's car)", build: buildPajero, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.3, feel: {       // tall, heavy and in no hurry. It leans a lot and runs out of grip early, but it hardly notices the grass
     topSpeed: 25, brake: 13, reverse: 7, coast: 2.6,
     pedal: 4, turn: 2.7, calm: 17,
     cornering: 12.4, downforce: 0, brakeShare: 0.76, gasShare: 0.25, power: 0.6, fade: 0.4, keep: 0.3, kick: 0.6, slideGrip: 2.3, maxAngle: 0.5, carry: 0.8, awd: 0.5,
     weight: 0.36, clearance: 0.19, spring: 60, damper: 5.5,
     grip: 5.6, driftGrip: 1.5, grassGrip: 5, grassSpeed: 24, gravity: 24, hills: 0.5,
   } },
-  psport: { name: "Pajero Sport (Dad's old one)", build: buildPajeroSport, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.1, feel: {       // the older, lighter Pajero. Still leans and still shrugs off grass, but easier to throw about, and its tail will come round if you ask
+  psport: { name: "Pajero Sport (Dad's old one)", build: buildPajeroSport, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.1, feel: {       // the older, lighter Pajero. Still leans and still shrugs off grass, but easier to throw about, and its tail will come round if you ask
     topSpeed: 24, brake: 12.4, reverse: 7, coast: 2.6,
     pedal: 4.1, turn: 2.8, calm: 17,
     cornering: 12.2, downforce: 0, brakeShare: 0.77, gasShare: 0.25, power: 0.72, fade: 0.38, keep: 0.4, kick: 0.66, slideGrip: 2, maxAngle: 0.58, carry: 0.8, awd: 0.4,
     weight: 0.37, clearance: 0.18, spring: 58, damper: 5,
     grip: 5.5, driftGrip: 1.45, grassGrip: 4.9, grassSpeed: 23, gravity: 24, hills: 0.5,
   } },
-  altima: { name: "Nissan Altima (Dad's car)", build: buildAltima, sparks: { back: 1.2, long: 1, wide: 0.8 }, roll: 1.7, feel: {       // a big comfy saloon pulled along by its front wheels. Push too hard and the nose runs wide. Lift off and it tucks back in
+  altima: { name: "Nissan Altima (Dad's car)", build: buildAltima, dad: true, sparks: { back: 1.2, long: 1, wide: 0.8 }, roll: 1.7, feel: {       // a big comfy saloon pulled along by its front wheels. Push too hard and the nose runs wide. Lift off and it tucks back in
     plough: 0.17, flick: 2, hold: 2.6,
     topSpeed: 30, brake: 13.8, reverse: 8, coast: 2.5,
     pedal: 4.6, turn: 2.75, calm: 19,

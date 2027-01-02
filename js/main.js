@@ -49,12 +49,19 @@ const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THR
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
 const flames = buildBackfire(); let wasShifting = false, wasGear = 0, flash = 0; const TAIL = new THREE.Color("#ff2a1f"), FIRE = new THREE.Color("#ff8a3a"); rig.add(flames.group);      // exhaust flames after a gear change
 const bounce = buildBounce();                                  // the F1 car's porpoising
+/** The cars you're not driving wait in the garages at Spa, or in the car park on Akina. Dad's cars always stand together: in one garage of their own, or in spaces next to each other. */
+function parkCars(id) {
+  const others = garage().filter(k => k !== id), dads = others.filter(k => CARS[k].dad), rest = others.filter(k => !CARS[k].dad), bays = world.pits.bays, n = bays.length, where = [];
+  if (others.length <= n) [...rest, ...dads].forEach((k, i) => where.push([k, bays[i], 0]));                     // a space each
+  else { dads.forEach((k, i) => where.push([k, bays[n - 1], (i - (dads.length - 1) / 2) * (dads.length > 2 ? 2.3 : 3)])); const two = rest.length - (n - 1); rest.forEach((k, i) => { const second = i >= n - 1, at = second ? i - (n - 1) : i; where.push([k, bays[at], at < two ? second ? 1.75 : -1.75 : 0]); }); }      // more cars than garages, so some of them share
+  for (const [k, bay, aside] of where) {
+    if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
+    const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(aside); c.position.y += 0.09; scene.add(c);
+  }
+}
 const brakes = buildBrakes();                                  // glowing discs, and the fade on Mt. Akina
 function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car); brakes.use(id, model);
-  // the cars you're not driving wait in the garages
-  garage().filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = garage().length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
-    const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
-    c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
+  parkCars(id); if (parked[id]) scene.remove(parked[id]);
   try { if (CARS[id].prize) sessionStorage.setItem("car", id); else { sessionStorage.removeItem("car"); localStorage.setItem("car", id); } } catch {} }
 useCar(carId);
 function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
