@@ -72,8 +72,11 @@ const FACES = {
   },
   // a tablet stuck to the dashboard: speed, how hard the motor is working, and a battery that never goes down
   ecolo: {
-    still(g) { round(g, 8, 24, 234, 162, 16, "#0c1118"); round(g, 16, 32, 218, 146, 10, "#05080d"); write(g, "km/h", 125, 128, 11, "#7fb2ff", 600); write(g, "ECOLO-AV", 62, 46, 10, "#8d93a3", 700); round(g, 196, 40, 26, 12, 3, "#3dff7c"); round(g, 222, 43, 3, 6, 1, "#3dff7c"); write(g, "POWER", 47, 166, 9, "#8d93a3", 600); write(g, "SELF-DRIVING: NOPE", 168, 166, 9, "#ffd166", 700); },
-    move(g, d) { write(g, d.kmh, 125, 96, 62, "#f4f8ff", 800); write(g, d.gear === "R" || d.gear === "N" ? d.gear : "D", 212, 74, 26, "#3dff7c", 800); round(g, 26, 142, 198, 9, 4, "#1a2230"); const k = Math.min(1, d.rpm / 18000); if (k > 0.03) round(g, 26, 142, 198 * k, 9, 4, k > 0.85 ? "#ff5a3c" : "#4f9bff"); },
+    still(g) { round(g, 8, 24, 234, 162, 16, "#0c1118"); round(g, 16, 32, 218, 146, 10, "#05080d"); write(g, "km/h", 125, 128, 11, "#7fb2ff", 600); write(g, "ECOLO-AV", 62, 46, 10, "#8d93a3", 700); round(g, 196, 40, 26, 12, 3, "#3dff7c"); round(g, 222, 43, 3, 6, 1, "#3dff7c"); write(g, "POWER", 47, 166, 9, "#8d93a3", 600); },
+    move(g, d) { write(g, d.kmh, 125, 96, 62, "#f4f8ff", 800); write(g, d.gear === "R" || d.gear === "N" ? d.gear : "D", 212, 74, 26, "#3dff7c", 800); round(g, 26, 142, 198, 9, 4, "#1a2230"); const k = Math.min(1, d.rpm / 18000); if (k > 0.03) round(g, 26, 142, 198 * k, 9, 4, k > 0.85 ? "#ff5a3c" : "#4f9bff");
+      if (!d.auto) return write(g, "SELF-DRIVING: NOPE", 168, 166, 9, "#ffd166", 700);      // until you take the guided tour, when it really does drive itself
+      const glow = 0.65 + 0.35 * Math.sin(d.time * 4); write(g, "SELF-DRIVING: ENGAGED", 166, 166, 9, "#3dff7c", 700); g.globalAlpha = glow; g.strokeStyle = "#3dff7c"; g.lineWidth = 2; g.beginPath(); g.roundRect(16, 32, 218, 146, 10); g.stroke(); g.globalAlpha = 1;
+    },
   },
   // like the screen on a steering wheel: shift lights along the top and the gear as big as it can be
   f1: {
