@@ -446,14 +446,14 @@ function takePrize() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.l
 
 // ---------- the inertia drift, in the AE86 or the yellow FD ----------
 let kansei = null, kanseiRun = null;
-/** The first time you drive down in either car, there's always somebody waiting. Once you've seen it, only about one run in four. ?kansei in the address makes it happen every time. */
+/** Every time you drive down in either car, there's somebody waiting. */
 function inertia() {
   if (!AKINA || kansei?.on || s.near.i > 470) return; if (s.near.i < START + 20) { kanseiRun = null; kansei?.forget(); return; } if (kanseiRun || s.speed < 8 || carId !== "ae86" && carId !== "rx7") return; kanseiRun = carId;
-  let seen = false; try { seen = localStorage.getItem("kansei-" + carId) === "1"; } catch {} if (duel?.on || query.has("demo") || seen && !query.has("kansei") && Math.random() > 0.25) return;
+  if (duel?.on || query.has("demo")) return;
   const id = carId; meetKansei().then(k => k?.begin(id, () => carId === id && !duel?.on && s.near.i < 500));
 }
 async function meetKansei() {
-  try { return kansei ??= (await import("./kansei.js")).buildKansei({ scene, light: spotlight, calm, think, tell, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), lapTime: () => lap.running ? clock - lap.start : null, won() { try { localStorage.setItem("kansei-" + carId, "1"); } catch {} } }); } catch (e) { console.warn("the other car didn't turn up", e); return null; }
+  try { return kansei ??= (await import("./kansei.js")).buildKansei({ scene, light: spotlight, calm, think, tell, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), lapTime: () => lap.running ? clock - lap.start : null }); } catch (e) { console.warn("the other car didn't turn up", e); return null; }
 }
 /** The clip borrows your car to act out what it just did, then puts it back exactly where it was. */
 let acting = null;

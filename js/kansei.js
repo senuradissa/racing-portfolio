@@ -10,7 +10,7 @@ import { poseAt } from "./cameras.js";
 const STEP = LENGTH / N, RATE = 120, DEG = Math.PI / 180;
 // Slice numbers down the mountain: where the other car appears, where you're told to get ready, and the stretch where it counts
 const MEET = 500, READY = 1075, FROM = 1135, FLIP = 1184, LEFT = 1232, TO = 1330;
-const ENOUGH = 15 * DEG, WITHIN = 2.4, SLOWEST = 6.5;            // 15 degrees each way, within 2.4 seconds, at 45 km/h or more
+const ENOUGH = 10 * DEG, WITHIN = 2.4, SLOWEST = 6.5;            // 10 degrees each way, within 2.4 seconds, at 45 km/h or more
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 /** Up between a and b, down between c and d. */
 const bump = (a, b, c, d, v) => soft(a, b, v) * (1 - soft(c, d, v));
@@ -57,7 +57,7 @@ export function buildKansei(kit) {
     get memory() { return memory; }, forget() { memory = null; },
     async begin(car, still) {
       if (phase !== "off") return; id = car; phase = "loading"; const o = other(car === "ae86" ? "rx7" : "ae86"); if (!o.warm) { await kit.ready(o.car); o.warm = true; } if (phase !== "loading") return; if (!still()) { phase = "off"; return; }
-      it = o; phase = "waiting"; told = new Set(); rec = []; memory = trail = null; lastI = -1; stuck = leave = 0; side = 0; hit = false; caught = after = -1; yaw = was = pos = null; ramp = 1; clock = 0;
+      it = o; phase = "waiting"; kit.tell(car === "ae86" ? "There's a yellow FD further down. Go and catch it" : "Somebody's coming down behind you. Watch your mirrors"); told = new Set(); rec = []; memory = trail = null; lastI = -1; stuck = leave = 0; side = 0; hit = false; caught = after = -1; yaw = was = pos = null; ramp = 1; clock = 0;
     },
     /** One physics step, 120 times a second. */
     tick(dt, s) {
@@ -83,10 +83,10 @@ export function buildKansei(kit) {
 
       // ---------- did it happen? ----------
       const me2 = {}; for (const k of KEEP) me2[k] = s[k]; rec.push({ me: me2, it: pos }); if (rec.length > 6 * RATE) { rec.shift(); flip--; }
-      if (!mine86()) { if (j >= FLIP) once("flip", () => { flip = rec.length - 1; }); if (j < LEFT) return; if (gap > 3 && gap < 50 && i > FROM - 30 && told.has("flip")) { kit.won(); return roll(); } phase = "bye"; after = 0; kit.sound("music", "muffle", false); return; }
+      if (!mine86()) { if (j >= FLIP) once("flip", () => { flip = rec.length - 1; }); if (j < LEFT) return; if (gap > 3 && gap < 50 && i > FROM - 30 && told.has("flip")) { return roll(); } phase = "bye"; after = 0; kit.sound("music", "muffle", false); return; }
       if (caught >= 0) { caught += dt; if (caught > 0.6) roll(); return; }
       if (Math.sign(s.angle) !== Math.sign(last)) flip = rec.length - 1; last = s.angle; if (s.wall > 0.3) { side = 0; hit = true; }
-      if (i >= FROM && gap < 0 && !s.air && s.onTrack && s.speed > SLOWEST && Math.abs(s.angle) > ENOUGH) { const way = Math.sign(s.angle); if (side && way !== side && clock - sideAt < WITHIN) { caught = 0; kit.won(); } side = way; sideAt = clock; }
+      if (i >= FROM && gap < 0 && !s.air && s.onTrack && s.speed > SLOWEST && Math.abs(s.angle) > ENOUGH) { const way = Math.sign(s.angle); if (side && way !== side && clock - sideAt < WITHIN) { caught = 0; } side = way; sideAt = clock; }
       if (i > TO && caught < 0) { phase = "bye"; kit.sound("music", "muffle", false); kit.think(hit ? "Told you. Straight into the barrier." : "Hah! Just an old car after all.", FD, 3600); }
     },
     /** While the clip plays, this moves it on. Returns where your car was at that moment, or null when it's over. */
