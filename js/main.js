@@ -387,7 +387,7 @@ function moveCamera(dt, s) { free.update(dt, pad.stick, Math.abs(s.speed) > 1.5)
 let fadeTimer; function fade(k) { const el = $("fade"); el.style.opacity = k; clearTimeout(fadeTimer); if (k > 0) fadeTimer = setTimeout(() => { el.style.opacity = 0; }, 4000); }
 // ---------- easter eggs ----------
 const eggs = buildEggs({
-  scene, camera, world, spotlight, calm, say, warm: WARM, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), car: () => carId, model: () => model.car, fade,
+  scene, camera, world, spotlight, calm, say, think, warm: WARM, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), car: () => carId, model: () => model.car, fade,
   takeTo(i) { placeOnTrack(s, i); noLap(); fitGear(s); cams.snap(); },
   /** A copy of a parked car to paint black: the AE86, or the GT-R if you're driving the AE86. */
   shadowCar: () => parked[carId === "ae86" ? "gtr" : "ae86"].clone(),

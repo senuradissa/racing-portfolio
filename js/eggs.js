@@ -3,7 +3,7 @@ import { pts, LOOP, START, FINISH } from "./track.js";
 import { AKINA } from "./maps.js";
 
 const ALL = ["ufo", "snowplow", "nightwatch", "ecolo", "bill", "hub", "star", "fireworks", "rival"];
-const WAIT = 10, UFO = 30, KEY = "easter-eggs";                        // seconds parked at a project, seconds parked anywhere
+const WAIT = 10, UFO = 30, KEY = "easter-eggs", END = "easter-eggs-finale";                        // seconds parked at a project, seconds parked anywhere
 const between = (a, b) => a + Math.random() * (b - a);
 
 /**
@@ -12,12 +12,13 @@ const between = (a, b) => a + Math.random() * (b - a);
  */
 export function buildEggs(kit, tell) {
   let found = []; try { found = JSON.parse(localStorage.getItem(KEY)).filter(id => ALL.includes(id)); } catch {}
+  let party = false; try { party = found.length === ALL.length && localStorage.getItem(END) !== "1"; } catch {}      // found them all, but hasn't seen the finale yet
   const ready = {}; let file = null, show = null, loading = false, still = 0, away = 0, ufoDone = false, asked = null, driven = 0, nextStar = between(70, 200), rivalAt = AKINA && Math.random() < 0.45 ? between(0.15, 0.7) : null; const done = new Set();
 
   /** Count one, the first time you see it. */
   function see(id) {
-    if (found.includes(id)) return; found.push(id); try { localStorage.setItem(KEY, JSON.stringify(found)); } catch {}
-    tell(found.length === ALL.length ? `That's all ${ALL.length} easter eggs. You found every one!` : `${found.length} out of ? easter eggs found`); kit.sound("blip", 1320, 0.5, 0.09, "sine", 1760);
+    if (id === "finale") { party = false; try { localStorage.setItem(END, "1"); } catch {} return; } if (found.includes(id)) return; found.push(id); try { localStorage.setItem(KEY, JSON.stringify(found)); } catch {}
+    if (found.length === ALL.length) party = true; tell(found.length === ALL.length ? `All ${ALL.length} easter eggs found! Now park somewhere${AKINA ? " at Spa" : ""}...` : `${found.length} out of ? easter eggs found`); kit.sound("blip", 1320, 0.5, 0.09, "sine", 1760);
   }
   async function start(id, ok) {
     if (show || loading) return; loading = true;
@@ -35,7 +36,7 @@ export function buildEggs(kit, tell) {
     /** A new best lap calls this. */
     best() { if (!AKINA) start("fireworks", () => true); },
     /** For trying one out: ?egg=ufo */
-    ask(id) { if (ALL.includes(id)) asked = id; },
+    ask(id) { if (ALL.includes(id) || id === "finale" && !AKINA) asked = id; },
     /** Called once a picture. info: { s: the car, go: are you pressing anything that drives, place, allowed, flying: is the clock of a lap running } */
     update(dt, info) {
       now = info; if (!(dt > 0)) return; const { s, place, allowed } = info, speed = Math.abs(s.speed);
@@ -50,7 +51,8 @@ export function buildEggs(kit, tell) {
       still = speed < 0.4 && !info.go && !s.inPit ? still + dt : 0;
       if (asked) { const id = asked; asked = null; return void start(id, () => true); }
       const waiting = () => still > 1;
-      if (place && ALL.includes(place.id) && !done.has(place.id)) { if (still > WAIT) { done.add(place.id); start(place.id, waiting); } }
+      if (party && !AKINA) { if (still > 4) start("finale", waiting); }
+      else if (place && ALL.includes(place.id) && !done.has(place.id)) { if (still > WAIT) { done.add(place.id); start(place.id, waiting); } }
       else if (still > UFO && !ufoDone) { ufoDone = true; start("ufo", waiting); }
       if (driven > nextStar && speed > 6) { nextStar = driven + between(200, 480); start("star", () => true); }
       if (rivalAt !== null && speed > 11 && s.near && (s.near.i - START) / (FINISH - START) > rivalAt) { rivalAt = null; start("rival", () => true); }
