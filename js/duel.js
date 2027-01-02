@@ -29,13 +29,13 @@ export function buildDuel(kit) {
 
   function talk(list, next, hold = true) { lines = list; n = 0; after = next; holding = hold; phase = "talk"; line(); }
   function line() { t = typed = 0; who.textContent = lines[n][0]; whole.textContent = lines[n].join(": "); words.textContent = ""; box.hidden = false; box.classList.remove("thought"); box.classList.toggle("quiet", !holding); requestAnimationFrame(() => box.classList.add("show")); }
-  function next() { if (phase !== "talk") return; if (typed < lines[n][1].length) { typed = 1e4; return; } if (++n < lines.length) return line(); hush(); const go = after; after = null; phase = "off"; go?.(); }
+  function next() { if (phase !== "talk") return; if (typed < lines[n][1].length) { typed = 1e4; words.textContent = lines[n][1]; return; } if (++n < lines.length) return line(); hush(); const go = after; after = null; phase = "off"; go?.(); }
   function hush() { if (box.classList.contains("thought")) return; box.classList.remove("show"); box.hidden = true; }
   const gone = () => { kit.scene.remove(group); kit.sound("hum", "engine", 0, 200); };
-  /** Call the whole thing off. */
-  function cancel() { if (phase === "off" && !holding) return; phase = "off"; holding = false; lines = []; after = null; hush(); gone(); kit.fade(0); }
+  /** Call the whole thing off. Once you've won, nothing can take it away. */
+  function cancel() { if (phase === "off" && !holding || result === "won") return; phase = "off"; holding = false; lines = []; after = null; hush(); gone(); kit.fade(0); }
   // while they're talking, every key only moves the conversation on. Escape says no
-  const key = e => { if (!holding || phase !== "talk") return; if (e.type === "keydown") { if (e.code === "Escape" && result === null) cancel(); else if (!e.repeat) next(); } e.preventDefault(); e.stopImmediatePropagation(); };
+  const key = e => { if (!holding || phase !== "talk" && e.code === "KeyP") return; if (phase !== "talk") { e.preventDefault(); e.stopImmediatePropagation(); return; } if (e.type === "keydown") { if (e.code === "Escape" && result === null) cancel(); else if (!e.repeat) next(); } e.preventDefault(); e.stopImmediatePropagation(); };
   addEventListener("keydown", key, true); box.addEventListener("pointerdown", e => { e.stopPropagation(); next(); });
 
   function place() {
@@ -52,14 +52,14 @@ export function buildDuel(kit) {
     },
     /** You crossed the finish line. Returns true if this was the race. */
     finished() {
-      if (phase !== "race") return false; result = "won"; kit.sound("chime", true);
+      if (phase !== "race") return false; result = "won"; kit.prepare().catch(() => {}); kit.sound("chime", true);
       talk([["???", "...No way."], ["???", "I've never lost on this mountain. Fine. A deal's a deal."], ["???", "The car's yours. Take good care of it."]], () => { phase = "prize"; t = 0; holding = true; }); return true;
     },
     update(dt, s) {
       if (phase === "off" || !(dt > 0)) return; t += dt;
       if (phase === "talk") { const text = lines[n][1]; if (typed < text.length) { typed = kit.calm.matches ? 1e4 : typed + dt * 38; words.textContent = text.slice(0, Math.floor(typed)); } if (t > 2 + text.length * 0.07) { typed = 1e4; next(); } }
       if (phase === "black") kit.fade(clamp(t / 0.7)); if (phase === "race" && t < 1.2) kit.fade(1 - clamp(t / 0.9));
-      if (phase === "prize") { kit.fade(t < 1 ? clamp(t / 0.8) : 1 - clamp((t - 1.3) / 0.9)); if (t >= 1 && result === "won") { result = "given"; gone(); kit.win(); } if (t > 2.3) { kit.fade(0); talk([["Ecolo-AV", "Hello. I'm a capstone project. I have no idea how I got up here."]], () => { holding = false; }, false); } return; }
+      if (phase === "prize") { kit.fade(t < 1 ? clamp(t / 0.8) : 1 - clamp((t - 1.3) / 0.9)); if (t >= 1 && result === "won") { result = "given"; gone(); kit.win(); if (phase !== "prize") return; } if (t > 2.3) { kit.fade(0); talk([["Ecolo-AV", "Hello. I'm a capstone project. I have no idea how I got up here."]], () => { holding = false; }, false); } return; }
       if (!group.parent) return;
       if (!kit.locked()) clock += dt; const p = place(), gap = (p.j - s.near.i) * STEP, mine = (s.x - pts[s.near.i].x) * pts[s.near.i].tz - (s.z - pts[s.near.i].z) * pts[s.near.i].tx; if (Math.abs(gap) < 12 && clock > 2) off += ((mine > 0 ? -1 : 1) * SIDE * HALF - off) * Math.min(1, dt * 1.6);      // it gives you room
       h = h === null ? p.want : h + Math.atan2(Math.sin(p.want - h), Math.cos(p.want - h)) * Math.min(1, dt * 8); car.position.set(p.x, groundHeight(p.x, p.z), p.z); car.rotation.y = h; car.rotation.x = -Math.atan((groundHeight(p.x + Math.sin(h) * 1.5, p.z + Math.cos(h) * 1.5) - groundHeight(p.x - Math.sin(h) * 1.5, p.z - Math.cos(h) * 1.5)) / 3);

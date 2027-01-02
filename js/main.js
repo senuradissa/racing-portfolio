@@ -43,7 +43,7 @@ beams.position.set(0, 2.4, 1.8); beams.target.position.set(0, 0, 30); rear.posit
 const under = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot([[0, 0.8], [0.5, 0.6], [1, 0]]), color: "#000", transparent: true, depthWrite: false, fog: false })); under.position.y = 0.1; rig.add(under);
 const spotlight = new THREE.PointLight("#fff", 0, 34, 1.3); scene.add(spotlight);           // lights up whichever project is nearest
 const ghost = buildGhost(scene), gauge = buildGauge($("gauge")); let carId = query.get("car") || "ae86", model; const parked = {};
-try { carId = query.get("car") || localStorage.getItem("car") || carId; } catch {} if (!garage().includes(carId)) carId = "ae86";
+try { carId = query.get("car") || (unlocked() && sessionStorage.getItem("car")) || localStorage.getItem("car") || carId; } catch {} if (!garage().includes(carId)) carId = "ae86";
 // pop-up headlights: 1 = up, 0 = shut. They take half a second to move
 const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THREE.Color("#1b1e24");
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
@@ -55,7 +55,7 @@ function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(i
   garage().filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = garage().length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
     const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
     c.position.y += 0.09; scene.add(c); }); if (parked[id]) scene.remove(parked[id]);
-  try { localStorage.setItem("car", id); } catch {} }
+  try { if (CARS[id].prize) sessionStorage.setItem("car", id); else { sessionStorage.removeItem("car"); localStorage.setItem("car", id); } } catch {} }
 useCar(carId);
 function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); }
 picture.level = picture.wanted = startLevel;
@@ -383,9 +383,11 @@ function flyTour(dt) { tour.t += Math.min(dt, 0.05); const k = Math.min(1, tour.
 const camLook = new THREE.Vector3(), free = buildFreeLook(() => !tour && !replay && !guide.on && !paused() && cams.view < 2), cams = buildCameras(camera, free);
 function moveCamera(dt, s) { free.update(dt, pad.stick, Math.abs(s.speed) > 1.5); if (tour) return flyTour(dt); if (replay) { const shot = filmFrom(replay.shots, camera, s, dt); replay.shot = shot; return; } shake *= Math.exp(-9 * dt); rattle *= Math.exp(-16 * dt); cams.follow(s, model.car, carId, dt, drive.look > 0, settings.shake ? shake : 0, calm.matches || !settings.shake ? 0 : rattle, settings.shake ? jolt() : 0, calm.matches || !settings.shake || carId !== "f1" ? 0 : bounce.at(Math.min(1, left / DT))); }
 
+/** Darkens the whole screen, 0-1. If whatever asked for it stops for any reason, the picture comes back by itself after a few seconds. */
+let fadeTimer; function fade(k) { const el = $("fade"); el.style.opacity = k; clearTimeout(fadeTimer); if (k > 0) fadeTimer = setTimeout(() => { el.style.opacity = 0; }, 4000); }
 // ---------- easter eggs ----------
 const eggs = buildEggs({
-  scene, camera, world, spotlight, calm, say, warm: WARM, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), car: () => carId, model: () => model.car, fade: k => { $("fade").style.opacity = k; },
+  scene, camera, world, spotlight, calm, say, warm: WARM, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), car: () => carId, model: () => model.car, fade,
   takeTo(i) { placeOnTrack(s, i); noLap(); fitGear(s); cams.snap(); },
   /** A copy of a parked car to paint black: the AE86, or the GT-R if you're driving the AE86. */
   shadowCar: () => parked[carId === "ae86" ? "gtr" : "ae86"].clone(),
@@ -401,9 +403,11 @@ async function challenge(time) {
 }
 async function meet() {
   try { duel ??= (await import("./duel.js")).buildDuel({
-    scene, camera, world, calm, fmt, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade: k => { $("fade").style.opacity = k; }, locked: () => locked,
+    scene, camera, world, calm, fmt, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), fade, locked: () => locked,
     /** Both cars on the line, side by side, and the lights come on. */
     toTop(side) { raceStart(); const p = pts[START]; s.x = p.x + p.tz * side; s.z = p.z - p.tx * side; s.y = groundHeight(s.x, s.z); s.near = nearest(s.x, s.z); cams.snap(); },
+    /** Build the prize while they're still talking, so nothing has to wait for it later. */
+    async prepare() { const was = BOX.drive, feel = { ...FEEL }, m = chooseCar("ecolo"); for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, feel); BOX.drive = was; await picture.ready(m.car); },
     win() { unlock(); useCar("ecolo"); loadBest(); loadDrift(); lap.last = null; placeOnTrack(s, START); noLap(); fitGear(s); cams.snap(); say("You won the Ecolo-AV!", 3600); sound.play("chime", true); setTimeout(() => tell("Press V any time to change car"), 6500); },
   }); return true; } catch (e) { console.warn("the mystery driver didn't turn up", e); return false; }
 }
@@ -497,12 +501,12 @@ function watchSpeed(now) {
 }
 let prev = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);                            // first, so one mistake further down can never stop the game
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
   if (replay && !paused()) playReplay(dt);
   if (!paused() && !replay) { left += dt; while (left >= DT) { tick(); left -= DT; } }   // the world pauses while a panel or the menu is open
   if (autoQuality) watchSpeed(now);                       // before drawing, because changing the size wipes the picture
   draw(paused() ? 0 : dt); picture.rehearse();
-  requestAnimationFrame(frame);
 }
 
 // ?at=hub parks at a landmark, ?slice=300 starts partway round the lap (0 to 2999), ?ff=30 skips ahead 30 seconds, ?view=0 to 3 picks the camera (3 = overhead), ?open shows the panel, ?q=0 to 2 sets the graphics

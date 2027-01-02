@@ -99,7 +99,9 @@ export const CARS = {
 };
 /** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
 export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, kei: 190, f1: 120 };
-const WON = "won-ecolo"; export const unlocked = () => { try { return localStorage.getItem(WON) === "1"; } catch { return false; } }, unlock = () => { try { localStorage.setItem(WON, "1"); } catch {} };
+// The prize only lasts for this visit. Close the tab and it goes back to its owner, so you have to win it again next time
+const WON = "won-ecolo"; let mine = false; try { mine = sessionStorage.getItem(WON) === "1"; localStorage.removeItem(WON); } catch {}
+export const unlocked = () => mine, unlock = () => { mine = true; try { sessionStorage.setItem(WON, "1"); } catch {} };
 /** The cars you can choose. */
 export const garage = () => Object.keys(CARS).filter(id => !CARS[id].prize || unlocked());
 for (const c of Object.values(CARS)) {
