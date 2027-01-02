@@ -28,9 +28,9 @@ export function buildDuel(kit) {
   let phase = "off", t = 0, lines = [], n = 0, typed = 0, after = null, holding = false, at = [], i = 0, clock = 0, h = null, off = 0, target = 0, shown = 1, result = null;
 
   function talk(list, next, hold = true) { lines = list; n = 0; after = next; holding = hold; phase = "talk"; line(); }
-  function line() { t = typed = 0; who.textContent = lines[n][0]; whole.textContent = lines[n].join(": "); words.textContent = ""; box.hidden = false; box.classList.toggle("quiet", !holding); requestAnimationFrame(() => box.classList.add("show")); }
+  function line() { t = typed = 0; who.textContent = lines[n][0]; whole.textContent = lines[n].join(": "); words.textContent = ""; box.hidden = false; box.classList.remove("thought"); box.classList.toggle("quiet", !holding); requestAnimationFrame(() => box.classList.add("show")); }
   function next() { if (phase !== "talk") return; if (typed < lines[n][1].length) { typed = 1e4; return; } if (++n < lines.length) return line(); hush(); const go = after; after = null; phase = "off"; go?.(); }
-  function hush() { box.classList.remove("show"); box.hidden = true; }
+  function hush() { if (box.classList.contains("thought")) return; box.classList.remove("show"); box.hidden = true; }
   const gone = () => { kit.scene.remove(group); kit.sound("hum", "engine", 0, 200); };
   /** Call the whole thing off. */
   function cancel() { if (phase === "off" && !holding) return; phase = "off"; holding = false; lines = []; after = null; hush(); gone(); kit.fade(0); }

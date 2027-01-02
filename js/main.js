@@ -17,6 +17,7 @@ import { buildBackfire } from "./backfire.js";
 import { buildSettings, change, settings } from "./settings.js";
 import { STOPS, buildGuide } from "./guide.js";
 import { buildEggs } from "./eggs.js";
+import { buildBrakes } from "./brakes.js";
 import { buildFreeLook } from "./freelook.js";
 import { ALL, PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
@@ -48,7 +49,8 @@ const popups = { up: true, at: 1 }, BULB = new THREE.Color(), BULB_OFF = new THR
 function movePopups(dt) { const p = model.popups; if (!p) return 1; popups.at = THREE.MathUtils.clamp(popups.at + (popups.up ? dt : -dt) / 0.5, 0, 1); p.open(THREE.MathUtils.smoothstep(popups.at, 0, 1)); const lit = THREE.MathUtils.smoothstep(popups.at, 0.7, 1); p.lens.color.lerpColors(BULB_OFF, BULB, lit); return lit; }      // the lamps only light once they're nearly up
 const flames = buildBackfire(); let wasShifting = false, wasGear = 0, flash = 0; const TAIL = new THREE.Color("#ff2a1f"), FIRE = new THREE.Color("#ff8a3a"); rig.add(flames.group);      // exhaust flames after a gear change
 const bounce = buildBounce();                                  // the F1 car's porpoising
-function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car);
+const brakes = buildBrakes();                                  // glowing discs, and the fade on Mt. Akina
+function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car); brakes.use(id, model);
   // the cars you're not driving wait in the garages
   garage().filter(k => k !== id).forEach((k, i) => { const all = world.pits.bays, n = all.length, spare = garage().length - 1 - n, at = i < n ? i : n - 1 - (i - n), bay = all[at], share = at >= n - spare ? (i < n ? -1.75 : 1.75) : 0; if (!parked[k]) { parked[k] = joinStill(CARS[k].build().car); if (!AKINA) parked[k].traverse(o => { o.castShadow = false; }); }      // no moonlight reaches inside the garages
     const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(share);      // more cars than garages, so some of them share
@@ -96,11 +98,13 @@ function showDrift() {
 let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $("message").classList.add("show"); clearTimeout(msgTimer); msgTimer = setTimeout(() => $("message").classList.remove("show"), ms); }
 /** The quiet message at the bottom, for when you find an easter egg. */
 let eggTimer; function tell(text) { $("egg").textContent = text; $("egg").classList.add("show"); clearTimeout(eggTimer); eggTimer = setTimeout(() => $("egg").classList.remove("show"), 4200); }
+/** Your driver thinking out loud, in the same box the mystery driver uses. */
+function think(text) { const box = $("story"); if (!box.hidden || guide.on) return; box.querySelector("b").textContent = "You"; box.querySelector("span").textContent = text; box.querySelector("p").textContent = text; box.hidden = false; box.className = "quiet thought"; requestAnimationFrame(() => box.classList.add("show")); setTimeout(() => { if (!box.classList.contains("thought")) return; box.classList.remove("show", "thought"); box.hidden = true; }, 5200); }
 const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
 function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
-  placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
+  brakes.cool(); placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
   locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
@@ -332,7 +336,8 @@ function tick() {
   if (guide.on) { if (drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.2 || drive.right > 0.2 || drive.drift) endGuide("You're driving"); else Object.assign(drive, guide.steer(s, DT)); }
   if (duel?.holding) for (const k in drive) drive[k] = k === "brake" && s.speed > 1 ? 1 : 0;      // they're talking to you, so the car stops by itself
   if (eggs.held) for (const k in drive) drive[k] = 0;                     // you're in the air, so the pedals do nothing
-  if (locked) { s.vx = s.vz = 0; s.speed = 0; } else step(s, drive, DT);
+  if (locked) { s.vx = s.vz = 0; s.speed = 0; } else { s.bite = brakes.bite; step(s, drive, DT); }
+  if (brakes.step(DT, s.brake, FEEL.brake, s.speed, s.air, AKINA ? progress(s.near.i) : 0)) think("I think my brakes are starting to fade. Gotta finish this quick!");
   if (s.scrape > 0 && !grounded && !s.air && Math.abs(s.speed) > 5 && clock - hitAt > 0.3) { const hard = THREE.MathUtils.clamp((s.squashV - 0.05) / 0.3, 0.2, 1); hitAt = clock; hitHard = hard; sound.play("bottom", carId, hard); pad.rumble(0.35 + 0.65 * hard, 0.3 + 0.4 * hard, 120); } grounded = s.scrape > 0;      // the floor has just met the road
   if (s.scrape > 0 && !s.air && Math.abs(s.speed) > 8) { shake = Math.max(shake, s.scrape); const f = CARS[carId].sparks, back = f.back + (Math.random() - 0.5) * f.long, out = (Math.random() - 0.5) * f.wide, sin = Math.sin(s.h), cos = Math.cos(s.h);      // a random spot under the floor
     sparks.emit(s.x - sin * back + cos * out, s.y, s.z - cos * back - sin * out, s.vx, s.vz, 80 + 520 * s.scrape, DT, 0.12); }   // floor on the road
@@ -410,7 +415,7 @@ function playReplay(dt) {
   clock += dt; if (lap.running) { lap.start += dt; lap.marks = lap.marks.map(m => m + dt); } replay.t += dt; if (replay.t > replay.best.path.length / 4 * replay.best.gap - 0.15) return endReplay();
   const p = poseAt(replay.best, replay.t), speed = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), push = dt > 0 ? (speed - replay.speed) / dt : 0; replay.speed = speed; replay.brake += ((push < -5 ? 1 : 0) - replay.brake) * 0.3;
   const angle = Math.atan2(p.vx * Math.cos(p.h) - p.vz * Math.sin(p.h), Math.max(Math.abs(speed), 1)); Object.assign(s, { x: p.x, y: groundHeight(p.x, p.z), z: p.z, h: p.h, vx: p.vx, vz: p.vz, speed, slide: p.vx * Math.cos(p.h) - p.vz * Math.sin(p.h), angle, loose: Math.min(1, Math.abs(angle) * 3), steer: THREE.MathUtils.clamp(p.spin * 0.8 + angle * 0.5, -1, 1), gas: push > -2 ? 1 : 0, air: false, scrape: 0, wall: 0, squash: 0, near: nearest(p.x, p.z) }); s.onTrack = s.near.dist < HALF + 1.3;
-  drive.brake = replay.brake > 0.4 ? 1 : 0; s.brake = drive.brake; hopLeft += dt; while (hopLeft >= DT) { hopStep(); hopLeft -= DT; } tyreSmoke(dt); sparks.update(dt);
+  drive.brake = replay.brake > 0.4 ? 1 : 0; s.brake = drive.brake; hopLeft += dt; while (hopLeft >= DT) { hopStep(); hopLeft -= DT; } brakes.step(dt, s.brake, FEEL.brake, s.speed, false, 0); tyreSmoke(dt); sparks.update(dt);
 }
 // any key or tap ends it, except the very press that started it (t is still 0 then)
 for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -428,7 +433,7 @@ function draw(dt) {
   const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
   if (model.lidar) model.lidar.rotation.y = -clock * 9;
   for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
-  tail.material.color.copy(drive.brake ? RED : DIM); if (flash > 0) { rear.intensity = drive.brake ? 26 : 5; rear.color.copy(TAIL); } rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); flash = flames.update(dt); if (flash > 0) { rear.color.copy(FIRE); rear.intensity = Math.max(rear.intensity, (calm.matches ? 0 : 24) * flash); } under.visible = !s.air && !eggs.lift;
+  tail.material.color.copy(drive.brake ? RED : DIM); if (flash > 0) { rear.intensity = drive.brake ? 26 : 5; rear.color.copy(TAIL); } rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); flash = flames.update(dt); if (flash > 0) { rear.color.copy(FIRE); rear.intensity = Math.max(rear.intensity, (calm.matches ? 0 : 24) * flash); } under.visible = !s.air && !eggs.lift; brakes.draw();
   if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }

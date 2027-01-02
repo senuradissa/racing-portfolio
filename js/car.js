@@ -281,7 +281,7 @@ export function step(s, input, dt) {
       if (pull > 0) pull *= (1 - 0.3 * s.loose * (1 - F.awd) + F.keep * s.loose * Math.min(1, Math.abs(s.angle) * 4)) * s.gas * (limit < 99 ? Math.max(0, 1 - (Math.max(0, fwd) / limit) ** 2) : 1);
       fwd += pull * 3.6 / KMH * PACE * dt;
     }
-    if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
+    if (input.brake) fwd = fwd > 0.5 ? Math.max(0, fwd - F.brake * (s.bite ?? 1) * s.brake * dt) : Math.max(-F.reverse, fwd - 16 * input.brake * dt);
     if (!input.gas && !input.brake) fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), F.coast * (BOX.manual ? 0.55 + 0.9 * Math.min(1.3, d.rpm(s.gear, kmh) / d.redline) : 1) * dt);       // by hand, a low gear slows you more
     if (BOX.manual && !s.neutral && kmh > d.gears[s.gear]) fwd -= (fwd - d.gears[s.gear] / KMH) * 3 * dt;                                     // the engine holds the car back at the redline, even downhill
     if (fwd > limit) fwd -= (fwd - limit) * 2.2 * dt;           // running wide costs you speed
