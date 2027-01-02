@@ -125,6 +125,8 @@ export function makeSounds(ctx, choose = () => "new", titled) {
     whoosh() { thump({ hz: 150, fall: 0.3, length: 0.55, loud: 0.3, slap: 0.55, slapHz: 900 }); tone(520, 0.5, 0.05, "sine", 90); },
     /** The big moment: a deep hit, a crash on top, and a stab of brass that doesn't quite agree with itself. */
     slam() { thump({ hz: 92, fall: 0.35, length: 0.7, loud: 0.9, slap: 0.9, slapHz: 1500 }); thump({ hz: 46, fall: 0.6, length: 1.1, loud: 0.7, at: 0.02 }); for (const [hz, loud] of [[155.6, 0.075], [233.1, 0.06], [246.9, 0.045], [370, 0.04], [466.2, 0.03]]) tone(hz, 1.3, loud, "sawtooth", hz * 0.985); },
+    /** A car hitting a guardrail: a thud, crumpling metal and bits of glass. */
+    crash() { thump({ hz: 70, fall: 0.4, length: 0.5, loud: 0.9, slap: 1.1, slapHz: 700 }); for (let n = 0; n < 7; n++) thump({ hz: 190 + Math.random() * 260, fall: 0.6, length: 0.1, loud: 0.16, slap: 0.5, slapHz: 1800 + Math.random() * 3600, at: 0.03 + n * 0.045 + Math.random() * 0.03, pan: Math.random() - 0.5 }); },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },

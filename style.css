@@ -45,6 +45,7 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #message{ position: fixed; top: 30%; left: 0; right: 0; text-align: center; font-size: clamp(24px, 4vw, 42px); font-weight: 800; color: var(--paper); text-shadow: 0 2px 10px rgba(20,22,28,.7); opacity: 0; transition: opacity .25s; pointer-events: none; }
 #message.show{ opacity: 1; }
 #egg{ position: fixed; left: 50%; top: 11%; transform: translate(-50%, -10px); background: var(--glass); border-radius: 999px; padding: 10px 20px; font-size: 17px; font-weight: 700; color: var(--yellow); text-align: center; white-space: nowrap; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+body:has(#drift.show) #egg{ top: 21%; }
 #egg.show{ opacity: 1; transform: translate(-50%, 0); }
 #story{ position: fixed; left: 50%; bottom: 30px; z-index: 3; width: min(760px, calc(100vw - 32px)); transform: translate(-50%, 12px); background: rgba(10,11,16,.94); border: 2px solid #3a3e49; border-left: 6px solid var(--red); border-radius: 6px; padding: 18px 24px 16px; min-height: 104px; opacity: 0; transition: opacity .25s, transform .25s; cursor: pointer; }
 #story.show{ opacity: 1; transform: translate(-50%, 0); }
@@ -188,3 +189,6 @@ body:has(#message.show) #hint{ opacity: 0; }                                   /
 /* what's playing on Mt. Akina */
 #song{ position: fixed; right: 20px; top: 190px; padding: 7px 14px; border-radius: 999px; background: var(--glass); color: var(--paper); font-size: 15px; font-weight: 700; opacity: 0; transform: translateX(14px); transition: opacity .4s, transform .4s; pointer-events: none; }
 #song.show{ opacity: 1; transform: none; } .touring #song, .filming #song{ opacity: 0; }
+
+/* the stories on Mt. Akina: the edges of the screen take on a colour */
+#vision{ position: fixed; inset: 0; opacity: 0; pointer-events: none; background-size: 100% 100%; }
