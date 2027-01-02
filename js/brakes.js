@@ -38,7 +38,7 @@ export function buildBrakes() {
     /** One physics step. brake: how hard the pedal is pressed, strength: how hard this car brakes, speed in units a second, down: how far down the mountain you are, 0-1. Returns true the moment you'd notice them going. */
     step(dt, brake, strength, speed, air, down) {
       const c = CARS[id], v = Math.abs(speed), load = (c.hot ?? 1) * (SPEC[id].weight / 1150) ** 0.8; if (brake > 0.05 && v > 1 && !air) { const hot = WARM * load * strength * bite * brake * v * dt; heat += hot; work += hot; }
-      heat = clamp(heat - heat * (0.035 + 0.0042 * v) * dt, 0, 1.15); if (!AKINA) return false; if (!c.fade) return c.covered && !warned && down > 0.57 && down < 0.95 ? warned = true : false;      // the F1 car's never fade, but its tyres are another story
+      heat = clamp(heat - heat * (0.035 + 0.0042 * v) * dt, 0, 1.15); if (!AKINA) return false; if (!c.fade) return !warned && down > 0.57 && down < 0.95 ? warned = true : false;      // these never fade, but there's still something to say
       const rough = smooth(GENTLE, ROUGH, work * (c.tired ?? 1) / Math.max(0.3, down)); bite = 1 - c.fade * smooth(FROM, TO, down) * (0.58 + 0.42 * rough) * (0.82 + 0.18 * smooth(0.2, 0.8, heat)); return !warned && bite < 0.88 ? warned = true : false;
     },
     /** Once a picture: the colour of the discs. */

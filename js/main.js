@@ -353,9 +353,11 @@ const FIVE = [2062, 2177, 2318, 2427, 2555], SHOCK = ["No way... in the gutter?!
 const RADIO = ["Er... we're seeing some very strange floor data. Please confirm you are still on the road.", "That is a DRAIN. Repeat, you have put the car in a DRAIN.", "The floor costs more than my house. Please. I have children.", "Okay, the numbers say... that was faster? That can't be right. Checking.", "Aero have asked me to tell you they've all resigned. Lovely exit, though."];
 // The GT86 belongs to somebody who learned to drive from the AE86's driver, and one person watching is old enough to recognise the trick. Said once a run
 const TAUGHT = "Heh... so you finally pulled it out, huh? That's no circuit technique. I've only ever seen one other car do that here: an old eighty-six. So that's who taught you.";
+// The Ecolo in the gutter: a different person at each hairpin, so these go by which hairpin it is
+const WITNESS = [["Yellow FD, behind you", "Was that... a golf cart? In the GUTTER?!"], ["The capstone supervisor, on the phone", "This was NOT in the project proposal."], ["A teammate, watching the data", "The lidar says we're in a ditch. The lidar is... correct."], ["An old local, by the guardrail", "In my day, cars made some NOISE when they did that."], ["Ecolo-AV", "I learned this by watching you. I would like to stop learning now."]];
 function shocked() {
-  if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" && carId !== "f1" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
-  carId === "f1" ? think(RADIO[Math.min(shocks, 4)], "Race engineer, on the radio", 5200) : think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
+  if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" && carId !== "f1" && carId !== "ecolo" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
+  carId === "ecolo" ? think(WITNESS[n][1], WITNESS[n][0], 4800) : carId === "f1" ? think(RADIO[Math.min(shocks, 4)], "Race engineer, on the radio", 5200) : think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
 }
 let left = 0;                                                       // time the physics hasn't used yet
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
@@ -376,6 +378,7 @@ const FADING = {
   fc: ["My front tire grip! Are they overheating, right at the end? Still, even if my tires are losing a little of their grip, my technique is as good as ever! The winner... will be me!", "You", 10000],
   kei: ["These brakes are older than those punks. Easy now...", "The old tofu man"],
   f1: ["Bono, my tyres are gone!", "You, on the radio", 4200],
+  ecolo: ["Brakes: fine. Tyres: fine. Battery: still 100%, somehow. Driver: questionable.", "Ecolo-AV", 6000],
   other: ["I think my brakes are starting to fade. Gotta finish this quick!"],
 };
 function tick() {
