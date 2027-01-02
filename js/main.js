@@ -18,6 +18,7 @@ import { buildSettings, change, settings } from "./settings.js";
 import { STOPS, buildGuide } from "./guide.js";
 import { buildEggs } from "./eggs.js";
 import { buildBrakes } from "./brakes.js";
+import { buildRadio } from "./radio.js";
 import { buildFreeLook } from "./freelook.js";
 import { ALL, PLACES } from "./projects.js";
 import { drawPspiScreen } from "./pspi.js";
@@ -60,8 +61,9 @@ function parkCars(id) {
     const c = parked[k]; c.position.copy(bay.position); c.rotation.y = bay.rotation.y; c.translateZ(-4.2); c.translateX(aside); c.position.y += 0.09; scene.add(c);
   }
 }
+const later = [];                                                    // things to do before the next picture, when nothing is half finished
 const brakes = buildBrakes();                                  // glowing discs, and the fade on Mt. Akina
-function useCar(id) { bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car); brakes.use(id, model);
+function useCar(id) { later.push(() => radio.reset()); bounce.reset(); flames.use(id); ghost.use(id); gauge.use(id); if (model) scene.remove(model.car); carId = id; model = chooseCar(id); popups.up = true; popups.at = 1; if (model.popups) BULB.copy(model.bulb ??= model.popups.lens.color.clone()); model.car.add(rig); scene.add(model.car); brakes.use(id, model);
   parkCars(id); if (parked[base(id)]) scene.remove(parked[base(id)]); if (versions(id).length > 1) try { localStorage.setItem("version-" + base(id), id); } catch {}
   try { if (CARS[id].prize) sessionStorage.setItem("car", id); else { sessionStorage.removeItem("car"); localStorage.setItem("car", id); } } catch {} }
 useCar(carId);
@@ -107,12 +109,13 @@ let msgTimer; function say(text, ms = 1600) { $("message").textContent = text; $
 /** The quiet message at the bottom, for when you find an easter egg. */
 let eggTimer; function tell(text) { $("egg").textContent = text; $("egg").classList.add("show"); clearTimeout(eggTimer); eggTimer = setTimeout(() => $("egg").classList.remove("show"), 4200); }
 /** Somebody says something in the box at the bottom: you, or a car behind you. It never talks over the mystery driver. */
-let thoughtTimer; function think(text, name = "You", ms = 5200) { const box = $("story"); if (!box.hidden && !box.classList.contains("thought") || guide.on) return; box.querySelector("b").textContent = name; for (const e of ["span", "p"]) box.querySelector(e).textContent = text; box.hidden = false; box.classList.add("quiet", "thought"); requestAnimationFrame(() => box.classList.add("show")); clearTimeout(thoughtTimer); thoughtTimer = setTimeout(() => { if (!box.classList.contains("thought")) return; box.classList.remove("show", "thought"); box.hidden = true; }, ms); }
+let thoughtTimer; function think(text, name = "You", ms = 5200) { const box = $("story"); if (!box.hidden && !box.classList.contains("thought") || guide.on) return; box.querySelector("b").textContent = name; for (const e of ["span", "p"]) box.querySelector(e).textContent = text; box.hidden = false; box.style.opacity = ""; box.classList.add("quiet", "thought"); requestAnimationFrame(() => box.classList.add("show")); clearTimeout(thoughtTimer); thoughtTimer = setTimeout(() => { if (!box.classList.contains("thought")) return; box.classList.remove("show", "thought"); box.hidden = true; }, ms); }
+const radio = buildRadio(() => carId, think, () => $("story").hidden), ours = () => (carId === "ecolo" || carId === "f1") && !duel?.on;      // the two cars with a radio
 const fmt = t => t == null ? "–:––.–––" : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, "0")}`;
 const RED = bright("#ff2a1f", 4), DIM = bright("#ff2a1f", 0.55), OFF = new THREE.Color("#34221f"), WARM = bright("#ffd77a", 1.8), UNLIT = new THREE.Color("#39404f"); let race = null;
 function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.toggle("on", i < n)); world.lamps.forEach((l, i) => l.material.color.copy(i < n ? RED : OFF)); }
 function raceStart() {
-  brakes.cool(); shocks = 0; lastShock = -1; placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
+  brakes.cool(); radio.reset(); shocks = 0; lastShock = -1; placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
   if (AKINA) carId === "kei" ? sound.play("music", "only", TOFU_SONG, true) : sound.play("music", "start", true); locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
@@ -129,15 +132,16 @@ function updateLap() {
   const seg = segAt(s.near.i); if (seg === lap.seg) return;
   const begun = seg === 0 && lap.seg === (LOOP ? CHECKS - 1 : -1), done = lap.running && (LOOP ? begun && lap.next === 0 : seg === CHECKS && lap.next === CHECKS); lap.seg = seg;
   if (begun || done) {
-    if (done) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best, kansei?.memory && { you: carId, at: kansei.memory.at, from: kansei.memory.from, path: kansei.memory.path }); if (lap.best != null && time < lap.best) eggs.best(); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? LOOP ? "First lap: " : "First run: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
+    const was = lap.best; if (done) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best, kansei?.memory && { you: carId, at: kansei.memory.at, from: kansei.memory.from, path: kansei.memory.path }); if (lap.best != null && time < lap.best) eggs.best(); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? LOOP ? "First lap: " : "First run: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
+    const time = lap.last; if (done && ours()) setTimeout(radio.call, 2800, was == null || time < was ? "best" : "done");
     if (done && AKINA) { tofu?.finish(lap.last); challenge(lap.last); }
     if (!begun) { Object.assign(lap, { running: false, next: 0 }); return; }      // the bottom of the mountain
     ghost.start(); Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = LOOP ? (lap.next + 1) % CHECKS : lap.next + 1; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
 }
-function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; }
+function mark(i) { const t = clock - lap.marks[i]; lap.marks[i + 1] = clock; const best = lap.bestS[i] == null || t < lap.bestS[i]; if (best) lap.bestS[i] = t; sectorColours[i] = best ? "purple" : "yellow"; if (!best && i < 2 && ours()) radio.call("slow"); }
 
 // ---------- project panel ----------
 const paused = () => $("panel").open || $("menu").open || $("settings").open, letGo = () => { for (const k in input) input[k] = 0; };
@@ -256,8 +260,8 @@ for (const box of [$("guide"), $("p-guide")]) box.append(...GUIDE_BUTTONS.map(([
 /** Puts the car on the track with the clock stopped. Nothing that happens on the tour counts as a lap or a drift. */
 function startAt(i) { placeOnTrack(s, i); noLap(); cams.snap(); }
 function noLap() { Object.assign(lap, { running: false, next: 0, marks: [], seg: segAt(s.near.i) }); sectorColours = ["", "", ""]; Object.assign(drift, newDrift()); }
-function startGuide() { if (AKINA) return openMap("spa", "", "guide"); if (tour) endTour(); if (replay) endReplay(); for (const id of ["menu", "settings", "panel"]) if ($(id).open) $(id).close(); letGo(); locked = false; race = null; $("lights").hidden = true; setLights(0); guide.manual = BOX.manual; BOX.manual = false; $("shifter").hidden = true; guide.start(); say(touchy ? "Sit back. Touch the controls to take over" : "Sit back. Press any driving key to take over", 3200); }
-function endGuide(text) { if (!guide.on) return; guide.stop(); noLap(); if (guide.manual) { BOX.manual = true; $("shifter").hidden = false; } fitGear(s); if (text) say(text, 2200); }
+function startGuide() { if (AKINA) return openMap("spa", "", "guide"); if (tour) endTour(); if (replay) endReplay(); for (const id of ["menu", "settings", "panel"]) if ($(id).open) $(id).close(); letGo(); locked = false; race = null; $("lights").hidden = true; setLights(0); if (ours()) { radio.reset(); radio.call("tour"); } guide.manual = BOX.manual; BOX.manual = false; $("shifter").hidden = true; guide.start(); say(touchy ? "Sit back. Touch the controls to take over" : "Sit back. Press any driving key to take over", 3200); }
+function endGuide(text) { if (!guide.on) return; const taken = text === "You're driving"; guide.stop(); if (taken && ours()) { radio.reset(); radio.call("taken"); } noLap(); if (guide.manual) { BOX.manual = true; $("shifter").hidden = false; } fitGear(s); if (text) say(text, 2200); }
 $("menu-guide").onclick = startGuide; $("intro-map").onclick = e => { e.stopPropagation(); openMap(AKINA ? "spa" : "akina"); }; $("menu-map").onclick = () => openMap(AKINA ? "spa" : "akina"); $("menu-map").querySelector("b").textContent = AKINA ? "Drive Spa" : "Drive Mt. Akina"; $("menu-map").querySelector("span").textContent = AKINA ? "Where the projects are" : "A downhill run on a Japanese mountain road";
 $("intro-guide").onclick = e => { e.stopPropagation(); startGuide(); };
 
@@ -354,7 +358,7 @@ const RADIO = ["Er... we're seeing some very strange floor data. Please confirm 
 // The GT86 belongs to somebody who learned to drive from the AE86's driver, and one person watching is old enough to recognise the trick. Said once a run
 const TAUGHT = "Heh... so you finally pulled it out, huh? That's no circuit technique. I've only ever seen one other car do that here: an old eighty-six. So that's who taught you.";
 // The Ecolo in the gutter: a different person at each hairpin, so these go by which hairpin it is
-const WITNESS = [["Yellow FD, behind you", "Was that... a golf cart? In the GUTTER?!"], ["The capstone supervisor, on the phone", "This was NOT in the project proposal."], ["A teammate, watching the data", "The lidar says we're in a ditch. The lidar is... correct."], ["An old local, by the guardrail", "In my day, cars made some NOISE when they did that."], ["Ecolo-AV", "I learned this by watching you. I would like to stop learning now."]];
+const WITNESS = [["Yellow FD, behind you", "Was that... a golf cart? In the GUTTER?!"], ["Team radio, the one with the report", "This was NOT in the project proposal."], ["Team radio, the one with the data", "The lidar says we're in a ditch. The lidar is... correct."], ["Team radio, the calm one", "It's fine. Write it down as an unplanned field test."], ["Ecolo-AV", "I learned this by watching you. I would like to stop learning now."]];
 function shocked() {
   if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" && carId !== "f1" && carId !== "ecolo" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
   carId === "ecolo" ? think(WITNESS[n][1], WITNESS[n][0], 4800) : carId === "f1" ? think(RADIO[Math.min(shocks, 4)], "Race engineer, on the radio", 5200) : think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
@@ -405,6 +409,7 @@ function tick() {
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   if (!guide.on) { updateDrift(); updateLap(); } updateRace(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
+  if (ours() && !guide.on && !locked && !eggs.now) radio.tick(DT, s, place?.id, !(drive.gas || drive.brake || drive.left || drive.right));
   const hub = PLACES[0]; if (hub.id === "hub" && Math.hypot(hub.zx - s.x, hub.zz - s.z) < 15) houseSeen = clock;
   ended.x = s.x; ended.z = s.z; ended.h = s.h;
 }
@@ -585,7 +590,6 @@ function trouble(e) {
   let last = 0; try { last = +sessionStorage.getItem("restarted") || 0; sessionStorage.setItem("restarted", Date.now()); } catch { return; } if (Date.now() - last > 60000) location.reload();
 }
 function frame(now) { requestAnimationFrame(frame); try { onePicture(now); broken = 0; } catch (e) { trouble(e); } }
-const later = [];                                                    // things to do before the next picture, when nothing is half finished
 function onePicture(now) {
   while (later.length) later.shift()();
   const dt = Math.min(0.1, (now - prev) / 1000); prev = now; readInputs();
