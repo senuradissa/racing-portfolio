@@ -19,6 +19,7 @@ const VOICES = {
   devilz: { harmonics: { 1: 0.1, 3: 0.8, 6: 1, 9: 0.45, 12: 0.5, 18: 0.25, 24: 0.1 }, open: 2400, growl: 2.6, level: 0.32, turbo: 0.11 },
   gt86: { harmonics: { 1: 0.3, 2: 0.7, 3: 0.35, 4: 1, 5: 0.3, 6: 0.6, 8: 0.5, 12: 0.25, 16: 0.12 }, open: 3000, growl: 2.3, level: 0.3, turbo: 0.09 },
   ecolo: { harmonics: { 2: 0.3, 4: 1, 8: 0.35, 12: 0.15 }, open: 5200, growl: 0.8, level: 0.14 },
+  psport: { harmonics: { 1: 0.07, 3: 0.65, 6: 1, 9: 0.3, 12: 0.45, 18: 0.18 }, open: 2100, growl: 1.5, level: 0.26 },
   altima: { harmonics: { 1: 0.06, 2: 0.4, 4: 1, 6: 0.3, 8: 0.35, 12: 0.14 }, open: 1800, growl: 1.2, level: 0.25 },
   pajero: { harmonics: { 1: 0.05, 3: 0.6, 6: 1, 9: 0.25, 12: 0.4, 18: 0.15 }, open: 1900, growl: 1.3, level: 0.26 },
   kei: { harmonics: { 1: 0.25, 2: 0.2, 3: 1, 4: 0.3, 6: 0.6, 9: 0.45, 12: 0.2, 15: 0.15 }, open: 1500, growl: 1.2, level: 0.3 },

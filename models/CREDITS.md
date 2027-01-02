@@ -13,6 +13,7 @@ All of these models are shared under [CC BY 4.0](https://creativecommons.org/lic
 | `devilz.car` | [Nissan Fairlady Z (S30) 'Devil Z'](https://sketchfab.com/3d-models/nissan-fairlady-z-s30-devil-z-b1e020da6262425684a94d530029550e) | [S.K. (Garage K)](https://sketchfab.com/Streetsraker) |
 | `gt86.car` | [Toyota GT86 3D Model (Free)](https://sketchfab.com/3d-models/toyota-gt86-3d-model-free-ec05296ddf2f4c22a570512245d1fba0) | [Mpgs.studio3DModels](https://sketchfab.com/mpgs.studio) |
 | `altima.car` | [Nissan Altima](https://sketchfab.com/3d-models/nissan-altima-b0e2cab3e44b4784bb89489d4782954f) | [SalDev73](https://sketchfab.com/SalDev73) |
+| `psport.car` | [2000 Mitsubishi Pajero Sport Tuned](https://sketchfab.com/3d-models/2000-mitsubishi-pajero-sport-tuned-3a7fb436719a4888972192340c34c280) | [Ayo850850](https://sketchfab.com/win850850th) |
 
 **Made for this game:** `pajero.car` and its pictures. I turned a picture of my own (made with Gemini) into a 3D model with [TRELLIS](https://huggingface.co/microsoft/TRELLIS-image-large), which has an MIT licence.
 

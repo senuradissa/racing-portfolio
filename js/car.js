@@ -9,7 +9,7 @@ import { pitGap, PIT_LIMIT } from "./pitlane.js";
 import { bright } from "./look.js";
 import { DRIVE, KMH, PACE, autoGear } from "./drivetrain.js";
 import { loft, panel, workshop } from "./build.js";
-import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildPajero, buildAltima, buildEcolo } from "./garage.js";
+import { buildHachiroku, buildRx7, buildFc, buildSil80, buildGtr, buildDevilZ, buildGt86, buildKei, buildPajero, buildPajeroSport, buildAltima, buildEcolo } from "./garage.js";
 
 // Each car's character. Speeds are in units per second (1 unit = 7 km/h on the speedo). How fast it accelerates comes from drivetrain.js.
 // topSpeed here is only what the handling is tuned around. The real top speed is where the engine can't beat the air any more.
@@ -88,6 +88,13 @@ export const CARS = {
     weight: 0.36, clearance: 0.19, spring: 60, damper: 5.5,
     grip: 5.6, driftGrip: 1.5, grassGrip: 5, grassSpeed: 24, gravity: 24, hills: 0.5,
   } },
+  psport: { name: "Pajero Sport (Dad's old one)", build: buildPajeroSport, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.1, feel: {       // the older, lighter Pajero. Still leans and still shrugs off grass, but easier to throw about, and its tail will come round if you ask
+    topSpeed: 24, brake: 12.4, reverse: 7, coast: 2.6,
+    pedal: 4.1, turn: 2.8, calm: 17,
+    cornering: 12.2, downforce: 0, brakeShare: 0.77, gasShare: 0.25, power: 0.72, fade: 0.38, keep: 0.4, kick: 0.66, slideGrip: 2, maxAngle: 0.58, carry: 0.8, awd: 0.4,
+    weight: 0.37, clearance: 0.18, spring: 58, damper: 5,
+    grip: 5.5, driftGrip: 1.45, grassGrip: 4.9, grassSpeed: 23, gravity: 24, hills: 0.5,
+  } },
   altima: { name: "Nissan Altima (Dad's car)", build: buildAltima, sparks: { back: 1.2, long: 1, wide: 0.8 }, roll: 1.7, feel: {       // a big comfy saloon pulled along by its front wheels. Push too hard and the nose runs wide. Lift off and it tucks back in
     plough: 0.17, flick: 2, hold: 2.6,
     topSpeed: 30, brake: 13.8, reverse: 8, coast: 2.5,
@@ -113,7 +120,7 @@ export const CARS = {
   } },
 };
 /** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
-export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, altima: 165, kei: 190, f1: 120 };
+export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, psport: 184, altima: 165, kei: 190, f1: 120 };
 // The prize only lasts for this visit. Close the tab and it goes back to its owner, so you have to win it again next time
 const WON = "won-ecolo"; let mine = false; try { mine = sessionStorage.getItem(WON) === "1"; localStorage.removeItem(WON); } catch {}
 export const unlocked = () => mine, unlock = () => { mine = true; try { sessionStorage.setItem(WON, "1"); } catch {} };
