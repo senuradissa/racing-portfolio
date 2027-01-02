@@ -57,8 +57,8 @@ const FACES = {
   },
   // a plain little speedometer, and a cup of water you really don't want to spill
   kei: {
-    still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 147, 142, 46, 27, 5, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
-    move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 156, 22, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); },
+    still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 152, 143, 36, 23, 4, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
+    move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 155, 18, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); if (d.water.gold) { g.fillStyle = "#ffcf4a"; g.beginPath(); g.moveTo(35, 74); g.lineTo(57, 74); g.lineTo(53, 92); g.lineTo(39, 92); g.closePath(); g.fill(); g.strokeStyle = "#8a6412"; g.lineWidth = 1.5; g.stroke(); g.fillStyle = "#fff3c4"; g.fillRect(39, 77, 3, 11); } },      // the golden cup: one perfect delivery
   },
   // plain white numbers on black, and the three little off-road dials that sat on top of the dashboard
   psport: {
@@ -106,8 +106,9 @@ export function buildGauge(canvas) {
     draw(d, dt, sideways, along) {
       if (id === "kei" && dt > 0) {            // the water is a weight on a spring: cornering pushes it up one side, then it rocks back
         const h = Math.min(dt, 0.05); water.speed += (-70 * water.tilt - 3.2 * water.speed + sideways * 2.6) * h; water.tilt += water.speed * h; if (Math.abs(water.tilt) > 0.95) { water.tilt = Math.sign(water.tilt) * 0.95; water.speed *= -0.3; } water.wave += (Math.sin(d.time * 21) * Math.min(3, Math.abs(along) * 0.12 + Math.abs(water.speed) * 0.35) - water.wave) * Math.min(1, h * 14);
-        if (Math.abs(water.tilt) > 0.62 && water.level > 0.3 && Math.random() < h * 16) { const s = Math.sign(water.tilt); water.level -= 0.012; water.drops.push({ x: 46 - s * 31, y: 104, vx: -s * (20 + Math.random() * 40), vy: -50 - Math.random() * 40 }); }      // spilled some
-        for (const p of water.drops) { p.vy += 320 * h; p.x += p.vx * h; p.y += p.vy * h; } water.drops = water.drops.filter(p => p.y < H + 6); if (d.kmh < 2) water.level = Math.min(0.8, water.level + h * 0.12);       // stop for a refill
+        if (water.careful) { const over = Math.abs(water.tilt) - 0.42; if (over > 0 && water.level > 0.3) { water.level = Math.max(0.3, water.level - (0.05 + over * 1.5) * h); if (Math.random() < h * 14) water.drops.push({ x: 46 - Math.sign(water.tilt) * 31, y: 104, vx: -Math.sign(water.tilt) * (20 + Math.random() * 40), vy: -50 - Math.random() * 40 }); } }      // on a delivery it spills sooner, but a little at a time
+        else if (Math.abs(water.tilt) > 0.62 && water.level > 0.3 && Math.random() < h * 16) { const s = Math.sign(water.tilt); water.level -= 0.012; water.drops.push({ x: 46 - s * 31, y: 104, vx: -s * (20 + Math.random() * 40), vy: -50 - Math.random() * 40 }); }      // spilled some
+        for (const p of water.drops) { p.vy += 320 * h; p.x += p.vx * h; p.y += p.vy * h; } water.drops = water.drops.filter(p => p.y < H + 6); if (d.kmh < 2 && !water.careful) water.level = Math.min(0.8, water.level + h * 0.12);       // stop for a refill
         d.water = water;
       } else d.water = water;
       if (d.time - lastDrawn < 1 / 45 && d.time >= lastDrawn) return; lastDrawn = d.time;

@@ -69,7 +69,7 @@ function resize() { picture.resize(); gauge.resize(); camera.aspect = innerWidth
 picture.level = picture.wanted = startLevel;
 addEventListener("resize", resize); resize();
 
-const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }, showSong), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
+const sparks = buildSparks(scene), smoke = buildSmoke(scene, camera), dust = buildSmoke(scene, camera, true), sound = buildSound(on => { $("sound").textContent = on ? "Sound on" : "Sound off"; }, showSong), engine = { gear: 0, rpm: 1000, wait: 0, boost: 0, vx: 0, vz: 0 };
 $("sound").onclick = e => { sound.toggle(); e.currentTarget.blur(); };
 
 // skid marks: a fixed pool, oldest reused first
@@ -114,7 +114,7 @@ function setLights(n) { [...$("lights").children].forEach((e, i) => e.classList.
 function raceStart() {
   brakes.cool(); shocks = 0; lastShock = -1; placeOnTrack(s, START); Object.assign(drift, newDrift()); Object.assign(lap, { next: 0, seg: LOOP ? CHECKS - 1 : -1, running: false, marks: [] }); sectorColours = ["", "", ""];
   for (const p of props) { p.mesh.position.set(p.home[0], p.rest, p.home[1]); p.mesh.rotation.set(0, 0, 0); p.v.set(0, 0, 0); p.awake = false; }
-  if (AKINA) sound.play("music", "start", true); locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
+  if (AKINA) carId === "kei" ? sound.play("music", "only", TOFU_SONG, true) : sound.play("music", "start", true); locked = true; race = { lit: 0, from: clock, out: 5 + 0.4 + Math.random() * 1.6 }; $("lights").hidden = false; setLights(0);
 }
 function updateRace() {
   if (!race) return; const t = clock - race.from;
@@ -132,7 +132,7 @@ function updateLap() {
     if (done) { mark(2); const time = clock - lap.start; lap.last = time; ghost.finish(carId, time, lap.best == null || time < lap.best, kansei?.memory && { you: carId, at: kansei.memory.at, from: kansei.memory.from, path: kansei.memory.path }); if (lap.best != null && time < lap.best) eggs.best(); sound.play("chime", lap.best == null || time < lap.best); if (lap.best == null || time < lap.best) { say(lap.best == null ? LOOP ? "First lap: " : "First run: " + fmt(time) : "New best: " + fmt(time), 2600); lap.best = time; } else say(fmt(time), 2200);
       try { localStorage.setItem(lapKey(), JSON.stringify({ best: lap.best, bestS: lap.bestS })); } catch {} }
     else sectorColours = ["", "", ""];
-    if (done && AKINA) challenge(lap.last);
+    if (done && AKINA) { tofu?.finish(lap.last); challenge(lap.last); }
     if (!begun) { Object.assign(lap, { running: false, next: 0 }); return; }      // the bottom of the mountain
     ghost.start(); Object.assign(lap, { running: true, start: clock, next: 1, marks: [clock] });
   } else if (lap.running && seg === lap.next) { lap.next = LOOP ? (lap.next + 1) % CHECKS : lap.next + 1; if (seg === 4) { sectorColours = ["", "", ""]; mark(0); } if (seg === 8) mark(1); }
@@ -201,9 +201,9 @@ addEventListener("keydown", e => {
   if (e.code === "KeyX") useGearbox(!BOX.manual, true);
   if (e.code === "KeyM") { openMenu(); e.preventDefault(); }
   if (e.code === "KeyO") { openSettings(); e.preventDefault(); }
-  if (e.code === "KeyR") { duel?.cancel(); kansei?.cancel(); raceStart(); }
+  if (e.code === "KeyR") { duel?.cancel(); kansei?.cancel(); noDelivery(); raceStart(); }
   if (e.code === "KeyP") openMap(AKINA ? "spa" : "akina");
-  if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; const ids = garage(); changeTo(version(ids[(ids.indexOf(base(carId)) + 1) % ids.length])); say(CARS[carId].name); if (versions(carId).length > 1) tell(touchy ? "This one has two versions: see the menu" : "Press U for its other version"); }
+  if (e.code === "KeyV") { duel?.cancel(); kansei?.cancel(); kanseiRun = null; noDelivery(); const ids = garage(); changeTo(version(ids[(ids.indexOf(base(carId)) + 1) % ids.length])); say(CARS[carId].name); if (versions(carId).length > 1) tell(touchy ? "This one has two versions: see the menu" : "Press U for its other version"); }
   if (e.code === "KeyU") { const all = versions(carId); if (all.length < 2) say("Only the GT86 has a second version", 2200); else { duel?.cancel(); changeTo(all[(all.indexOf(carId) + 1) % all.length]); say(CARS[carId].versionOf ? "GT86: early version, 200 PS" : "GT86: turbo version, 258 PS", 2400); } }
   if (e.code === "KeyN") sound.toggle();
   if (e.code === "KeyJ") { if (!AKINA) say("The music is on Mt. Akina", 2200); else if (settings.music === 0) say("The music is turned down in the settings", 2400); else sound.play("music", "start", false); }
@@ -327,12 +327,18 @@ function hopStep() {
 // ---------- the playlist on Mt. Akina ----------
 let songTimer; function showSong(name) { const el = $("song"); if (settings.music === 0) return; el.textContent = "♪ " + name; el.classList.add("show"); clearTimeout(songTimer); songTimer = setTimeout(() => el.classList.remove("show"), 5000); }
 /** The music starts with the first key you press, once the opening flight is over. After that it looks after itself. */
-let musicOn = false; function startMusic() { if (musicOn || !AKINA || tour || sound.state !== "running") return; musicOn = true; if (!sound.song) sound.play("music", "start", false); }
+let musicOn = false; function startMusic() { if (musicOn || carId === "kei" || !AKINA || tour || sound.state !== "running") return; musicOn = true; if (!sound.song) sound.play("music", "start", false); }
 
 // ---------- frame ----------
 /** How hard the front tyres are spinning or scrubbing on a front-wheel-drive car, 0-1: flooring it from a standstill, or asking for too much in a corner. */
 const frontSpin = () => !FEEL.fwd || s.air || !s.onTrack || locked || s.speed < 0.2 ? 0 : Math.min(1, Math.max(0, s.gas - 0.5) * 3.6 * Math.max(0, 1 - s.speed / 10) + Math.max(0, s.plough - 0.42) * 3 * Math.max(0, s.gas - 0.25));
+/** Carbon dust off the F1 car's front brakes when it stops hard from high speed, like a real one. */
+function brakeDust(dt) {
+  if (carId !== "f1" || s.air || locked) return; const k = Math.min(1, Math.max(0, s.brake - 0.45) * 2.2) * Math.min(1, Math.max(0, s.speed - 11) / 16); if (k < 0.05) return; const sin = Math.sin(s.h), cos = Math.cos(s.h);
+  for (const w of model.wheels) if (w.front) { const m = model.car.scale.x, out = w.pivot.position.x * m * 1.12, on = w.pivot.position.z * m - 0.5; dust.emit(s.x + sin * on + cos * out, s.y + 0.15, s.z + cos * on - sin * out, s.vx, s.vz, k, dt); }
+}
 function tyreSmoke(dt) {
+  brakeDust(dt);
   const spin = frontSpin(); if (spin > 0.05) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * 1.65 + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * 1.65 - Math.sin(s.h) * o, s.vx, s.vz, spin, dt);
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
   const four = FEEL.rally && Math.abs(s.slide) > 1.6;                     // a four-wheel drift smokes from all four tyres, a little each
@@ -343,11 +349,13 @@ function tyreSmoke(dt) {
 const fire = () => { const hard = Math.min(1, Math.max(0, engine.rpm / BOX.drive.redline - 0.35) * 2) * Math.min(1, s.gas * 1.1); if (flames.shift(hard, (bang, strong, wait) => sound.play("backfire", bang, strong, wait))) pad.rumble(0.25, 0.15, 60); };
 // The AE86 in the gutter on Akina's five hairpins in a row: whoever is behind you can't believe it. My own lines, not ones from the show
 const FIVE = [2062, 2177, 2318, 2427, 2555], SHOCK = ["No way... in the gutter?! Nobody takes a hairpin at that speed!", "Again?! There isn't even any road there!", "How is an old eighty-six pulling away from me?!", "That's not a racing line. That's insane!", "All five?! Who IS that driver?"]; let shocks = 0, lastShock = -1;
+// The F1 car in a drainage ditch, and its poor engineer on the radio
+const RADIO = ["Er... we're seeing some very strange floor data. Please confirm you are still on the road.", "That is a DRAIN. Repeat, you have put the car in a DRAIN.", "The floor costs more than my house. Please. I have children.", "Okay, the numbers say... that was faster? That can't be right. Checking.", "Aero have asked me to tell you they've all resigned. Lovely exit, though."];
 // The GT86 belongs to somebody who learned to drive from the AE86's driver, and one person watching is old enough to recognise the trick. Said once a run
 const TAUGHT = "Heh... so you finally pulled it out, huh? That's no circuit technique. I've only ever seen one other car do that here: an old eighty-six. So that's who taught you.";
 function shocked() {
-  if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
-  think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
+  if (!AKINA || carId !== "ae86" && base(carId) !== "gt86" && carId !== "f1" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (base(carId) === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
+  carId === "f1" ? think(RADIO[Math.min(shocks, 4)], "Race engineer, on the radio", 5200) : think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
 }
 let left = 0;                                                       // time the physics hasn't used yet
 const DT = 1 / 120, idle = { gas: 0, brake: 1, left: 0, right: 0, drift: 0 };
@@ -366,6 +374,8 @@ function shown() {
 // What you think when the car starts to go off, halfway down Akina. The second and third are the name shown and how long it stays up (ms)
 const FADING = {
   fc: ["My front tire grip! Are they overheating, right at the end? Still, even if my tires are losing a little of their grip, my technique is as good as ever! The winner... will be me!", "You", 10000],
+  kei: ["These brakes are older than those punks. Easy now...", "The old tofu man"],
+  f1: ["Bono, my tyres are gone!", "You, on the radio", 4200],
   other: ["I think my brakes are starting to fade. Gotta finish this quick!"],
 };
 function tick() {
@@ -388,7 +398,7 @@ function tick() {
   updateKerbs(); hopStep(); sparks.update(DT); startMusic();
   tyreSmoke(DT);
   if (s.splash) { placeOnTrack(s, s.near.i); say("That's far enough. Back to the track."); }
-  kansei?.tick(DT, s); inertia();
+  kansei?.tick(DT, s); inertia(); tofu?.tick(DT, s); delivery();
   if (s.inPit !== wasInPit) { wasInPit = s.inPit; if (s.inPit) say("Pit lane: 80 km/h"); }
   if (!guide.on) { updateDrift(); updateLap(); } updateRace(); if (lap.running) ghost.note(clock - lap.start, s);
   place = PLACES.find(p => Math.hypot(p.zx - s.x, p.zz - s.z) < 5.5) || null;
@@ -428,8 +438,8 @@ let duel = null;
 /** After every run down the mountain: was it quick enough to get their attention? */
 async function challenge(time) {
   if (duel?.finished() || duel?.on || unlocked() || guide.on) return; const beat = TO_BEAT[carId]; if (!beat) return;
-  if (time >= beat) { setTimeout(() => tell(`Somebody has done it in ${fmt(beat)}`), 2800); return; }
-  await new Promise(r => setTimeout(r, 1500)); if (await meet()) duel.begin(time, beat);
+  if (time >= beat) { setTimeout(() => tell(`Somebody has done it in ${fmt(beat)}`), tofu?.on ? 7600 : 2800); return; }
+  await new Promise(r => setTimeout(r, tofu?.on ? 7000 : 1500)); if (await meet()) duel.begin(time, beat);
 }
 async function meet() {
   try { duel ??= (await import("./duel.js")).buildDuel({
@@ -464,13 +474,24 @@ function playClip(dt) {
 // your driving keys still work during the clip, so you're ready when it ends. Nothing else does
 addEventListener("keydown", e => { if (kansei?.playing && !KEYS[e.code]) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
+// ---------- the 4 a.m. delivery, in the tofu truck ----------
+let tofu = null, tofuRun = false; try { gauge.water.gold = localStorage.getItem("tofu-cup") === "1"; } catch {}
+/** Every run down Akina in the truck is a delivery. It starts as soon as you set off, or while you wait for the lights. */
+function delivery() {
+  if (!AKINA || carId !== "kei" || tofuRun || tour || duel?.on || query.has("demo")) return; if (s.near.i > 300 || s.speed < 1 && !locked) return; tofuRun = true; if (sound.song !== TOFU_SONG) sound.play("music", "only", TOFU_SONG, locked); musicOn = true; meetTofu().then(d => { if (carId === "kei" && tofuRun) d?.begin(); });
+}
+const TOFU_SONG = "Four in the Morning"; function noDelivery() { tofuRun = false; tofu?.cancel(); }
+async function meetTofu() {
+  try { return tofu ??= (await import("./tofu.js")).buildDelivery({ scene, sky: world.sky, light, think, tell, water: gauge.water, ready: o => picture.ready(o), sound: (...a) => sound.play(...a), smoke: (...a) => smoke.emit(...a), lapTime: () => lap.running ? clock - lap.start : null, won() { gauge.water.gold = true; sound.play("chime", true); try { localStorage.setItem("tofu-cup", "1"); } catch {} } }); } catch (e) { console.warn("no delivery today", e); return null; }
+}
+
 // ---------- replay: your best lap, filmed by the TV cameras ----------
 let replay = null, tvShots = null; const tvWork = placeTvCameras(world.trees);
 /** Work out the replay's cameras in spare moments, so the first replay starts without a pause. enough = when to stop for now. */
 function planTv(enough) { while (!tvShots && !enough()) { const step = tvWork.next(); if (step.done) tvShots = step.value; } }
 const spare = window.requestIdleCallback ?? (f => setTimeout(() => f({ timeRemaining: () => 4 }), 60)), planLater = () => spare(time => { planTv(() => time.timeRemaining() < 3); if (!tvShots) planLater(); });
 function startReplay() {
-  if (replay || tour || paused() || duel?.on || kansei?.playing) return; kansei?.cancel(); if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
+  if (replay || tour || paused() || duel?.on || kansei?.playing) return; kansei?.cancel(); noDelivery(); if (!ghost.best) return say("Finish a lap first, then you can watch it", 2400); if (race) { locked = false; race = null; $("lights").hidden = true; setLights(0); }
   if (ghost.best.kansei) meetKansei(); letGo(); planTv(() => false); flames.quiet(); replay = { t: 0, best: ghost.best, shots: tvShots, saved: { ...s }, speed: 0, brake: 0 }; document.body.classList.add("touring", "replaying"); $("replay").hidden = false; $("replay").querySelector("span").textContent = `${CARS[carId].name}, ${fmt(replay.best.time)}`; $("replay").querySelector("small").textContent = touchy ? "Tap to go back" : "Press any key to go back";
 }
 function endReplay() { if (!replay) return; kansei?.stop(); Object.assign(s, replay.saved); replay = null; flames.quiet(); drive.brake = 0; cams.snap(); document.body.classList.remove("touring", "replaying"); $("replay").hidden = true; engine.vx = s.vx; engine.vz = s.vz; }
@@ -512,7 +533,7 @@ function draw(dt) {
   const ax = s.x + Math.sin(s.h) * 18, az = s.z + Math.cos(s.h) * 18; light.follow(ax, s.y, az); world.streetLamps.update(ax, az);       // a bit ahead of the car, because that's where you're looking
   const near = PLACES.map(p => [Math.hypot(p.x - s.x, p.z - s.z), p]).sort((a, b) => a[0] - b[0]), [far, p] = near[0];
   spotlight.position.set(p.x + Math.sin(p.a) * 11, groundHeight(p.x, p.z) + 9, p.z + Math.cos(p.a) * 11); spotlight.intensity = 20 * THREE.MathUtils.clamp((Math.min(130, near[1]?.[0] ?? 130) - far) / 25, 0, 1);
-  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, allowed: !duel?.on && !kansei?.on && !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight); duel?.update(paused() ? 0 : dt, s); if (!replay) { kansei?.draw(paused() ? 0 : dt, Math.min(1, left / DT)); kansei?.light(s); }
+  eggs.update(paused() ? 0 : dt, { s, place, go: drive.gas > 0.1 || drive.brake > 0.1 || drive.left > 0.3 || drive.right > 0.3 || drive.drift > 0, allowed: !duel?.on && !kansei?.on && !tofu?.on && !replay && !tour && !guide.on && !race && !locked && (!query.has("demo") || query.has("egg")) }); eggs.light(spotlight); duel?.update(paused() ? 0 : dt, s); if (!replay) { kansei?.draw(paused() ? 0 : dt, Math.min(1, left / DT)); kansei?.light(s); tofu?.draw(paused() ? 0 : dt, Math.min(1, left / DT), s); }
   beams.intensity = (CARS[carId].headlights === false ? 0 : movePopups(dt)) * LOOK.headlights * (0.25 + 0.75 * Math.min(1, Math.abs(s.speed) / 9));       // dipped when you're parked, so they don't dazzle
   for (const p of world.places) { const show = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) < LOOK.fogFar + 12; if (show !== p.shown) { p.shown = show; for (const o of p.parts) if (o !== p.beam()) o.visible = show; } }      // the fog hides far landmarks, but not their beams
   for (const q of world.still) q.visible = Math.hypot(q.position.x - camera.position.x, q.position.z - camera.position.z) < LOOK.fogFar + 12;
@@ -527,7 +548,7 @@ function draw(dt) {
     gauge.draw({ rpm: engine.rpm, kmh, gear: s.speed < -0.5 ? "R" : s.neutral || (kmh < 3 && !BOX.manual) ? "N" : engine.gear + 1, boost: engine.boost * 1.9, time: clock, auto: guide.on }, dt, cap(ax * cos - az * sin), cap(ax * sin + az * cos)); }
   sound.set({ car: carId, rpm: engine.rpm, kmh: Math.abs(s.speed) * 7, close: cams.view === 2 && !replay, boost: engine.boost, gas: locked ? drive.gas : s.gas, speed: Math.hypot(s.vx, s.vz), slide: slip, grass: !s.onTrack, scrape: s.air ? 0 : s.scrape, skim: Math.max(carId === "f1" ? bounce.touch : 0, s.hook ? 0.55 : 0), wall: s.wall, shifting: engine.wait > 0 }, paused());
 
-  smoke.update(dt); ghost.show(lap.running && !replay && !acting && !duel?.on ? Math.max(0, clock - DT + left - lap.start) : null, s);
+  smoke.update(dt); dust.update(dt); ghost.show(lap.running && !replay && !acting && !duel?.on ? Math.max(0, clock - DT + left - lap.start) : null, s);
 
   if (clock - uiAt > 0.05 || clock < uiAt) { uiAt = clock; updateUi(); }
   picture.draw();
@@ -584,6 +605,8 @@ if (query.has("open")) { tick(); openPlace(place); }
 // once per visit, and not for anyone who has asked their computer for less movement
 { let seen = false; try { seen = sessionStorage.getItem("toured-" + MAP) === "1"; sessionStorage.setItem("toured-" + MAP, "1"); } catch {} if (query.has("tour") || ((!query.size || query.toString() === "map=akina") && !seen && !matchMedia("(prefers-reduced-motion: reduce)").matches)) startTour(); }
 drawOnce(scene);
+// The very first speech box takes the browser a fifth of a second to draw, which you'd feel as a stutter. So draw it once now, too faint to see
+{ const box = $("story"); if (box.hidden) { box.hidden = false; box.style.opacity = 0.01; box.classList.add("quiet", "thought"); box.querySelector("b").textContent = "You"; box.querySelector("span").textContent = "Ready?"; setTimeout(() => { box.style.opacity = ""; if (!box.classList.contains("show")) { box.hidden = true; box.classList.remove("thought"); } }, 1500); } }
 // get every material ready at the same time instead of one by one, which is most of the loading time
 renderer.debug.checkShaderErrors = query.has("debug"); renderer.setRenderTarget(picture.composer.readBuffer); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
 // laps from before the cars had realistic speeds can't be compared with new ones, so they're kept aside and best times start fresh

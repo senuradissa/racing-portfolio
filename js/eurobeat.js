@@ -32,6 +32,12 @@ export const SONGS = [
     verse: ["1 6 3 7", "8.8 10.4 12.4|13.6 12.2 10.8|12.8 10.4 7.4|9.6 10.2 9.8"],
     pre: ["4 4 5 5#", "11.4 13.4 11.4 8.4|11.4 13.4 15.8|12.4 14.4 12.4 9.4|12.8 14#.8"],
     chorus: ["6 7 1 1 4 7 5# 1", "13.4 12.2 13.2 15.4 13.4|14.4 13.2 14.2 16.4 14.4|15.6 14.2 12.4 10.4|12.4 10.4 8.8|11.4 13.2 15.2 13.4 11.4|14.4 11.2 14.2 16.4 14.4|16.4 14#.4 12.4 14#.4|15.12 -.4"] },
+  // the tofu truck's own song: quiet while it's dark, and it wakes up with the mountain. soft: how many pieces go by before the drums come in
+  { name: "Four in the Morning", key: 65, bpm: 144, lead: "brass", own: true, soft: 5, order: ["intro", "verse", "verse", "riff", "verse", "pre", "chorus", "riff", "verse", "pre", "chorus", "riff", "riff", "verse", "pre", "chorus", "chorus", "riff", "chorus"],
+    riff: ["1 6 3 7", "8.4 5.2 8.2 10.4 9.4|8.4 6.2 8.2 10.6 8.2|7.4 5.2 7.2 10.4 12.4|11.6 9.2 7.8"],
+    verse: ["1 1 4 5", "5.6 3.2 5.8|8.6 7.2 5.8|6.6 4.2 8.4 6.4|5.12 -.4"],
+    pre: ["6 6 7 5#", "6.4 8.4 10.8|8.4 10.4 13.8|11.4 9.4 7.4 9.4|12.8 9.4 7#.4"],
+    chorus: ["1 6 3 7 1 4 5# 1", "12.6 10.2 8.4 10.4|13.6 12.2 10.8|12.4 14.4 12.4 10.4|11.6 9.2 11.8|12.6 10.2 12.4 15.4|13.6 11.2 15.4 13.4|14#.4 12.4 9.4 12.4|15.12 -.4"] },
   { name: "Garage Seven", key: 67, bpm: 150, lead: "saws",
     riff: ["3 7 1 6", "10.2 12.2 14.3 12.1 10.2 12.2 14.4|9.2 11.2 14.3 11.1 9.2 11.2 14.4|8.2 10.2 12.3 10.1 8.2 10.2 12.4|13.3 12.1 10.3 8.1 10.4 12.4"],
     verse: ["3 7 6 6", "10.4 10.2 9.2 10.4 7.4|9.4 9.2 8.2 9.4 7.4|8.4 8.2 7.2 8.4 6.4|8.4 10.4 12.8"],
@@ -39,7 +45,7 @@ export const SONGS = [
     chorus: ["3 7 1 6 3 7 6 7", "14.4 12.2 10.4 12.2 14.4|16.4 14.2 11.4 9.2 11.4|15.4 12.2 10.4 12.2 15.4|13.4 12.2 10.4 8.2 10.4|14.4 15.2 17.4 15.2 14.4|16.4 14.2 11.4 14.2 16.4|15.4 13.2 12.2 10.4 13.4|14.8 11.4 9.4"] },
 ];
 // The order the pieces come in. The first one goes round and round until the lights go out, if there are any
-const ORDER = ["intro", "riff", "riff", "verse", "verse", "pre", "chorus", "riff", "verse", "verse", "pre", "chorus", "chorus", "riff", "riff"], AHEAD = 0.2;      // AHEAD: notes are booked this many seconds early, so a slow picture can't make the music stumble
+export const ORDER = ["intro", "riff", "riff", "verse", "verse", "pre", "chorus", "riff", "verse", "verse", "pre", "chorus", "chorus", "riff", "riff"], AHEAD = 0.2;      // AHEAD: notes are booked this many seconds early, so a slow picture can't make the music stumble
 const MINOR = [0, 2, 3, 5, 7, 8, 10], hz = note => 440 * 2 ** ((note - 69) / 12);
 const pitch = (key, n) => { const up = n.endsWith("#") ? 1 : 0, i = parseInt(n) - 1; return key + 12 * Math.floor(i / 7) + MINOR[i % 7] + up; };
 /** Turns a piece as it's written above into notes: for each bar the bass note, the chord, and what the tune does on each sixteenth. */
@@ -52,7 +58,7 @@ export function read(song, name) {
 
 /** out: where the music goes. hiss: a buffer of noise, for the drums. titled: called with a song's name when it starts. */
 export function buildBand(ctx, out, hiss, titled = () => {}) {
-  let song = null, pieces = {}, place = 0, n = 0, next = 0, step = 0.1, bus = null, door = null, echo = null, waiting = false, hero = 0, last = -1, bag = [], muffled = false;
+  let order = ORDER, song = null, pieces = {}, place = 0, n = 0, next = 0, step = 0.1, bus = null, door = null, echo = null, waiting = false, hero = 0, last = -1, bag = [], muffled = false;
   const env = (to, t, loud, long, attack = 0.004) => { const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + attack); g.gain.setTargetAtTime(0, t + Math.max(attack, long * 0.7), long * 0.16); g.connect(to); return g; };
   const wave = (to, note, t, long, cents = 0, type = "sawtooth") => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = hz(note); o.detune.value = cents; o.connect(to); o.start(t); o.stop(t + long * 1.6 + 0.05); return o; };
   const drum = (t, type, freq, loud, long) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + long); s.connect(f); f.connect(g); g.connect(bus); s.start(t, Math.random() * 1.5 % Math.max(0.01, hiss.duration - long - 0.05), long + 0.02); };
@@ -65,9 +71,9 @@ export function buildBand(ctx, out, hiss, titled = () => {}) {
   }
   /** Everything that starts on one sixteenth. */
   function play(t) {
-    const name = ORDER[place], bar = pieces[name][Math.floor(n / 16) % pieces[name].length], k = n % 16, thin = name === "intro", full = name === "chorus" || name === "riff", roll = name === "pre" && n >= 32;
+    const name = order[place], calm = place < (song.soft ?? 0), bar = pieces[name][Math.floor(n / 16) % pieces[name].length], k = n % 16, thin = name === "intro", full = (name === "chorus" || name === "riff") && !calm, roll = name === "pre" && n >= 32;
     if (n === 0 && !thin && (full || place === 1)) drum(t, "highpass", 4000, 0.36, 1.5);      // a crash
-    if (!thin) { if (k % 4 === 0) kick(t); if (k % 8 === 4) snare(t, full ? 0.4 : 0.3); if (roll && (k % 2 === 0 || n >= 48)) snare(t, 0.06 + (n - 32) * 0.004); } else if (k === 0) kick(t); if (k % 4 === 2) drum(t, "highpass", 7500, full ? 0.16 : 0.1, 0.07); else if (full && k % 2) drum(t, "highpass", 9000, 0.055, 0.03);
+    if (calm && !thin) { if (k % 8 === 0) kick(t); if (k === 12) drum(t, "bandpass", 1900, 0.12, 0.12); } else if (!thin) { if (k % 4 === 0) kick(t); if (k % 8 === 4) snare(t, full ? 0.4 : 0.3); if (roll && (k % 2 === 0 || n >= 48)) snare(t, 0.06 + (n - 32) * 0.004); } else if (k === 0) kick(t); if (k % 4 === 2) drum(t, "highpass", 7500, full ? 0.16 : 0.1, 0.07); else if (full && k % 2) drum(t, "highpass", 9000, 0.055, 0.03);
     if (k % 4) { const g = env(bus, t, thin ? 0.15 : 0.25, step * 0.85), f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 5; f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(320, t + step); f.connect(g); wave(f, bar.low + (k % 4 === 2 ? 12 : 0), t, step); wave(f, bar.low - 12, t, step, 0, "square"); }      // the gallop: bass on every step except the kick's
     if (name === "pre" ? k === 0 : [0, 3, 6, 10, 12].includes(k)) { const long = step * (name === "pre" ? 15 : 1.7), g = env(bus, t, name === "pre" ? 0.032 : full ? 0.045 : 0.035, long, name === "pre" ? 0.1 : 0.004); for (const c of bar.chord) for (const d of [-9, 9]) wave(g, c, t, long, d); }
     const hit = bar.at[k]; if (hit && !thin) lead(hit[0], t, step * hit[1] * 0.92, hit[1], full);
@@ -75,15 +81,17 @@ export function buildBand(ctx, out, hiss, titled = () => {}) {
   const level = () => (hero > 0 ? 1.05 : 0.8);
   function stop(seconds) { if (!song) return; const b = bus, e = echo, t = ctx.currentTime; b.gain.cancelScheduledValues(t); b.gain.setTargetAtTime(0, t, seconds / 4); song = null; if (ctx.resume && !ctx.startRendering) setTimeout(() => { b.disconnect(); e.disconnect(); }, seconds * 1000 + 1500); }
   function begin(i, at = 0) {
-    stop(0.25); last = i; song = SONGS[i]; pieces = {}; for (const p of new Set(ORDER)) pieces[p] = read(song, p); place = at; n = 0; step = 60 / song.bpm / 4; next = ctx.currentTime + 0.03; muffled = false;
+    stop(0.25); last = i; song = SONGS[i]; order = song.order ?? ORDER; pieces = {}; for (const p of new Set(order)) pieces[p] = read(song, p); place = at; n = 0; step = 60 / song.bpm / 4; next = ctx.currentTime + 0.03; muffled = false;
     bus = ctx.createGain(); bus.gain.value = level(); door = ctx.createBiquadFilter(); door.type = "lowpass"; door.frequency.value = 17000; bus.connect(door); door.connect(out); echo = ctx.createDelay(1); echo.delayTime.value = step * 3; const back = ctx.createGain(), wet = ctx.createGain(); back.gain.value = 0.34; wet.gain.value = 0.28; echo.connect(back); back.connect(echo); echo.connect(wet); wet.connect(bus); titled(song.name);
   }
   /** The next song, in a random order that gets through all of them before any comes round again. */
-  const pick = () => { if (!bag.length) { bag = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5); if (bag[0] === last) bag.push(bag.shift()); } return bag.shift(); };
+  const pick = () => { if (!bag.length) { bag = SONGS.map((_, i) => i).filter(i => !SONGS[i].own).sort(() => Math.random() - 0.5); if (bag[0] === last) bag.push(bag.shift()); } return bag.shift(); };
   return {
-    get playing() { return song?.name ?? ""; }, get piece() { return song ? ORDER[place] : ""; }, get loud() { return hero > 0; },
+    get playing() { return song?.name ?? ""; }, get piece() { return song ? order[place] : ""; }, get loud() { return hero > 0; },
     /** A different song. wait: stay on the intro until go(). */
     start(wait = false) { let i = pick(); if (i === last) i = pick(); hero = 0; waiting = wait; begin(i); },
+    /** One song in particular. */
+    only(name, wait = true) { hero = 0; waiting = wait; begin(SONGS.findIndex(s => s.name === name)); },
     /** The lights are out: straight into it. */
     go() { if (!song || !waiting) return; waiting = false; place = 1; n = 0; next = Math.max(next - step, ctx.currentTime + 0.01); },
     /** Like hearing it from inside another car, while something's about to happen. */
@@ -97,7 +105,7 @@ export function buildBand(ctx, out, hiss, titled = () => {}) {
       const t = ctx.currentTime; if (!song) { if (t > next) this.start(); return; } if (next < t) next = t + 0.02;
       while (song && next < t + AHEAD) {
         play(next); next += step; if (hero && !--hero) bus.gain.setTargetAtTime(level(), next, 0.8);
-        if (++n >= pieces[ORDER[place]].length * 16) { n = 0; if (!waiting && ++place >= ORDER.length) { stop(1.5); next = t + 2; } }
+        if (++n >= pieces[order[place]].length * 16) { n = 0; if (!waiting && ++place >= order.length) { stop(1.5); next = t + 2; } }
       }
     },
   };

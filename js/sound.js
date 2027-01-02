@@ -131,7 +131,7 @@ export function makeSounds(ctx, choose = () => "new", titled) {
     /** The two sliders, 0 to 1. Squared, because that's closer to how loudness feels. */
     levels(engine, effects, music = 0) { const loud = !band || !music ? 1 : band.loud ? 0.6 : 0.88; to(motor.gain, engine ** 2 * loud, 0.03 / loud ** 4); to(out.gain, effects ** 2, 0.03); to(stage.gain, music ** 2 * 0.95, 0.05); if (music > 0) band?.tick(); },      // the engine makes room for the big part of the song
     /** The playlist on Akina. what: start, go, muffle, cut or drop (see eurobeat.js). */
-    music(what, value) { band ??= buildBand(ctx, stage, hiss, titled); band[what](value); }, get song() { return band?.playing ?? ""; },
+    music(what, ...more) { band ??= buildBand(ctx, stage, hiss, titled); band[what](...more); }, get song() { return band?.playing ?? ""; },
   };
 }
 

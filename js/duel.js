@@ -8,7 +8,7 @@ import { pts, corner, wrap, HALF, N, START, FINISH, LENGTH } from "./track.js";
 
 const STEP = LENGTH / N, GRID = START - 9, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** When the mystery car passes each slice of road, in seconds after the green light, so that it takes exactly `time` from the start line to the finish. */
-function plan(time) {
+export function plan(time) {
   const run = k => {                                                   // k: how brave it is. Fast on the straights, slower where the road bends, and it can only speed up and slow down so quickly
     const v = []; for (let i = GRID; i < N; i++) v.push(Math.min(46, Math.sqrt(17 / Math.max(0.004, Math.abs(corner(i))))) * k); v[0] = 0.5; for (let i = 1; i < v.length; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * 12 * STEP)); for (let i = v.length - 2; i > 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 19 * STEP));
     const at = [0]; for (let i = 1; i < v.length; i++) at.push(at[i - 1] + STEP * 2 / (v[i] + v[i - 1])); return at;

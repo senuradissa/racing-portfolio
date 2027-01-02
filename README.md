@@ -72,8 +72,9 @@ It's plain JavaScript and [Three.js](https://threejs.org/), with no game engine 
 - **Easter eggs:** there are a few. Park somewhere for a while and see what happens. And they say there's somebody on Mt. Akina who has never lost.
 - **Backfire:** after a gear change at high revs, the road cars spit flames and bang as the power comes back. Each one has its own. Lift off quickly after a long hard pull and you might get a string of small pops too.
 - **The inertia drift:** drive down Akina in the AE86 and catch the yellow FD, or take the FD and watch your mirrors.
+- **The 4 a.m. delivery:** take the tofu truck down Akina before the sun comes up, without spilling the water. Mind the sports cars.
 - **Two GT86s in one:** press U in the GT86 to switch between the turbo version with the big wing and the standard 200 PS car it started out as. Each keeps its own best times and ghost.
-- **Akina's own soundtrack:** six original eurobeat songs, played live from notes in `js/eurobeat.js`, with no sound files. R starts a different one, J skips, and the volume is in the settings.
+- **Akina's own soundtrack:** seven original eurobeat songs, played live from notes in `js/eurobeat.js`, with no sound files. R starts a different one, J skips, and the volume is in the settings.
 - **Gutter runs:** on Akina, drop your inside wheels into the drain while you turn into a bend, and it holds the car so you can go round faster than the tyres allow. Too fast and it throws you out.
 - **Track:** a smooth curve through points traced from a map of Spa, with estimated heights for the hills.
 - **Tyres:** cornering, braking and throttle all share the same grip. Ask the rear tyres for too much and they let go, which is how the AE86 drifts. All nine cars run the same code with different numbers.
