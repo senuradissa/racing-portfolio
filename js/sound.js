@@ -72,6 +72,7 @@ export function makeSounds(ctx, choose = () => "new") {
     if (!chiming) return; const now = ctx.currentTime; if (!was || nextHit < now - 0.3) { nextHit = now + 0.02; bar = 0; } while (nextHit < now + 0.05) { strike(BARS[bar], nextHit); bar = 1 - bar; nextHit += GAP; }
   }
 
+  const hums = {};
   return {
     skims: true,
     /** c: car id, rpm, gas 0-1, kmh, speed, slide 0-1, grass, scrape 0-1, wall 0-1, shifting, skim 0-1 = the F1 car's floor brushing the road, close = the bonnet camera */
@@ -105,6 +106,15 @@ export function makeSounds(ctx, choose = () => "new") {
     },
     /** One small pop from the exhaust when you lift off. A lighter, drier version of the bang, and never quite the same twice. */
     pop([loud, low, high], strong) { const k = (0.37 + 1.11 * loud) * strong ** 0.7, vary = 0.8 + Math.random() * 0.45; thump({ hz: low * 1.35 * vary, fall: 0.45, length: 0.055 + 0.03 * strong, loud: 0.34 * k, slap: 0.75 * k, slapHz: high * 0.85 * vary }); },
+    /** One plain note, for the easter eggs. end: the pitch it slides to. */
+    blip(hz, length, loud, type = "sine", end = hz) { tone(hz, length, loud, type, end); },
+    /** A firework going off some way away: a soft boom, then crackles. */
+    firework(strong, wait) { thump({ hz: 74, fall: 0.5, length: 0.5, loud: 0.5 * strong, slap: 0.5 * strong, slapHz: 420, at: wait }); for (let n = 0, t = wait + 0.25; n < 9; n++) { t += 0.03 + Math.random() * 0.07; thump({ hz: 900, fall: 0.5, length: 0.03, loud: 0.02, slap: 0.28 * strong * (1 - n / 12), slapHz: 2600 + Math.random() * 2200, at: t, pan: Math.random() - 0.5 }); } },
+    /** A steady sound that an easter egg keeps going: "ufo" or "engine". Made the first time it's needed. level 0 = silent. */
+    hum(kind, level, hz) {
+      const h = hums[kind] ??= (() => { const f = ctx.createBiquadFilter(), g = gain(0, out), sway = ctx.createOscillator(), deep = gain(kind === "ufo" ? 9 : 0, f.detune); f.type = "lowpass"; f.frequency.value = kind === "ufo" ? 700 : 1100; f.connect(g); sway.frequency.value = 5.5; sway.connect(deep); sway.start(); const notes = (kind === "ufo" ? [1, 1.498, 2.01] : [1, 0.5, 1.51]).map(k => { const o = ctx.createOscillator(); o.type = kind === "ufo" ? "triangle" : "sawtooth"; o.connect(f); if (kind === "ufo") { const bend = gain(7, o.detune); sway.connect(bend); } o.start(); return [o, k]; }); return { g, notes }; })();
+      to(h.g.gain, level, 0.08); for (const [o, k] of h.notes) to(o.frequency, hz * k, 0.06);
+    },
     light() { tone(440, 0.22, 0.16); }, go() { tone(880, 0.7, 0.2); },
     chime(best) { (best ? [660, 880, 1320] : [660, 880]).forEach((hz, i) => setTimeout(() => tone(hz, 0.35, 0.14, "triangle"), i * 110)); },
     volume(v) { to(all.gain, v * VOLUME, 0.05); },

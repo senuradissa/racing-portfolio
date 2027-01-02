@@ -44,6 +44,9 @@ html, body{ height: 100%; overflow: hidden; background: #0b1122; color: var(--pa
 #lights i.on{ background: #ff2a1f; box-shadow: 0 0 22px #ff2a1f; }
 #message{ position: fixed; top: 30%; left: 0; right: 0; text-align: center; font-size: clamp(24px, 4vw, 42px); font-weight: 800; color: var(--paper); text-shadow: 0 2px 10px rgba(20,22,28,.7); opacity: 0; transition: opacity .25s; pointer-events: none; }
 #message.show{ opacity: 1; }
+#egg{ position: fixed; left: 50%; top: 11%; transform: translate(-50%, -10px); background: var(--glass); border-radius: 999px; padding: 10px 20px; font-size: 17px; font-weight: 700; color: var(--yellow); text-align: center; white-space: nowrap; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+#egg.show{ opacity: 1; transform: translate(-50%, 0); }
+#fade{ position: fixed; inset: 0; background: #04110d; opacity: 0; pointer-events: none; }
 #replay{ position: fixed; left: 28px; bottom: 26px; text-shadow: 0 2px 12px rgba(3,6,18,.9); pointer-events: none; }
 #replay b{ display: inline-block; background: var(--red); padding: 4px 12px; border-radius: 4px; margin-right: 12px; }
 #replay span{ font-size: 20px; font-weight: 700; }

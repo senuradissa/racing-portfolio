@@ -183,6 +183,8 @@ export function buildPicture(renderer, scene, camera, light, lamps) {
       const tiny = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, ...small, samples: composer.readBuffer.samples }), shadows = renderer.shadowMap; shadows.autoUpdate = false; renderer.setRenderTarget(tiny); renderer.render(scene, hidden); renderer.setRenderTarget(null); shadows.autoUpdate = true; tiny.dispose();
       for (const o of few) o.layers.disable(9); for (const [o, visible, culled] of back.reverse()) { o.visible = visible; o.frustumCulled = culled; }
     },
+    /** Get something new ready for the graphics card before it's shown, so it doesn't make the game stutter. Resolves when it's done. */
+    ready(o) { const target = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); const done = renderer.compileAsync(o, camera, scene); settle(); renderer.setRenderTarget(target); return done; },
     draw() { composer.render(); },
   };
 }
