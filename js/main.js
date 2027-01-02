@@ -318,7 +318,10 @@ function hopStep() {
 }
 
 // ---------- frame ----------
+/** How hard the front tyres are spinning or scrubbing on a front-wheel-drive car, 0-1: flooring it from a standstill, or asking for too much in a corner. */
+const frontSpin = () => !FEEL.fwd || s.air || !s.onTrack || locked || s.speed < 0.2 ? 0 : Math.min(1, Math.max(0, s.gas - 0.5) * 3.6 * Math.max(0, 1 - s.speed / 10) + Math.max(0, s.plough - 0.42) * 3 * Math.max(0, s.gas - 0.25));
 function tyreSmoke(dt) {
+  const spin = frontSpin(); if (spin > 0.05) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * 1.65 + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * 1.65 - Math.sin(s.h) * o, s.vx, s.vz, spin, dt);
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
   const four = FEEL.rally && Math.abs(s.slide) > 1.6;                     // a four-wheel drift smokes from all four tyres, a little each
   if (four && !s.air && s.onTrack && !locked) { const k = 0.3 + 0.5 * sliding; for (const f of [1.5, -1.6]) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o, s.vx, s.vz, k, dt); }
@@ -440,7 +443,7 @@ function playReplay(dt) {
 }
 // any key or tap ends it, except the very press that started it (t is still 0 then)
 for (const n of ["keydown", "pointerdown"]) addEventListener(n, e => { if (replay && replay.t > 0) { endReplay(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-let wasInPit = false, hookedFor = 0, dip = 0, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0, lean = 0, dive = 0;
+let wasInPit = false, spun = 0, hookedFor = 0, dip = 0, shake = 0, spin = 0, uiAt = -1, lastSpeed = 0, lean = 0, dive = 0;
 function draw(dt) {
   const { car, wheels, tail } = model, s = shown(), ease = k => 1 - (1 - k) ** (dt * 60);            // ease: the same softness at any frame rate
   s.y += eggs.lift; car.position.set(s.x, s.y, s.z); car.rotation.y = s.h + eggs.spin; spin += s.speed * dt / 0.5;
@@ -458,6 +461,7 @@ function draw(dt) {
   if (!s.air && (Math.abs(s.slide) > (FEEL.rally ? 1.8 : 4) || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
     skidDist = 0; for (const f of FEEL.rally ? [-1.7, 1.6] : [-1.7]) for (const o of [-1.15, 1.15]) { dummy.position.set(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y + 0.1, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
+  if (!replay && frontSpin() > 0.3 && (spun += Math.hypot(s.vx, s.vz) * dt) > 0.7) { spun = 0; for (const o of [-1.1, 1.1]) { dummy.position.set(s.x + Math.sin(s.h) * 1.65 + Math.cos(s.h) * o, s.y + 0.1, s.z + Math.cos(s.h) * 1.65 - Math.sin(s.h) * o); dummy.rotation.y = s.h; dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true; }      // and the marks they leave
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
   if (world.door) world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows ?? []) w.material.color.copy(home ? WARM : UNLIT);
   if (eggs.haunted) { world.door.rotation.y = eggs.haunted.door; world.windows.forEach((w, i) => w.material.color.copy(eggs.haunted.windows[i])); }

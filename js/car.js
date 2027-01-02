@@ -81,22 +81,24 @@ export const CARS = {
     weight: 0.4, clearance: 0.17, spring: 48, damper: 4,
     grip: 5.2, driftGrip: 1.3, grassGrip: 3.2, grassSpeed: 13, gravity: 24, hills: 0.5,
   } },
-  pajero: { name: "Mitsubishi Pajero (Dad's car)", build: buildPajero, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.3, feel: {       // tall, heavy and in no hurry. It leans a lot and runs out of grip early, but it hardly notices the grass
+  pajero: { name: "Mitsubishi Pajero (Dad's car)", build: buildPajero, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.3, feel: {       // four-wheel drive like the GT-R, but tall, heavy and in no hurry: everything happens a beat later. The nose ploughs on if you rush it. Lift off and wait for it to tuck in, then let all four wheels drag it out. It hardly notices the grass
+    plough: 0.2, flick: 2.6, hold: 1,
     topSpeed: 25, brake: 13, reverse: 7, coast: 2.6,
-    pedal: 4, turn: 2.7, calm: 17,
-    cornering: 12.4, downforce: 0, brakeShare: 0.76, gasShare: 0.25, power: 0.6, fade: 0.4, keep: 0.3, kick: 0.6, slideGrip: 2.3, maxAngle: 0.5, carry: 0.8, awd: 0.5,
+    pedal: 3.6, turn: 2.7, calm: 17,
+    cornering: 12.6, downforce: 0, brakeShare: 0.8, gasShare: 0.27, power: 0.6, fade: 0.4, keep: 0, kick: 0.5, slideGrip: 2.4, maxAngle: 0.34, carry: 0.86, awd: 0.7,
     weight: 0.36, clearance: 0.19, spring: 60, damper: 5.5,
     grip: 5.6, driftGrip: 1.5, grassGrip: 5, grassSpeed: 24, gravity: 24, hills: 0.5,
   } },
-  psport: { name: "Pajero Sport (Dad's old one)", build: buildPajeroSport, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.1, feel: {       // the older, lighter Pajero. Still leans and still shrugs off grass, but easier to throw about, and its tail will come round if you ask
+  psport: { name: "Pajero Sport (Dad's old one)", build: buildPajeroSport, dad: true, sparks: { back: 1.2, long: 1, wide: 0.9 }, roll: 2.1, feel: {       // the older, lighter Pajero. The same four-wheel-drive habits, but shorter and softer, so its tail comes round sooner when you lift
+    plough: 0.26, flick: 3.4, hold: 0.85,
     topSpeed: 24, brake: 12.4, reverse: 7, coast: 2.6,
-    pedal: 4.1, turn: 2.8, calm: 17,
-    cornering: 12.2, downforce: 0, brakeShare: 0.77, gasShare: 0.25, power: 0.72, fade: 0.38, keep: 0.4, kick: 0.66, slideGrip: 2, maxAngle: 0.58, carry: 0.8, awd: 0.4,
+    pedal: 3.8, turn: 2.6, calm: 16,
+    cornering: 12.3, downforce: 0, brakeShare: 0.8, gasShare: 0.27, power: 0.7, fade: 0.38, keep: 0, kick: 0.56, slideGrip: 2.1, maxAngle: 0.42, carry: 0.88, awd: 0.65,
     weight: 0.37, clearance: 0.18, spring: 58, damper: 5,
     grip: 5.5, driftGrip: 1.45, grassGrip: 4.9, grassSpeed: 23, gravity: 24, hills: 0.5,
   } },
   altima: { name: "Nissan Altima (Dad's car)", build: buildAltima, dad: true, sparks: { back: 1.2, long: 1, wide: 0.8 }, roll: 1.7, feel: {       // a big comfy saloon pulled along by its front wheels. Push too hard and the nose runs wide. Lift off and it tucks back in
-    plough: 0.17, flick: 2, hold: 2.6,
+    plough: 0.17, flick: 2, hold: 2.6, fwd: true,                    // fwd: the front wheels do the driving, so they're the ones that spin and smoke
     topSpeed: 30, brake: 13.8, reverse: 8, coast: 2.5,
     pedal: 4.6, turn: 2.75, calm: 19,
     cornering: 14, downforce: 0, brakeShare: 0.8, gasShare: 0.42, power: 0.1, fade: 0.4, keep: 0, kick: 0.6, slideGrip: 2.5, maxAngle: 0.42, carry: 0.84, awd: 0.8,
@@ -120,7 +122,7 @@ export const CARS = {
   } },
 };
 /** The time on Akina that gets the mystery driver's attention, in seconds. It's also exactly how fast they'll be when they race you. Kept easy enough that most people get there in a few tries: 2:05 is possible in the AE86. */
-export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, psport: 184, altima: 165, kei: 190, f1: 120 };
+export const TO_BEAT = { ae86: 150, rx7: 150, fc: 150, sil80: 150, gtr: 150, devilz: 150, gt86: 150, pajero: 180, psport: 180, altima: 180, kei: 190, f1: 120 };
 // The prize only lasts for this visit. Close the tab and it goes back to its owner, so you have to win it again next time
 const WON = "won-ecolo"; let mine = false; try { mine = sessionStorage.getItem(WON) === "1"; localStorage.removeItem(WON); } catch {}
 export const unlocked = () => mine, unlock = () => { mine = true; try { sessionStorage.setItem(WON, "1"); } catch {} };
