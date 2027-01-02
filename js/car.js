@@ -57,6 +57,8 @@ export const CARS = {
     cornering: 16.5, downforce: 0.15, brakeShare: 0.82, gasShare: 0.3, power: 0.72, kick: 0.5, slideGrip: 2.5, maxAngle: 0.36, carry: 0.96, awd: 0.75,
     weight: 0.26, clearance: 0.085, spring: 115, damper: 13,
     grip: 7, driftGrip: 1.6, grassGrip: 4, grassSpeed: 23, gravity: 24, hills: 0.4,
+  }, akina: {       // on the mountain it drives like a rally car: turn in on the gas and all four tyres slide together, nose barely turned in, while the front wheels pull it round. rally = how much tighter that makes it turn
+    rally: 0.75, plough: 0.05, turn: 3.1, calm: 22, cornering: 17, slideGrip: 2, maxAngle: 0.56, carry: 1, hold: 3.6, flick: 5,
   } },
   devilz: { name: "Devil Z (S30 style)", build: buildDevilZ, sparks: { back: 1.1, long: 1.2, wide: 0.9 }, feel: {       // frightening power in an old, light body. Calm in a straight line, but it bites if you're greedy with the gas
     topSpeed: 40, brake: 15, reverse: 9, coast: 2.5,
@@ -108,7 +110,7 @@ for (const c of Object.values(CARS)) {
 export const FEEL = { ...CARS.ae86.feel };   // the car being driven right now
 export const BOX = { manual: false, drive: DRIVE.ae86 };                  // manual = you change gear yourself
 const built = {};                            // each car is made once, then reused
-export function chooseCar(id) { for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, CARS[id].feel);       // empty it first, or settings only one car has (the GT-R's plough) stick to the next one
+export function chooseCar(id) { for (const k in FEEL) delete FEEL[k]; Object.assign(FEEL, CARS[id].feel, AKINA ? CARS[id].akina : null);       // empty it first, or settings only one car has (the GT-R's plough) stick to the next one
   BOX.drive = DRIVE[id]; return built[id] ??= CARS[id].build(); }
 /** Puts the car in a sensible gear for the speed it's doing, for example after changing car. */
 export function fitGear(s) { s.gear = 0; s.shift = 0; s.neutral = false; const kmh = Math.abs(s.speed) * KMH; while (s.gear < BOX.drive.gears.length - 1 && kmh > BOX.drive.up[s.gear]) s.gear++; }
@@ -298,6 +300,7 @@ export function step(s, input, dt) {
       const ease = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, rushed = Math.abs(s.steer) * Math.max(s.gas * ease(9, 17, v), 0.75 * ease(20, 30, v)) * (1 - Math.min(1, s.loose * 2.5));
       s.plough += (rushed - s.plough) * Math.min(1, dt * (rushed > s.plough ? 3.5 : 7)); s.foot += (s.gas - s.foot) * Math.min(1, dt * (s.gas > s.foot ? 6 : 1.8)); rate *= 1 - F.plough * s.plough;
     }
+    if (F.rally) rate *= 1 + F.rally * s.loose;
 
     // Rear tyres. They hold the back in line AND take the power, so add the two up. Over 1 = they let go.
     const holding = Math.min(1, Math.abs(s.steer) * rate * v / (F.cornering * (1 + F.downforce * Math.min(1, v / F.topSpeed) ** 2)));
@@ -308,6 +311,7 @@ export function step(s, input, dt) {
     if (hooked) s.loose -= 6 * dt;
     else if (input.drift && v > 5) s.loose += 5 * dt;                                       // handbrake: let go right now
     else if (demand > 1 && v > 5) s.loose += (demand - 1) * 16 * dt;
+    else if (F.rally && s.gas > 0.35 && Math.abs(s.steer) > 0.45 && v > 9 && !s.air && !(Math.abs(s.angle) > 0.08 && s.steer * s.angle > 0)) s.loose += (0.72 - s.loose) * 4.5 * dt;      // a four-wheel drift: starts by itself when you turn in on the gas, and stops when you steer the other way
     else if (F.plough && s.foot - s.gas > 0.3 && Math.abs(s.steer) > 0.5 && v > 11 && !s.air) s.loose += F.flick * (s.foot - s.gas) * dt;      // lifting off mid-corner throws the weight forwards and the tail comes round
     else s.loose -= (sideways && s.gas > 0.5 ? F.hold ?? 0.3 + 1.6 * F.awd : 2.4) * dt;                        // staying on the throttle keeps it sliding, lifting off lets it grip again
     s.loose = Math.max(0, Math.min(1, s.loose));

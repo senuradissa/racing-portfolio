@@ -313,7 +313,9 @@ function hopStep() {
 // ---------- frame ----------
 function tyreSmoke(dt) {
   const sliding = s.air || !s.onTrack || locked ? 0 : Math.min(1, Math.max(0, Math.abs(s.slide) - 2.5) / 6);                                         // smoke only when the tyres really slide, and not on grass
-  if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
+  const four = FEEL.rally && Math.abs(s.slide) > 1.6;                     // a four-wheel drift smokes from all four tyres, a little each
+  if (four && !s.air && s.onTrack && !locked) { const k = 0.3 + 0.5 * sliding; for (const f of [1.5, -1.6]) for (const o of [-1, 1]) smoke.emit(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o, s.vx, s.vz, k, dt); }
+  else if (sliding > 0) for (const o of [-1, 1]) smoke.emit(s.x - Math.sin(s.h) * 1.6 + Math.cos(s.h) * o, s.y, s.z - Math.cos(s.h) * 1.6 - Math.sin(s.h) * o, s.vx, s.vz, sliding, dt);
 }
 /** Bang! How big depends on the revs and how far down your foot is. */
 const fire = () => { const hard = Math.min(1, Math.max(0, engine.rpm / BOX.drive.redline - 0.35) * 2) * Math.min(1, s.gas * 1.1); if (flames.shift(hard, (bang, strong, wait) => sound.play("backfire", bang, strong, wait))) pad.rumble(0.25, 0.15, 60); };
@@ -438,10 +440,10 @@ function draw(dt) {
   dive = THREE.MathUtils.lerp(dive, -push * 0.0022, ease(0.12)); pose(carId, model, s.squash, CARS[carId].feel.clearance, dive, lean, hop);                // nose dips under braking, lifts under power
   const fov = (innerWidth < innerHeight ? 72 : 55) + cams.wide + 13 * Math.min(1, Math.abs(s.speed) / 44) ** 2; if (!replay && Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * ease(0.08); camera.updateProjectionMatrix(); }   // wider view = feels faster
   if (model.lidar) model.lidar.rotation.y = -clock * 9;
-  for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - 0.6 * s.loose) + s.angle * 0.9 * s.loose, -0.65, 0.65) : 0; }
+  for (const w of wheels) { w.roll.rotation.x = spin; w.pivot.rotation.y = w.front ? THREE.MathUtils.clamp(s.steer * 0.42 * (1 - (FEEL.rally ? 0.8 : 0.6) * s.loose) + s.angle * (FEEL.rally ? 0.35 : 0.9) * s.loose, -0.65, 0.65) : 0; }      // in a four-wheel drift the front wheels stay nearly straight
   tail.material.color.copy(drive.brake ? RED : DIM); if (flash > 0) { rear.intensity = drive.brake ? 26 : 5; rear.color.copy(TAIL); } rear.intensity += ((drive.brake ? 26 : 5) - rear.intensity) * ease(0.3); flash = flames.update(dt); if (flash > 0) { rear.color.copy(FIRE); rear.intensity = Math.max(rear.intensity, (calm.matches ? 0 : 24) * flash); } under.visible = !s.air && !eggs.lift; brakes.draw();
-  if (!s.air && (Math.abs(s.slide) > 4 || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
-    skidDist = 0; for (const o of [-1.15, 1.15]) { dummy.position.set(s.x - Math.sin(s.h) * 1.7 + Math.cos(s.h) * o, s.y + 0.1, s.z - Math.cos(s.h) * 1.7 - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
+  if (!s.air && (Math.abs(s.slide) > (FEEL.rally ? 1.8 : 4) || (drive.drift && Math.abs(s.speed) > 6)) && (skidDist += Math.hypot(s.vx, s.vz) * dt) > 0.7) {
+    skidDist = 0; for (const f of FEEL.rally ? [-1.7, 1.6] : [-1.7]) for (const o of [-1.15, 1.15]) { dummy.position.set(s.x + Math.sin(s.h) * f + Math.cos(s.h) * o, s.y + 0.1, s.z + Math.cos(s.h) * f - Math.sin(s.h) * o); dummy.rotation.y = Math.atan2(s.vx, s.vz); dummy.updateMatrix(); skids.setMatrixAt(skidAt++ % SKIDS, dummy.matrix); } skids.instanceMatrix.needsUpdate = true;
   }
   const home = clock - houseSeen < 4, k = Math.min(1, dt * 6);           // same rule as the real light, only quicker
   if (world.door) world.door.rotation.y += ((home ? -1.9 : 0) - world.door.rotation.y) * k; for (const w of world.windows ?? []) w.material.color.copy(home ? WARM : UNLIT);
