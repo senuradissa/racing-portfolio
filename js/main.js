@@ -331,8 +331,10 @@ function tyreSmoke(dt) {
 const fire = () => { const hard = Math.min(1, Math.max(0, engine.rpm / BOX.drive.redline - 0.35) * 2) * Math.min(1, s.gas * 1.1); if (flames.shift(hard, (bang, strong, wait) => sound.play("backfire", bang, strong, wait))) pad.rumble(0.25, 0.15, 60); };
 // The AE86 in the gutter on Akina's five hairpins in a row: whoever is behind you can't believe it. My own lines, not ones from the show
 const FIVE = [2062, 2177, 2318, 2427, 2555], SHOCK = ["No way... in the gutter?! Nobody takes a hairpin at that speed!", "Again?! There isn't even any road there!", "How is an old eighty-six pulling away from me?!", "That's not a racing line. That's insane!", "All five?! Who IS that driver?"]; let shocks = 0, lastShock = -1;
+// The GT86 belongs to somebody who learned to drive from the AE86's driver, and one person watching is old enough to recognise the trick. Said once a run
+const TAUGHT = "Heh... so you finally pulled it out, huh? That's no circuit technique. I've only ever seen one other car do that here: an old eighty-six. So that's who taught you.";
 function shocked() {
-  if (!AKINA || carId !== "ae86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
+  if (!AKINA || carId !== "ae86" && carId !== "gt86" || duel?.on) return; const n = FIVE.findIndex(i => Math.abs(s.near.i - i) < 50); if (n < 0) return; if (carId === "gt86") { if (!shocks++) think(TAUGHT, "An old local, by the guardrail", 9000); return; } if (n <= lastShock) shocks = 0; if (n === lastShock) return; lastShock = n;
   think(SHOCK[Math.min(shocks, 4)], "Yellow FD, behind you", 3800); shocks++;
 }
 let left = 0;                                                       // time the physics hasn't used yet
