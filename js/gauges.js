@@ -55,6 +55,11 @@ const FACES = {
     still(g) { plate(g, 170, 112, 78, ["#f6f2e4", "#ddd6c0"], "#6c6a62"); dial(g, { x: 170, y: 112, r: 76, max: 140, step: 20, small: 10, red: 120, ink: "#26241f", redInk: "#c8332b", size: 14 }); write(g, "km/h", 170, 88, 10, "#6c6a62", 700); round(g, 147, 142, 46, 27, 5, "#26241f"); write(g, "GEAR", 150, 180, 8, "#6c6a62", 700); },
     move(g, d) { write(g, d.gear, 172, 179, 17, "#26241f", 800); write(g, d.kmh, 170, 156, 22, "#f6f2e4", 800); needle(g, 170, 112, 58, on(d.kmh / 140), "#c8332b", 6, 2.6); cup(g, d.water); },
   },
+  // three deep round tubes, with the speedometer biggest in the middle and an orange glow
+  altima: {
+    still(g) { plate(g, 40, 132, 38, ["#15161b", "#050609"], "#a4a9b4"); plate(g, 210, 132, 38, ["#15161b", "#050609"], "#a4a9b4"); plate(g, 125, 100, 78, ["#1b1c22", "#08090c"], "#a4a9b4"); dial(g, { x: 125, y: 100, r: 75, max: 220, step: 20, small: 10, red: 999, ink: "#ffb37a", size: 11 }); dial(g, { x: 40, y: 132, r: 36, max: 8, step: 2, small: 1, red: 6.4, ink: "#ffb37a", redInk: "#ff3b30", size: 10 }); write(g, "km/h", 125, 72, 9, "#b98a63", 600); write(g, "x1000", 40, 156, 7, "#b98a63", 600); write(g, "GEAR", 210, 112, 8, "#b98a63", 600); },
+    move(g, d) { write(g, d.gear === "R" || d.gear === "N" ? d.gear : "D" + d.gear, 210, 138, 24, "#ff8a3a", 800); write(g, d.kmh, 125, 146, 26, "#ffe3cc", 800); needle(g, 125, 100, 58, on(d.kmh / 220), "#ff5a2c", 7, 3); needle(g, 40, 132, 27, on(d.rpm / 8000), "#ff5a2c", 4, 2); },
+  },
   // two big round dials with a little screen between them, like a sensible family car
   pajero: {
     still(g) { for (const x of [62, 188]) plate(g, x, 112, 60, ["#1d2027", "#0a0b0f"], "#9aa0ac"); dial(g, { x: 62, y: 112, r: 58, max: 8, step: 1, small: 0.5, red: 6, ink: "#eef2f6", redInk: "#ff3b30", size: 14 }); dial(g, { x: 188, y: 112, r: 58, max: 220, step: 20, small: 10, red: 999, ink: "#eef2f6", size: 9 }); write(g, "x1000", 62, 88, 8, "#8d93a3", 600); write(g, "km/h", 188, 88, 8, "#8d93a3", 600); round(g, 100, 146, 50, 42, 7, "#1a0d08"); },

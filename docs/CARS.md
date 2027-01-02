@@ -12,6 +12,7 @@ The engine model in `js/drivetrain.js` works in real units. `PACE` (2.8) then ma
 | Devil Z (S30) | 600 PS, 650 Nm | about 1,150 kg (guess) | none | 4.7 s | none, "over 300" in the story | 320 km/h | 0.38 s |
 | GT86, turbo | 258 PS, 303 Nm | 1,240 kg | none (standard car: 7.6 s) | 6.0 s | over 230 km/h | 257 km/h | 0.30 s |
 | Pajero Mk4, 3.5 V6 automatic | 200 PS, 309 Nm | about 2,100 kg (guess) | about 13 s | 12.4 s | about 182 km/h | 191 km/h | 0.55 s |
+| Altima 2.5 S, automatic (2004) | 175 hp, 244 Nm | 1,378 kg | 0-60 mph in 7.5 to 8.4 s | 9.6 s | 205 km/h | 210 km/h | 0.50 s |
 | Kei truck | 50 PS | about 720 kg | none | 23 s | 105 to 115 km/h | 120 km/h | 0.85 s |
 | F1, 2025 | about 1,000 PS | 800 kg with driver | about 2.6 s | 2.6 s | 340 km/h and up | 342 km/h | 0.11 s |
 
@@ -23,6 +24,7 @@ A real F1 gearbox changes gear almost instantly. The game's is slower on purpose
 
 ## Sources
 
+- Altima: my dad's too. [Auto123](https://www.auto123.com/en/new-cars/technical-specs/nissan/altima/2004/base/25-s/) and [MyCarSpecs](https://www.mycarspecs.com/car/2004-nissan-altima-base-25-s) for the 2.5 S. I don't know which engine his had, so this is the common one. The automatic's gear ratios come from a single listing.
 - Pajero: my dad's car. Built from scratch from the real car's published size and photos of real ones, with no downloaded model. Power, torque and road-test figures are from a [3.5 V6 Brazilian Pajero](https://www.fichacompleta.com.br/en/carros/mitsubishi/pajero-hpe-3-5-v6-2016), which may differ a little from this one. The gear ratios are from Mitsubishi's manual for the [V5A51 automatic](https://gearboxlist.com/mitsubishi/v5a51/). Its weight, its drag and its final drive (4.3) aren't confirmed.
 - GT86: [Best Car's test of the real one built for the anime](https://bestcarweb.jp/mf-ghost/1403953) (258.4 PS, 30.9 kgf m, 1,240 kg, 255/35R18 tyres, six-speed manual). The same article also calls it "about 300 PS", so its own table is used. [BLITZ](http://www.blitz.co.jp/products/turbokit/turbosystem_zn6.html) give nearly the same power and torque for their kit, and the shape of the torque curve. [Australian Car Reviews](https://australiancar.reviews/_pdfs/Toyota_86_ZN6_Specifications_201206.pdf) (gears). The number plate is from [ABEMA](https://times.abema.tv/articles/-/10104847). That car has standard bodywork: the wing, splitter and wider arches are my take on its later body kit. Drag is a guess.
 - AE86: [Drifted](https://www.drifted.com/initial-d-ae86/) (race engine), [AEU86](https://www.aeu86.org/?p=142) (gears), [auto motor und sport](https://www.auto-motor-und-sport.de/oldtimer/toyota-ae86-drift-ikone-anime-star-jdm-legende-der-80er/) (weight)

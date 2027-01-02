@@ -15,11 +15,12 @@ const STANCE = {
   gt86: { front: [0.08, 1.5, 0.07, 1], rear: [0.11, 1.5, 0.06, 1], bottom: [0.06, 0.03] },
   ecolo: { front: [0.035, 0, 0, 0], rear: [0.035, 0, 0, 0], bottom: [0.025, 0] },
   pajero: { front: [0.085, 0, 0, 0], rear: [0.085, 0, 0, 0], bottom: [0.075, 0.02] },
+  altima: { front: [0.06, 1, 0.03, 0], rear: [0.07, 1, 0.03, 0], bottom: [0.055, 0.02] },
   kei: { front: [0.13, 0, 0, 0], rear: [0.18, 0, 0, 0], bottom: [0.115, 0.064] },
   f1: { front: [0.075, 0, 0, 0], rear: [0.13, 0, 0, 0], bottom: [0.03, 0] },
 };
 // how far the body can sink at the front and rear wheels before a tyre would show, with the wheels exactly where they belong
-const FREE = { ae86: [0.01, 0.013], rx7: [0.008, 0.012], fc: [0.012, 0.05], sil80: [0.07, 0.05], gtr: [0.035, 0.05], devilz: [0.032, 0.05], gt86: [0.03, 0.045], kei: [0.13, 0.17], f1: [0.075, 0.13], ecolo: [0.035, 0.035], pajero: [0.075, 0.075] };
+const FREE = { ae86: [0.01, 0.013], rx7: [0.008, 0.012], fc: [0.012, 0.05], sil80: [0.07, 0.05], gtr: [0.035, 0.05], devilz: [0.032, 0.05], gt86: [0.03, 0.045], kei: [0.13, 0.17], f1: [0.075, 0.13], ecolo: [0.035, 0.035], pajero: [0.075, 0.075], altima: [0.04, 0.045] };
 const SQUASH = 0.012;                            // tyres flatten a little under a big hit
 const between = (v, a, b) => Math.max(a, Math.min(b, v)), ramp = (a, b, v) => { const t = between((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 

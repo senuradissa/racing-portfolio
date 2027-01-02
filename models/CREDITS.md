@@ -12,6 +12,7 @@ All of these models are shared under [CC BY 4.0](https://creativecommons.org/lic
 | `sil80.car` (the rest) | [Nissan 180sx](https://sketchfab.com/3d-models/nissan-180sx-421f81d9ecd340708a87374b502765cd) | [SixSong](https://sketchfab.com/SixSong) |
 | `devilz.car` | [Nissan Fairlady Z (S30) 'Devil Z'](https://sketchfab.com/3d-models/nissan-fairlady-z-s30-devil-z-b1e020da6262425684a94d530029550e) | [S.K. (Garage K)](https://sketchfab.com/Streetsraker) |
 | `gt86.car` | [Toyota GT86 3D Model (Free)](https://sketchfab.com/3d-models/toyota-gt86-3d-model-free-ec05296ddf2f4c22a570512245d1fba0) | [Mpgs.studio3DModels](https://sketchfab.com/mpgs.studio) |
+| `altima.car` | [Nissan Altima](https://sketchfab.com/3d-models/nissan-altima-b0e2cab3e44b4784bb89489d4782954f) | [SalDev73](https://sketchfab.com/SalDev73) |
 
 **What was changed:** badges, lettering and hidden parts were removed or covered, the cars were resized and repainted, the wheels were replaced or one was copied to all four corners, number plates, shop lettering, fog lamps and round tail lights were added, the pop-up headlights were made to open and close, the Silvia's nose was cut off and joined to the 180SX, whose body kit and wing were removed, the AE86 was simplified from 706,000 triangles to about 34,000, the GT86 was simplified from 1,152,000 triangles to about 30,000, its arches were widened and it was given a carbon bonnet, wings and other aero, and the files were converted to a small format made for this game.
 
